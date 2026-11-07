@@ -1,5 +1,13 @@
 # Deploy Gnouht Together
 
+## Release of plan 5 (prepared 2026-11-08)
+
+1. `npx supabase db push --linked --dry-run` shows only `0077_meditation_halo.sql`; then `npx supabase db push --linked`.
+2. `npm run deploy` (Node 22). No Edge Function changes.
+3. Read-only checks: `/meditate` 200, live assets = `dist/`, anonymous `suggest_dharma_names` refused (42501).
+
+The Hội thao role switch (`591cd58`, migration 0076) and the tournament reset were run by the owner on 2026-11-08 around 00:30.
+
 ## Releases of 2026-11-07
 
 - Plan 3 (about 15:30): migrations 0069–0074, `process-reminders` and `send-test-push`, site `7888c6fe`.

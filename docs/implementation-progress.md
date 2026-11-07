@@ -2,6 +2,15 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-11-08 01:05 +07: plan 5 — Thiền as one room under the Buddha's light, levels and Dharma names; not deployed yet
+
+Plan: [`feature-plan-5.md`](feature-plan-5.md). Commits `a892bf3` (database), `60b7e83` (screens). The Hội thao role switch of 00:20 is commit `591cd58`; the owner ran its release (cloud read 01:00: 0076 applied, no result, no bet, no open market; the live site has the role switch).
+
+- `0077_meditation_halo.sql`: `meditation_dharma_names`; levels from the total time (Phật tử 1 h, Sa di 10 h, Đại đức 100 h); `suggest_dharma_names()` / `take_dharma_name()` (three free names made of the app's syllables, never a well-known monk's, unique, once); rooms, the board, the profile and the hall carry level and name; `meditation_end` reports the level change and whether a name waits.
+- Screens: `RoomView` is the Thiền tab (shared room) and every group room: `Halo` (the Buddha on a lotus, light from the time of everyone sitting now), the way into a sit, `Residents` (sitting with level rings and timers; friends whose app is open and who share it, not sitting), stats and the way to the next level, "Chọn pháp danh". `/meditate/room/chung` leads to `/meditate`. The sit screen breathes in the halo and shows "Cùng thiền"; the summary shows the rite and the name sheet. Board and hall show names and the sangha. `Segmented` is 44 px high (the route audit found the board's period control at 40 px).
+
+Checks: typecheck; 274 unit tests; embedded database 40/40 files (`meditation_halo` 31/31); local stack at 0077; `check-rpcs` 163/0; bundle 296 kB; meditation and tournament browser tests on the dev server and the production preview; full suite: only the known `chat.spec.ts:62` (around midnight), `schedule.spec.ts:92`, and `ui-audit` timing out when run with the others (it passes alone).
+
 ## 2026-11-08 00:20 +07: Hội thao — the admin's role switch, winner-only results; not deployed yet
 
 Owner's request (2026-11-08 ~00:00): easier to operate; the admin is a normal player by default and switches role to manage; the admin opens the matches live on the day; nothing opened or recorded beforehand; the admin only picks the winner, no score.
