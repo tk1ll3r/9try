@@ -2,7 +2,7 @@
 -- adm = c01 (holds app_admin), p1..p6 = c11..c16 players, x = c17 blocked by p1.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 insert into auth.users(id, instance_id, aud, role, email) values
  ('00000000-0000-4000-8000-000000000c01','00000000-0000-0000-0000-000000000000','authenticated','authenticated','t2-admin@example.invalid'),
@@ -36,6 +36,9 @@ select lives_ok($$ select public.place_tournament_bet('bd-ms-2', 'a', 10) $$, 'a
 select throws_ok($$ select public.place_tournament_bet('bd-ms-2', 'b', 5) $$, 'P0001', 'bet already placed', 'a bet cannot be changed');
 select throws_ok($$ select public.place_tournament_bet('bd-ms-2', 'a', 0) $$, 'P0001', 'invalid bet', 'nor withdrawn');
 select is((public.get_tournament_game_state()->>'balance')::integer, 90, 'the stake left the wallet');
+select pg_temp.as('00000000-0000-4000-8000-000000000c01');
+select lives_ok($$ select public.place_tournament_bet('bd-ms-2', 'b', 5) $$, 'outside the desk the admin bets like a member');
+select pg_temp.as('00000000-0000-4000-8000-000000000c11');
 
 -- The admin runs the match: start (betting locks), live score, result.
 select throws_ok($$ select public.admin_start_tournament_match('bd-ms-2') $$, 'P0001', 'admin required', 'a member cannot start a match');

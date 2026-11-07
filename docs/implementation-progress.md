@@ -2,6 +2,18 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-11-08 00:20 +07: Hội thao — the admin's role switch, winner-only results; not deployed yet
+
+Owner's request (2026-11-08 ~00:00): easier to operate; the admin is a normal player by default and switches role to manage; the admin opens the matches live on the day; nothing opened or recorded beforehand; the admin only picks the winner, no score.
+
+- `RoleSwitch` (Người chơi · Quản trị) on Hội thao, Bảng xu and the desk, shown to the app admin only; the "Quản trị" menu entry is gone, `/tournaments/admin` stays.
+- As a player the admin sees what everyone sees and may bet: migration `0076_admin_plays.sql` drops the "admin cannot bet" rule (everything else of 0075 holds). Hidden contents only show on the desk.
+- The desk (`MatchActions`, `AdminPage` → Trận): content chips; groups Đang đấu (two big "X thắng" buttons, confirm once) · Đang mở cược (start, cancel) · Chưa mở (open betting, start) · folded Chờ trận trước and Đã xong (change the winner). No score input anywhere; W.O. = start then pick the winner. Time, court and names fold away in the match sheet.
+- Player screen: a "Ngay lúc này" strip of matches being played or open for betting, across contents.
+- Cloud data: the 4 results (bd-ms-1, tt-men-1/7/13) were test entries and 2 old bets were still held (1 coin on bd-ms-3, 100 on bd-ms-13). The reset (refund the two bets, every market back to "not opened", remove the 4 results) was refused to me by the permission check; the owner runs it. Backup of the rows: scratchpad `reset-backup-0005/`.
+
+Checks: typecheck; 271 unit tests; embedded database 39/39 files (tournaments v2 38/38); `check-rpcs` 161/0; build, bundle 294 kB; browser tests for tournaments 5/5; full suite: the remaining failures are older (`chat.spec.ts:62` around midnight, `schedule.spec.ts:92`, `ui-audit` on the dev server) or pass on a rerun. `ui.spec.ts:622` now expects "Bảng xu" in the Menu (it was failing since plan 4).
+
 ## 2026-11-07 23:55 +07: plan 4 — Hội thao 2.0, deployed
 
 Plan: [`feature-plan-4.md`](feature-plan-4.md). Migration 0075 moves contents and matches into the database (seeded from the old `brackets.ts`, which stays only as test data); Đơn nam, Đơn nữ and Đôi nam nữ are scheduled for 2026-11-08, the others are "Sắp diễn ra". Only the admin opens betting; starting a match locks it; the admin posts live scores and the result or a walkover; a bet is placed once. Coin board of every wallet; members send coins or ask for some (the person asked agrees); the admin adjusts wallets, reads ledgers, edits/adds/deletes contents, renames athletes, sets time, court and names. Screens: a chip per content, the bracket as a tree or the schedule, a match sheet, Bảng xu, Quản trị (`/tournaments/admin`, `app_admin` only). The early download of the signed-in app (plan 3) was taken out again.

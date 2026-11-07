@@ -10,7 +10,7 @@ import { useAction } from "../../../kernel/useAction";
 import { useFlip } from "../../../kernel/useFlip";
 import type { CoinBoardRow } from "../domain/Tournament";
 import { tournamentsModule } from "../tournaments.module";
-import { formatCoins, TournamentHero } from "./parts";
+import { formatCoins, RoleSwitch, TournamentHero } from "./parts";
 import { emptyGame, tournamentKey, useCoinBoard, useGame, useTournamentLive, useTransfers } from "./useTournament";
 
 const medals = ["🥇", "🥈", "🥉"];
@@ -32,9 +32,12 @@ export function CoinsPage() {
   const gameState = game.data ?? emptyGame;
 
   return <div className="space-y-4">
-    <header>
-      <p className="text-sm font-semibold text-[var(--muted)]">{t("Xu vui chơi: không mua bán, không đổi ra tiền")}</p>
-      <h1 className="mt-1 text-3xl font-black tracking-[-.04em]">{t("Bảng xu")}</h1>
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-sm font-semibold text-[var(--muted)]">{t("Xu vui chơi: không mua bán, không đổi ra tiền")}</p>
+        <h1 className="mt-1 text-3xl font-black tracking-[-.04em]">{t("Bảng xu")}</h1>
+      </div>
+      <RoleSwitch role="player" />
     </header>
     <TournamentHero />
     {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}

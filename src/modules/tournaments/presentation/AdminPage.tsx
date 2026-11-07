@@ -5,12 +5,14 @@ import { locale, t } from "../../../kernel/i18n";
 import { useModule } from "../../../kernel/session";
 import { Button } from "../../../kernel/ui/Button";
 import { useConfirm } from "../../../kernel/ui/Confirm";
+import { Chip } from "../../../kernel/ui/Chip";
 import { Segmented } from "../../../kernel/ui/Segmented";
 import { useAction } from "../../../kernel/useAction";
-import { matchId, resolveEntrant, type CategoryStatus, type TournamentCategory, type TournamentMatch } from "../domain/Tournament";
+import { entrantsReady, matchId, resolveEntrant, type CategoryStatus, type TournamentCategory, type TournamentGameState, type TournamentMatch, type TournamentResult } from "../domain/Tournament";
 import { tournamentsModule } from "../tournaments.module";
+import { MatchActions } from "./MatchActions";
 import { MatchSheet } from "./MatchSheet";
-import { formatCoins, matchPhase, PhaseBadge } from "./parts";
+import { formatCoins, matchPhase, PhaseBadge, RoleSwitch, type MatchPhase } from "./parts";
 import { emptyGame, tournamentKey, useGame, useResults, useStructure, useTournamentLive } from "./useTournament";
 
 type Tab = "matches" | "contents" | "wallets" | "requests";
@@ -30,9 +32,12 @@ export function AdminPage() {
     <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{t("Trang này chỉ dành cho admin Hội thao.")}</p>
   </div>;
   return <div className="space-y-4">
-    <header>
-      <p className="text-sm font-semibold text-[var(--muted)]">{t("Quỹ {0} xu · đang bảo đảm {1} xu", formatCoins(game.data.treasuryBalance ?? 0), formatCoins(game.data.reservedLiability ?? 0))}</p>
-      <h1 className="mt-1 text-3xl font-black tracking-[-.04em]">{t("Quản trị Hội thao")}</h1>
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-sm font-semibold text-[var(--muted)]">{t("Quỹ {0} xu · đang bảo đảm {1} xu", formatCoins(game.data.treasuryBalance ?? 0), formatCoins(game.data.reservedLiability ?? 0))}</p>
+        <h1 className="mt-1 text-3xl font-black tracking-[-.04em]">{t("Quản trị Hội thao")}</h1>
+      </div>
+      <RoleSwitch role="admin" />
     </header>
     <Segmented label={t("Mục quản trị")} value={tab} onChange={setTab} options={[
       { value: "matches", label: t("Trận") }, { value: "contents", label: t("Nội dung") }, { value: "wallets", label: t("Ví") },
@@ -45,30 +50,72 @@ export function AdminPage() {
   </div>;
 }
 
-/** Every match of the contents being played, the live ones first; a tap opens its controls. */
+type DeskRow = { category: TournamentCategory; match: TournamentMatch; phase: MatchPhase; ready: boolean };
+
+/**
+ * The matches being played, grouped by what the admin does next: being played (pick the winner), betting open
+ * (start), not opened yet (open betting or start). Every row acts in one tap; its title opens time, court and names.
+ */
 function MatchDesk() {
   const structure = useStructure();
   const results = useResults();
   const game = useGame();
-  const [open, setOpen] = useState<{ category: TournamentCategory; match: TournamentMatch } | null>(null);
   const gameState = game.data ?? emptyGame;
-  const rows = (structure.data ?? []).filter(category => category.status === "scheduled" || category.status === "live")
-    .flatMap(category => category.matches.map(match => {
-      const id = matchId(category.id, match.number);
-      return { category, match, phase: matchPhase(match.state, gameState.markets[id], !!results.map.get(id)?.winner) };
-    }));
-  const order = { live: 0, betting: 1, locked: 2, waiting: 3, finished: 4 } as const;
-  rows.sort((a, b) => order[a.phase] - order[b.phase] || a.category.name.localeCompare(b.category.name) || a.match.number - b.match.number);
-  return <section aria-label={t("Điều khiển trận")} className="space-y-2">
-    {rows.map(({ category, match, phase }) => <button key={`${category.id}-${match.number}`} type="button" onClick={() => setOpen({ category, match })}
-      className="pressable grid w-full grid-cols-[1fr_auto] items-center gap-2 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-3 text-left">
-      <span className="min-w-0"><small className="text-[var(--muted)]">{category.name} · {t("Trận {0}", match.number)} · {match.round}</small>
-        <b className="block truncate text-sm">{resolveEntrant(match.a, category, results.map)} — {resolveEntrant(match.b, category, results.map)}</b></span>
-      <span className="grid justify-items-end gap-1"><PhaseBadge phase={phase} /><span className="text-sm font-black tabular-nums">{match.liveScore}</span></span>
-    </button>)}
-    {open && <MatchSheet category={open.category} match={(structure.data ?? []).find(c => c.id === open.category.id)?.matches.find(m => m.number === open.match.number) ?? open.match}
-      results={results.map} game={gameState} onClose={() => setOpen(null)} />}
+  const [only, setOnly] = useState("all");
+  const [open, setOpen] = useState<{ categoryId: string; number: number } | null>(null);
+  const contents = (structure.data ?? []).filter(category => category.status === "scheduled" || category.status === "live");
+  const rows: DeskRow[] = contents.filter(category => only === "all" || category.id === only).flatMap(category => category.matches.map(match => {
+    const id = matchId(category.id, match.number);
+    return { category, match, ready: entrantsReady(match, category, results.map), phase: matchPhase(match.state, gameState.markets[id], !!results.map.get(id)?.winner) };
+  }));
+  const groups = [
+    { key: "live", title: t("Đang đấu"), rows: rows.filter(row => row.phase === "live") },
+    { key: "betting", title: t("Đang mở cược"), rows: rows.filter(row => row.phase === "betting" || row.phase === "locked") },
+    { key: "ready", title: t("Chưa mở"), rows: rows.filter(row => row.phase === "waiting" && row.ready) },
+  ];
+  const folded = [
+    { key: "later", title: t("Chờ trận trước"), rows: rows.filter(row => row.phase === "waiting" && !row.ready) },
+    { key: "done", title: t("Đã xong"), rows: rows.filter(row => row.phase === "finished") },
+  ];
+  const openCategory = open ? (structure.data ?? []).find(category => category.id === open.categoryId) : undefined;
+  const openMatch = openCategory?.matches.find(match => match.number === open?.number);
+  const row = (item: DeskRow) => <DeskMatch key={`${item.category.id}-${item.match.number}`} {...item} results={results.map} game={gameState}
+    onDetails={() => setOpen({ categoryId: item.category.id, number: item.match.number })} />;
+
+  if (structure.isPending) return <div role="status" aria-label={t("Đang tải lịch thi đấu")} className="skeleton h-64" />;
+  return <section aria-label={t("Điều khiển trận")} className="space-y-4">
+    <div role="group" aria-label={t("Lọc nội dung")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <Chip pressed={only === "all"} onClick={() => setOnly("all")}>{t("Tất cả")}</Chip>
+      {contents.map(category => <Chip key={category.id} pressed={only === category.id} onClick={() => setOnly(category.id)}>{category.name}</Chip>)}
+    </div>
+    {contents.length === 0 && <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{t("Chưa có nội dung nào đang thi đấu. Đổi trạng thái ở mục Nội dung.")}</p>}
+    {groups.map(group => group.rows.length > 0 && <section key={group.key} aria-label={group.title} className="space-y-2">
+      <h2 className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${group.key === "live" ? "text-rose-600 dark:text-rose-300" : "text-[var(--muted)]"}`}>
+        {group.key === "live" && <span className="live-dot" aria-hidden />}{group.title} · {group.rows.length}</h2>
+      {group.rows.map(row)}
+    </section>)}
+    {folded.map(group => group.rows.length > 0 && <details key={group.key} className="rounded-[var(--r-md)] border border-[var(--border)] px-3">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{group.title} · {group.rows.length}</summary>
+      <div className="space-y-2 pb-3">{group.rows.map(row)}</div>
+    </details>)}
+    {openCategory && openMatch && <MatchSheet admin category={openCategory} match={openMatch} results={results.map} game={gameState} onClose={() => setOpen(null)} />}
   </section>;
+}
+
+function DeskMatch({ category, match, phase, results, game, onDetails }: DeskRow & {
+  results: ReadonlyMap<string, TournamentResult>; game: TournamentGameState; onDetails(): void;
+}) {
+  return <article aria-label={t("{0} · Trận {1}", category.name, match.number)}
+    className={`space-y-2 rounded-[var(--r-md)] border bg-[var(--surface)] p-3 ${phase === "live" ? "border-rose-400" : phase === "betting" ? "border-emerald-400" : "border-[var(--border)]"}`}>
+    <div className="flex items-start justify-between gap-2">
+      <button type="button" onClick={onDetails} className="min-h-11 min-w-0 flex-1 text-left">
+        <small className="block truncate text-[var(--muted)]">{category.name} · {t("Trận {0}", match.number)} · {match.round}{match.court ? ` · ${match.court}` : ""}</small>
+        <b className="block truncate text-sm">{resolveEntrant(match.a, category, results)} <span className="font-normal text-[var(--muted)]">vs</span> {resolveEntrant(match.b, category, results)}</b>
+      </button>
+      <PhaseBadge phase={phase} />
+    </div>
+    <MatchActions category={category} match={match} results={results} game={game} />
+  </article>;
 }
 
 function Contents() {

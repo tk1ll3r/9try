@@ -666,7 +666,7 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   const part = (name: string) => page.getByRole("region", { name }).getByRole("link");
   await expect(part("Hằng ngày")).toHaveText(["Mode", "Thiền", "Xếp hạng", "Vinh danh"]);
   await expect(part("Kế hoạch")).toHaveText(["Lịch", "Thời khóa biểu", "Chia sẻ lịch", "Thói quen", "Ghi chú"]);
-  await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Nhóm", "Hội thao", "Góp ý admin"]);
+  await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Nhóm", "Hội thao", "Bảng xu", "Góp ý admin"]);
   await page.getByRole("region", { name: "Cùng nhau" }).getByRole("link", { name: "Quan hệ" }).click();
   await expect(page.getByRole("navigation", { name: "Trong màn này" }).getByRole("link")).toHaveText(["Quan hệ", "Bạn bè"]);
   await expect(page.getByRole("region", { name: "Của bạn" })).toHaveCount(0);

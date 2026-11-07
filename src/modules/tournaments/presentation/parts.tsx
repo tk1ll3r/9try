@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Coins, Radio, Trophy } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { locale, t } from "../../../kernel/i18n";
+import { Segmented } from "../../../kernel/ui/Segmented";
 import type { MatchState, TournamentBetMarket } from "../domain/Tournament";
 import { useCoinBoard, useGame, useStructure } from "./useTournament";
 
@@ -25,6 +27,19 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: s
     <p className="flex items-center gap-1.5 text-[11px] font-semibold text-pink-100/80">{icon}{label}</p>
     <p className="mt-1 truncate text-lg font-black tabular-nums text-white">{value}</p>
   </div>;
+}
+
+/**
+ * The app admin's role switch, shown to nobody else. "Người chơi" is the Hội thao everyone sees, where the admin
+ * bets like any member; "Quản trị" is the desk that runs the matches.
+ */
+export function RoleSwitch({ role }: { role: "player" | "admin" }) {
+  const game = useGame();
+  const navigate = useNavigate();
+  if (!game.data?.isAdmin) return null;
+  return <Segmented label={t("Vai trò")} value={role} className="w-full sm:w-64"
+    options={[{ value: "player", label: t("Người chơi") }, { value: "admin", label: t("Quản trị") }]}
+    onChange={next => { if (next !== role) navigate(next === "admin" ? "/tournaments/admin" : "/tournaments"); }} />;
 }
 
 export type MatchPhase = "waiting" | "betting" | "locked" | "live" | "finished";

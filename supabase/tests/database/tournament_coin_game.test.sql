@@ -65,7 +65,7 @@ select throws_ok($$select public.save_tournament_result('bd-ms-1', '21-18', 'b')
 select lives_ok($$select public.save_tournament_result('bd-ms-1', '21-19', 'a')$$, 'the score of a paid match can be corrected while the winner stays');
 select is((select score from public.get_tournament_state() where match_id = 'bd-ms-1'), '21-19', 'the corrected score is shown');
 select is(public.get_tournament_game_state()->'markets'->'bd-ms-1'->>'status', 'settled', 'a score correction does not pay out again');
-select throws_ok($$select public.place_tournament_bet('bd-ms-2', 'a', 1)$$, 'P0001', 'admin cannot bet', 'the house admin cannot bet against their own treasury');
+select throws_ok($$select public.place_tournament_bet('bd-ms-2', 'a', 1)$$, 'P0001', 'betting is closed', 'the admin bets like a member: not on a match that is not open');
 
 reset role;
 update public.tournament_coin_treasury set balance=1 where id=1;

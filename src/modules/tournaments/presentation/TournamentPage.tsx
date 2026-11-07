@@ -7,18 +7,19 @@ import { Segmented } from "../../../kernel/ui/Segmented";
 import { matchId, poolStandings, resolveEntrant, type TournamentCategory, type TournamentMatch } from "../domain/Tournament";
 import { Bracket } from "./Bracket";
 import { MatchSheet } from "./MatchSheet";
-import { matchPhase, PhaseBadge, TournamentHero } from "./parts";
+import { matchPhase, PhaseBadge, RoleSwitch, TournamentHero, type MatchPhase } from "./parts";
 import { emptyGame, useGame, useResults, useStructure, useTournamentLive } from "./useTournament";
 
 const dayLabel = (day: string) => new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${day}T12:00:00`));
 
-/** Hội thao: a chip per content; inside one, its bracket or its schedule, and a sheet per match. */
+/** Hội thao: what is happening now, then a chip per content; inside one, its bracket or its schedule, and a sheet per match. */
 export function TournamentPage() {
   useTournamentLive();
   const structure = useStructure();
   const results = useResults();
   const game = useGame();
-  const categories = useMemo(() => (structure.data ?? []).filter(category => category.status !== "hidden" || game.data?.isAdmin), [structure.data, game.data?.isAdmin]);
+  // The admin sees hidden contents only on the desk: here everyone sees the same Hội thao.
+  const categories = useMemo(() => (structure.data ?? []).filter(category => category.status !== "hidden"), [structure.data]);
   const playable = categories.filter(category => category.status !== "coming_soon");
   const [chosen, setChosen] = useState<string | null>(null);
   const category = categories.find(item => item.id === chosen) ?? playable[0] ?? categories[0];
@@ -26,13 +27,30 @@ export function TournamentPage() {
   const [open, setOpen] = useState<number | null>(null);
   const openMatch = category?.matches.find(match => match.number === open) ?? null;
   const gameState = game.data ?? emptyGame;
+  const now = categories.filter(item => item.status !== "coming_soon").flatMap(item => item.matches.flatMap(match => {
+    const id = matchId(item.id, match.number);
+    const phase = matchPhase(match.state, gameState.markets[id], !!results.map.get(id)?.winner);
+    return phase === "live" || phase === "betting" ? [{ category: item, match, phase, mine: !!gameState.markets[id]?.myStake }] : [];
+  })).sort((a, b) => (a.phase === "live" ? 0 : 1) - (b.phase === "live" ? 0 : 1));
 
   return <div className="space-y-4">
-    <header>
-      <p className="text-sm font-semibold text-[var(--muted)]">{t("Hội thao KTX Cỏ May 2026")}</p>
-      <h1 className="mt-1 text-3xl font-black tracking-[-.04em]">{t("Hội thao")}</h1>
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-sm font-semibold text-[var(--muted)]">{t("Hội thao KTX Cỏ May 2026")}</p>
+        <h1 className="mt-1 text-3xl font-black tracking-[-.04em]">{t("Hội thao")}</h1>
+      </div>
+      <RoleSwitch role="player" />
     </header>
     <TournamentHero />
+
+    {now.length > 0 && <section aria-label={t("Ngay lúc này")}>
+      <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Ngay lúc này")}</h2>
+      <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {now.map(({ category: item, match, phase, mine }) => <li key={`${item.id}-${match.number}`} className="w-60 shrink-0 snap-start">
+          <NowCard category={item} match={match} phase={phase} mine={mine} results={results.map} onOpen={() => { setChosen(item.id); setOpen(match.number); }} />
+        </li>)}
+      </ul>
+    </section>}
 
     {structure.isError && <p role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{errorMessage(structure.error, t("Không tải được lịch thi đấu."))}</p>}
     {structure.isPending && <div role="status" aria-label={t("Đang tải lịch thi đấu")} className="space-y-2"><div className="skeleton h-11" /><div className="skeleton h-64" /></div>}
@@ -62,11 +80,26 @@ export function TournamentPage() {
         {view === "bracket"
           ? <Bracket category={category} results={results.map} markets={gameState.markets} onOpen={match => setOpen(match.number)} />
           : <Schedule category={category} results={results.map} game={gameState} onOpen={match => setOpen(match.number)} />}
-        <p className="text-xs text-[var(--muted)]">{t("Chạm vào một trận để xem tỉ số trực tiếp, dự đoán hoặc đặt cược khi admin mở cược.")}</p>
+        <p className="text-xs text-[var(--muted)]">{t("Chạm vào một trận để dự đoán, hoặc đặt cược khi admin mở cược.")}</p>
       </section>)}
 
     {category && openMatch && <MatchSheet category={category} match={openMatch} results={results.map} game={gameState} onClose={() => setOpen(null)} />}
   </div>;
+}
+
+/** A match being played or open for betting, from any content: one tap to its sheet. */
+function NowCard({ category, match, phase, mine, results, onOpen }: {
+  category: TournamentCategory; match: TournamentMatch; phase: MatchPhase; mine: boolean; results: ReturnType<typeof useResults>["map"]; onOpen(): void;
+}) {
+  return <button type="button" onClick={onOpen}
+    className={`pressable grid w-full gap-1 rounded-[var(--r-md)] border bg-[var(--surface)] p-3 text-left ${phase === "live" ? "border-rose-400" : "border-emerald-400"}`}>
+    <span className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--muted)]">
+      <span className="truncate">{category.name} · {t("Trận {0}", match.number)}</span><PhaseBadge phase={phase} />
+    </span>
+    <b className="truncate text-sm">{resolveEntrant(match.a, category, results)}</b>
+    <b className="truncate text-sm">{resolveEntrant(match.b, category, results)}</b>
+    {phase === "betting" && <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{mine ? t("Bạn đã cược") : t("Chạm để cược")}</span>}
+  </button>;
 }
 
 /** The matches by round, those being played first, with their time and court once set. */

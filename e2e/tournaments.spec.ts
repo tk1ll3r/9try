@@ -12,8 +12,8 @@ const structure = [
   { id: "bd-md", name: "Đôi nam", sport: "Cầu lông", status: "coming_soon", playDate: null, format: "", pools: [], matches: [] },
 ];
 
-/** A small server for the Hội thao screens. `admin` makes the account the app admin. */
-async function server(page: Page, admin = false) {
+/** A small server for the Hội thao screens. `admin` makes the account the app admin; `open` lists the matches open for betting. */
+async function server(page: Page, admin = false, open = ["bd-xd-1"]) {
   const calls: { name: string; body: Record<string, unknown> }[] = [];
   let myStake = 0;
   await page.route("**/rest/v1/**", route => {
@@ -26,7 +26,7 @@ async function server(page: Page, admin = false) {
     if (name === "get_tournament_state") return route.fulfill({ json: [] });
     if (name === "get_tournament_game_state") return route.fulfill({ json: {
       balance: 100 - myStake, isAdmin: admin, treasuryBalance: admin ? 10000 : null, reservedLiability: admin ? 10 : null, requests: [], pendingRequestAmount: null,
-      markets: { "bd-xd-1": { status: "open", participants: 2, totalA: 30, totalB: 20, mySide: myStake ? "a" : null, myStake, winningSide: null } },
+      markets: Object.fromEntries(open.map(id => [id, { status: "open", participants: 2, totalA: 30, totalB: 20, mySide: myStake ? "a" : null, myStake, winningSide: null }])),
     } });
     if (name === "place_tournament_bet") { myStake = Number(body.p_stake); return route.fulfill({ json: null }); }
     if (name === "list_tournament_coin_board") return route.fulfill({ json: [
@@ -74,26 +74,48 @@ test("a member follows a content in its bracket, sees the live score, and bets o
   await expect(page.getByRole("region", { name: "Đang đấu" })).toContainText("K75");
 });
 
-test("the admin opens betting, starts a match, posts the live score and finishes it", async ({ page }) => {
+test("the admin plays like anyone, then switches to the desk: start a match, pick the winner with no score", async ({ page }, testInfo) => {
   await signIn(page);
   const calls = await server(page, true);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/tournaments");
-  const bracket = page.getByRole("region", { name: "Sơ đồ nhánh đấu" });
-  await bracket.getByRole("button", { name: /Trận 3/ }).click();
-  const sheet = page.getByRole("dialog", { name: "Trận 3 · Chung kết" });
-  await sheet.getByRole("button", { name: "Mở cược" }).click();
-  await expect.poll(() => calls.some(call => call.name === "open_tournament_bet_market" && call.body.p_match_id === "bd-xd-3")).toBe(true);
+  const roles = page.getByRole("radiogroup", { name: "Vai trò" });
+  await expect(roles.getByRole("radio", { name: "Người chơi" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("region", { name: "Ngay lúc này" }).getByRole("button")).toHaveCount(2);
+
+  // As a player the admin bets and sees no controls.
+  await page.getByRole("region", { name: "Sơ đồ nhánh đấu" }).getByRole("button", { name: /Trận 1/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Trận 1 · Bán kết" });
+  await expect(sheet.getByRole("region", { name: "Đặt cược" })).toBeVisible();
+  await expect(sheet.getByRole("region", { name: "Điều khiển của admin" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Đóng hộp thoại" }).click();
   await expect(sheet).toBeHidden();
 
-  await bracket.getByRole("button", { name: /Trận 2/ }).click();
-  const live = page.getByRole("dialog", { name: "Trận 2 · Bán kết" });
-  await live.getByLabel("Tỉ số trực tiếp").fill("15-12");
-  await live.getByRole("button", { name: "Cập nhật" }).click();
-  await expect.poll(() => calls.find(call => call.name === "admin_set_tournament_live_score")?.body).toEqual({ p_match_id: "bd-xd-2", p_score: "15-12" });
-  await live.getByLabel("Tỉ số chung cuộc").fill("21-17");
-  await live.getByRole("button", { name: "K75 thắng" }).click();
-  await expect.poll(() => calls.find(call => call.name === "save_tournament_result")?.body).toMatchObject({ p_match_id: "bd-xd-2", p_score: "21-17", p_winner: "a" });
+  await roles.getByRole("radio", { name: "Quản trị" }).click();
+  await expect(page).toHaveURL(/\/tournaments\/admin$/);
+  const desk = page.getByRole("region", { name: "Điều khiển trận" });
+  await expect(desk.getByRole("region", { name: "Đang đấu" }).getByRole("article")).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("tournament-desk.png") });
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByLabel(/Tỉ số/)).toHaveCount(0);
+
+  await desk.getByRole("article", { name: "Đôi nam nữ · Trận 2" }).getByRole("button", { name: "K75 thắng" }).click();
+  await page.getByRole("alertdialog", { name: "K75 thắng?" }).getByRole("button", { name: "Xác nhận" }).click();
+  await expect.poll(() => calls.find(call => call.name === "save_tournament_result")?.body).toMatchObject({ p_match_id: "bd-xd-2", p_score: "", p_winner: "a" });
+
+  await desk.getByRole("article", { name: "Đôi nam nữ · Trận 1" }).getByRole("button", { name: "Bắt đầu trận (khóa cược)" }).click();
+  await expect.poll(() => calls.some(call => call.name === "admin_start_tournament_match" && call.body.p_match_id === "bd-xd-1")).toBe(true);
+
+  await roles.getByRole("radio", { name: "Người chơi" }).click();
+  await expect(page).toHaveURL(/\/tournaments$/);
+});
+
+test("on the desk a match not opened yet opens betting in one tap", async ({ page }) => {
+  await signIn(page);
+  const calls = await server(page, true, []);
+  await page.goto("/tournaments/admin");
+  await page.getByRole("region", { name: "Chưa mở" }).getByRole("article", { name: "Đôi nam nữ · Trận 1" }).getByRole("button", { name: "Mở cược" }).click();
+  await expect.poll(() => calls.some(call => call.name === "open_tournament_bet_market" && call.body.p_match_id === "bd-xd-1")).toBe(true);
 });
 
 test("the coin board: send coins, answer an ask; the admin adjusts a wallet", async ({ page }, testInfo) => {
