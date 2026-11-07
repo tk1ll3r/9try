@@ -25,7 +25,7 @@ Plan your day and stay close to the friends you choose.
 
 ## Features
 
-Modes, moments, chat, calendar, friend connections, shared location, habits, notes and privacy controls for small groups.
+Modes, moments, meditation with a live leaderboard, chat, calendar, relationships, habits, notes and privacy controls for small groups.
 
 ## Run locally
 
@@ -39,7 +39,7 @@ npm run dev
 
 Add the Supabase URL and publishable key to `.env.local`. `VITE_*` values are public; never put server secrets there.
 
-**Stack:** React · TypeScript · Vite · Supabase · MapLibre
+**Stack:** React · TypeScript · Vite · Supabase
 
 ## Guides
 
@@ -49,4 +49,4 @@ Add the Supabase URL and publishable key to `.env.local`. `VITE_*` values are pu
 
 On Android, use **Install app** in Chrome. On iPhone or iPad, use **Share → Add to Home Screen** in Safari.
 
-Never run `supabase db reset --linked` or database tests against production. Map styles derive from [OpenFreeMap Positron](docs/architecture.md#the-map); attribution and licenses are listed there.
+Never run `supabase db reset --linked` or database tests against production.

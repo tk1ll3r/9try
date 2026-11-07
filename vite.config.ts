@@ -31,15 +31,15 @@ export default defineConfig({
           { name: "Mode của bạn bè", url: "/" },
           { name: "Ghi chú", url: "/notes" },
           { name: "Lịch", url: "/calendar" },
-          { name: "Vị trí bạn bè", url: "/me/location" },
+          { name: "Thiền", url: "/meditate" },
           { name: "Thông báo", url: "/notifications" },
         ],
       },
       workbox: {
         cleanupOutdatedCaches: true,
         navigateFallback: "/index.html",
-        // Map renderer/worker are large route-only assets; fetch on demand, not at install.
-        globIgnores: ["**/MapCanvas-*.js", "**/maplibre-gl-worker-*.js"],
+        // The admin console is for one account; it is cached when that account opens it, not at install.
+        globIgnores: ["**/CryptoConsole-*.js"],
         importScripts: ["push-handler.js"],
         runtimeCaching: [
           {

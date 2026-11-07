@@ -23,8 +23,6 @@ const categories: [keys: string[], label: string][] = [
   [["upcoming_event"], t("Sắp diễn ra (trước 30 phút)")],
   [["event_shared", "event_changed"], t("Sự kiện bạn bè cho bạn xem")],
   [["schedule_request", "schedule_response"], t("Yêu cầu xem lịch")],
-  [["location_request"], t("Hỏi vị trí")],
-  [["location_nearby"], t("Bạn bè ở gần")],
   [["personal_reminder"], t("Nhắc việc cá nhân")],
 ];
 /** Off until asked for, unlike the others: it can be many pushes a day. */

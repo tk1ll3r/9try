@@ -11,11 +11,11 @@ const order = (ranked: { friend: { displayName: string } }[]) => ranked.map(item
 const kha = person("Kha"), lan = person("Lan"), bao = person("Bảo"), thu = person("Thu");
 
 describe("friend ranking", () => {
-  it("puts the friend with a meetup soon and unread messages above one who shares a location, above one with only a mode", () => {
+  it("puts the friend with a meetup soon and unread messages above one who is meditating, above one with only a mode", () => {
     const signals: Reason[] = [
       { userId: "kha", kind: "meetup", strength: 1 - 4 / 48, label: "Hẹn 18:00 hôm nay · Ăn tối", to: "/meetups/m1" },
       { userId: "kha", kind: "unread", strength: 3 / 5, label: "3 tin chưa đọc", to: "/chat/c1" },
-      { userId: "lan", kind: "location", strength: 1, label: "Đang chia sẻ vị trí" },
+      { userId: "lan", kind: "meditating", strength: 1, label: "Đang thiền · 12 phút" },
     ];
     const ranked = new FriendRanking().rank([bao, lan, kha, thu], [mode("lan", 60), mode("bảo", 60)], signals, new Set(), now);
     expect(order(ranked)).toEqual(["Kha", "Lan", "Bảo", "Thu"]);

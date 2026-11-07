@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bareMap, signIn, user } from "./signedIn";
+import { signIn, user } from "./signedIn";
 
 const vietnamese = /[À-ÖØ-öø-ÿĂăĐđĨĩŨũƠơƯưẠ-ỹ]/;
 const english = (page: Page) => page.addInitScript(() => localStorage.setItem("gnouht-language", "en"));
@@ -48,10 +48,9 @@ test("in English no screen keeps Vietnamese text of its own, and dates are writt
   // An account with nothing in it: whatever Vietnamese is on a screen then is the app's own text.
   await page.route("**/rest/v1/**", route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/profiles")
     ? { id: user.id, display_name: "Vy", username: "vy", bio: "", timezone: "Asia/Ho_Chi_Minh", birthday: null } : [] }));
-  await bareMap(page);
 
   const left: string[] = [];
-  for (const path of ["/", "/today", "/calendar", "/timetable", "/calendar/requests", "/free-time", "/me/organizer", "/habits", "/notes", "/chat", "/me/friends", "/groups", "/meetups", "/me/location", "/stats", "/notifications", "/me", "/me/privacy", "/me/settings", "/menu"]) {
+  for (const path of ["/", "/today", "/calendar", "/timetable", "/calendar/requests", "/free-time", "/me/organizer", "/habits", "/notes", "/chat", "/me/friends", "/groups", "/meetups", "/stats", "/notifications", "/me", "/me/privacy", "/me/settings", "/menu"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // Until its data is there a screen says so; wait for that to end.

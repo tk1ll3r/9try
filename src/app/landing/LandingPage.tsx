@@ -44,24 +44,24 @@ export default function LandingPage() {
   const steps = [
     { drawing: <TurnOnDrawing />, title: t("Bật một mode"), text: t("Chạm “Cà phê”, “Học bài” hay “Đang rảnh”, kèm một tấm ảnh nếu muốn. Mode tự tắt sau vài giờ.") },
     { drawing: <AnswerDrawing />, title: t("Bạn bè thấy và rủ"), text: t("Những người bạn đã kết nối thấy ngay trên màn hình đầu tiên, nhắn một câu hoặc xem lịch rảnh.") },
-    { drawing: <MeetDrawing />, title: t("Cùng sắp xếp thời gian"), text: t("Chia sẻ giờ bận để tìm lúc cả hai đều rảnh, rồi chia sẻ vị trí trong một khoảng thời gian nếu cần.") },
+    { drawing: <MeetDrawing />, title: t("Cùng sắp xếp thời gian"), text: t("Chia sẻ giờ bận để tìm lúc cả hai đều rảnh, rồi chốt buổi gặp trong một bước.") },
   ];
   const screens = [
     { name: "Mode", text: t("Ai đang làm gì, ngay lúc này. Story mất sau 24 giờ, ảnh vẫn được lưu vào kho.") },
     { name: t("Lịch"), text: t("Sự kiện, thời khóa biểu và nhập file .ics.") },
     { name: t("Trò chuyện"), text: t("Nhắn riêng, nhắn nhóm và gửi ảnh.") },
-    { name: t("Quan hệ"), text: t("Quản lý bạn bè, lời mời và vị trí được chia sẻ.") },
+    { name: t("Quan hệ"), text: t("Bạn bè, lời mời và những mối quan hệ bạn gọi tên.") },
     { name: "Menu", text: t("Lịch, thói quen, ghi chú, nhóm và bạn bè.") },
   ];
   const circles = [
     { swatch: "bg-[var(--ink)]", title: t("Chỉ mình bạn"), text: t("Ghi chú, thói quen và sự kiện riêng.") },
-    { swatch: "bg-[var(--lime-strong)]", title: t("Bạn bè bạn chọn"), text: t("Mode, ảnh trong 24 giờ, vị trí trong thời hạn bạn đặt, và giờ bận khi bạn đồng ý.") },
+    { swatch: "bg-[var(--lime-strong)]", title: t("Bạn bè bạn chọn"), text: t("Mode, ảnh trong 24 giờ, thời gian thiền, và giờ bận khi bạn đồng ý.") },
     { swatch: "border-2 border-dashed border-[var(--muted)]", title: t("Người khác"), text: t("Không thấy gì. Ứng dụng không có trang cá nhân công khai.") },
   ];
   const questions = [
     [t("Có mất tiền không?"), t("Không. Ứng dụng miễn phí và không có quảng cáo.")],
     [t("Ai dùng được?"), t("Ai có tài khoản Google hoặc email đều đăng ký được. Bạn chỉ thấy những người đã kết bạn với bạn.")],
-    [t("Vị trí của tôi có bị theo dõi không?"), t("Không. Vị trí chỉ được gửi khi bạn bật chia sẻ, tới những người bạn chọn, và máy chủ chỉ giữ vị trí mới nhất.")],
+    [t("Thời gian thiền được tính thế nào?"), t("Chỉ khi app mở ở phía trước và bạn để yên máy. Rời app quá 10 giây là tạm dừng, và máy chủ chỉ cộng thời gian mà máy của bạn xác nhận.")],
     [t("Muốn xóa tài khoản thì sao?"), t("Vào Cài đặt, tải dữ liệu của bạn về nếu cần, rồi xóa tài khoản. Dữ liệu của bạn bị xóa khỏi máy chủ.")],
   ];
 
@@ -79,7 +79,7 @@ export default function LandingPage() {
         <div>
           <p className="animate-rise text-xs font-bold uppercase tracking-[.18em] text-[var(--focus)]">{t("Cho nhóm bạn thân và bạn cùng lớp")}</p>
           <h1 id="top-title" className="animate-rise mt-3 text-[2.6rem] font-black leading-[.98] tracking-[-.05em] [animation-delay:80ms] sm:text-6xl">{t("Biết bạn bè đang làm gì. Hẹn nhau trong vài chạm.")}</h1>
-          <p className="animate-rise mt-5 max-w-xl text-lg leading-8 text-[var(--muted)] [animation-delay:160ms]">{t("Gnouht Together cho bạn thấy ai đang rảnh, đang học hay đang cà phê, để nhắn nhau, chốt lịch và tìm nhau trên bản đồ. Mọi thứ là của riêng bạn cho tới khi bạn chọn chia sẻ.")}</p>
+          <p className="animate-rise mt-5 max-w-xl text-lg leading-8 text-[var(--muted)] [animation-delay:160ms]">{t("Gnouht Together cho bạn thấy ai đang rảnh, đang học hay đang thiền, để nhắn nhau, chốt lịch và cùng nhau tĩnh lặng. Mọi thứ là của riêng bạn cho tới khi bạn chọn chia sẻ.")}</p>
           <div className="animate-rise mt-7 flex flex-col gap-2 [animation-delay:240ms] sm:flex-row sm:flex-wrap">
             <Link to="/login" state={signIn} className={`${primary} !min-h-14 !px-6 !text-base`}>{t("Đăng nhập để bắt đầu")} <ArrowRight size={18} /></Link>
             <a href="#how" className={quiet}>{t("Xem ứng dụng làm gì")}</a>

@@ -29,7 +29,7 @@ export interface RankedFriend<Friend extends Person = Person> {
 }
 
 /** What each kind of reason is worth at full strength. A kind that is not listed is worth `otherWeight`. */
-export const defaultWeights: Readonly<Record<string, number>> = { meetup: 100, invite: 70, room: 65, unread: 60, free: 55, location: 50, chat: 45, moment: 45, mode: 40 };
+export const defaultWeights: Readonly<Record<string, number>> = { meetup: 100, invite: 70, room: 65, unread: 60, free: 55, meditating: 50, chat: 45, moment: 45, mode: 40 };
 const otherWeight = 20;
 /** A mode counts in full for this long after it was set, then for less. */
 const freshMs = 15 * 60_000;

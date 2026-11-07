@@ -201,6 +201,6 @@ export function ModePage() {
       </div>
     </Card>}
 
-    {friends.length > 0 && <p className="text-xs leading-5 text-[var(--muted)]">{t("Xếp theo: người bạn ghim, cuộc hẹn sắp tới, tin chưa đọc, vị trí đang chia sẻ, mức trò chuyện, rồi mode. Mode do mỗi người tự chọn; ứng dụng không đoán từ GPS.")}</p>}
+    {friends.length > 0 && <p className="text-xs leading-5 text-[var(--muted)]">{t("Xếp theo: người bạn ghim, cuộc hẹn sắp tới, tin chưa đọc, người đang thiền, mức trò chuyện, rồi mode. Mode do mỗi người tự chọn.")}</p>}
   </div>;
 }

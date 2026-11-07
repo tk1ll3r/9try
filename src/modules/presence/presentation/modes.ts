@@ -1,6 +1,6 @@
 import {
   Beer, BellOff, Bike, BookOpen, BookOpenText, Briefcase, Bus, CalendarCheck2, CalendarPlus, Camera, CarFront, CircleDot, Clapperboard, Coffee, Dumbbell,
-  Gamepad2, Gift, GraduationCap, Headphones, Heart, Home, Laptop, Leaf, MapPin, MessageCircle, MessagesSquare, Moon, Palette, PawPrint, PartyPopper, Pizza,
+  Gamepad2, Gift, GraduationCap, Headphones, Heart, Home, Laptop, Flower2, Leaf, MessageCircle, MessagesSquare, Moon, Palette, PawPrint, PartyPopper, Pizza,
   Plane, ShoppingBag, Smile, Sparkles, Star, Sun, Trophy, Utensils, Zap,
 } from "lucide-react";
 import { locale, t } from "../../../kernel/i18n";
@@ -99,7 +99,7 @@ export function timeLeft(expiresAt: string, now: number): string {
   return t("còn {0}", hours ? t("{0} giờ{1}", hours, rest ? t(" {0} phút", rest) : "") : t("{0} phút", rest));
 }
 
-const reasonIcons: Record<string, typeof Sparkles> = { meetup: CalendarCheck2, invite: CalendarPlus, room: MessagesSquare, unread: MessageCircle, chat: MessageCircle, location: MapPin, mode: Zap, free: Smile, moment: Camera };
+const reasonIcons: Record<string, typeof Sparkles> = { meetup: CalendarCheck2, invite: CalendarPlus, room: MessagesSquare, unread: MessageCircle, chat: MessageCircle, meditating: Flower2, mode: Zap, free: Smile, moment: Camera };
 /** The icon in front of a reason a friend is placed high. A kind from a newer module gets the general one. */
 export const reasonIcon = (kind: string) => reasonIcons[kind] ?? Sparkles;
 

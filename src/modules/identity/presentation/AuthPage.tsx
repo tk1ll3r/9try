@@ -1,4 +1,4 @@
-import { LockKeyhole, MapPin } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../kernel/auth";
@@ -57,7 +57,6 @@ export function AuthPage({ returnPath }: { returnPath: string }) {
           {error && <p role="alert" className="mt-4 text-sm leading-6 text-[var(--danger)]">{error}</p>}
           <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{t("Google chỉ báo cho ứng dụng tên, email và ảnh đại diện của bạn.")}</p>
         </>}
-      {(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === "true") && <Link className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] px-4 py-3 text-sm font-semibold hover:bg-[var(--soft)]" to="/demo/location"><MapPin size={18} /> {t("Xem bản đồ thử với An & Bình")}</Link>}
       <div className="mt-6 w-48 self-center"><LanguageSwitch label={t("Ngôn ngữ")} /></div>
     </section>
   </main>;

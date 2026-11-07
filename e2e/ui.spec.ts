@@ -1,58 +1,11 @@
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { bareMap, signIn } from "./signedIn";
+import { signIn } from "./signedIn";
 
-// A deterministic style exercises real WebGL + the bundled worker without
-// depending on a public tile service. It is NOT evidence of actual tile delivery.
-const mockStyle = (page: Page) => bareMap(page);
 async function loggedOut(page: Page) {
   // No local or cloud Auth requests are allowed to leave these UI tests.
   await page.route("**/auth/v1/**", route => route.fulfill({ json: {} }));
 }
-
-test("worker loads and two fictional markers render without Auth/GPS", async ({ page }) => {
-  await mockStyle(page);
-  const backend: string[] = []; const errors: string[] = []; const workers: number[] = [];
-  page.on("request", request => { if (/\/(auth|rest|functions)\/v1\//.test(request.url())) backend.push(request.url()); });
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("response", response => { if (/worker.*\.(?:js|mjs)/.test(response.url())) workers.push(response.status()); });
-  await page.addInitScript(() => {
-    navigator.geolocation.watchPosition = () => { throw new Error("Demo must not activate GPS"); };
-    navigator.geolocation.getCurrentPosition = () => { throw new Error("Demo must not activate GPS"); };
-  });
-  await page.goto("/demo/location");
-  await expect(page.getByTestId("map-container")).toHaveAttribute("data-map-state", "ready");
-  await expect(page.locator(".maplibregl-marker")).toHaveCount(2);
-  await page.getByRole("button", { name: "Ẩn Bình", exact: true }).click();
-  await expect(page.locator(".maplibregl-marker")).toHaveCount(1);
-  await page.getByRole("button", { name: "Hiện Bình", exact: true }).click();
-  await expect(page.locator(".maplibregl-marker")).toHaveCount(2);
-  expect(workers.length).toBeGreaterThan(0); expect(workers.every(status => status === 200)).toBe(true);
-  expect(errors).toEqual([]); expect(backend).toEqual([]);
-});
-
-test("two independent fixture contexts do not share local viewer state", async ({ browser, baseURL }) => {
-  const a = await browser.newContext(); const b = await browser.newContext();
-  try {
-    const pa = await a.newPage(); const pb = await b.newPage(); await mockStyle(pa); await mockStyle(pb);
-    await Promise.all([pa.goto(`${baseURL}/demo/location`), pb.goto(`${baseURL}/demo/location`)]);
-    await pb.getByRole("button", { name: "Xem như Bình", exact: true }).click();
-    await expect(pa.getByTestId("demo-task")).toHaveText("An: chuẩn bị lịch cuối tuần");
-    await expect(pb.getByTestId("demo-task")).toHaveText("Bình: xem các khung giờ hẹn");
-  } finally { await a.close(); await b.close(); }
-});
-
-test("map failure has a retry that disposes and recreates the renderer", async ({ page }) => {
-  let failed = true;
-  await bareMap(page, () => failed);
-  await page.goto("/demo/location");
-  await expect(page.getByRole("alert")).toContainText("Không tải được tài nguyên bản đồ");
-  failed = false;
-  await page.getByRole("button", { name: "Tải lại bản đồ", exact: true }).click();
-  await expect(page.getByTestId("map-container")).toHaveAttribute("data-map-state", "ready");
-  await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
-  await expect(page.locator(".maplibregl-marker")).toHaveCount(2);
-});
 
 test("login communicates acceptance, preserves email and prevents repeated requests", async ({ page }) => {
   await loggedOut(page);
@@ -435,7 +388,7 @@ test("privacy screen gathers what each feature shares and stops it in place", as
   await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
   const kha = "22222222-2222-4222-8222-222222222222";
   const later = new Date(Date.now() + 3_600_000).toISOString();
-  let busyShared = true, modeOn = true, sessionOpen = true;
+  let busyShared = true, modeOn = true;
   await page.route("**/rest/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/rpc/list_friend_connections")) return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: "kha", status: "accepted", direction: "incoming", created_at: "2026-01-01T00:00:00Z" }] });
@@ -444,8 +397,6 @@ test("privacy screen gathers what each feature shares and stops it in place", as
     if (path.endsWith("/rpc/list_blocked_users")) return route.fulfill({ json: [{ user_id: "33333333-3333-4333-8333-333333333333", display_name: "Spam", username: "spam" }] });
     if (path.endsWith("/rpc/list_visible_activity_modes")) return route.fulfill({ json: modeOn ? [{ user_id: user.id, mode: "studying", updated_at: new Date().toISOString(), expires_at: later }] : [] });
     if (path.endsWith("/rpc/set_my_activity_mode")) { modeOn = false; return route.fulfill({ json: null }); }
-    if (path.endsWith("/location_sessions")) return route.fulfill({ json: sessionOpen ? [{ id: "s1", expires_at: later, approximate: true }] : [] });
-    if (path.endsWith("/rpc/stop_location_session")) { sessionOpen = false; return route.fulfill({ json: null }); }
     if (path.endsWith("/calendar_events")) return route.fulfill({ json: [{ id: "e1", visibility: "selected_friends" }, { id: "e2", visibility: "only_me" }] });
     return route.fulfill({ json: [] });
   });
@@ -458,11 +409,7 @@ test("privacy screen gathers what each feature shares and stops it in place", as
   await expect(page.getByText("Bạn không chia sẻ lịch bận/rảnh với ai.")).toBeVisible();
   await page.getByRole("button", { name: "Tắt mode", exact: true }).click();
   await expect(page.getByText("Bạn không bật mode nào.")).toBeVisible();
-  const location = page.locator("section", { hasText: "Mở bản đồ" });
-  await expect(location.getByText("thấy vị trí gần đúng của bạn")).toBeVisible();
-  await location.getByRole("button", { name: "Dừng chia sẻ" }).click();
-  await expect(page.getByText("Bạn không chia sẻ vị trí với ai.")).toBeVisible();
-  expect([busyShared, modeOn, sessionOpen]).toEqual([false, false, false]);
+  expect([busyShared, modeOn]).toEqual([false, false]);
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -682,11 +629,10 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
       ...(mine ? [{ user_id: user.id, mode: mine, updated_at: at(0), expires_at: at(60) }] : []),
     ] });
     if (path.endsWith("/rpc/set_my_activity_mode")) { calls.push(route.request().postDataJSON()); mine = calls.at(-1)!.p_mode; return route.fulfill({ json: null }); }
-    // Kha: three unread messages. Lan: a live location. Meetups are not asked from this screen.
+    // Kha: three unread messages. Meetups are not asked from this screen.
     if (path.endsWith("/rpc/list_conversations")) return route.fulfill({ json: [{ id: "c1", kind: "direct", title: "Kha", other_user_id: kha, group_id: null, last_message_at: at(-60), last_message_body: "Tối nay nhé", unread_count: 3, recent_messages: 12 }] });
     if (path.endsWith("/meetup_invitees")) return route.fulfill({ json: [{ rsvp_status: "going", meetup: { id: "m1", organizer_id: kha, title: "Ăn tối", description: "", status: "confirmed", timezone: "UTC", start_at: at(240), end_at: at(360), capacity: null, location_name: null, group_id: null } }] });
     if (path.endsWith("/rpc/list_meetup_participants")) return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: null, rsvp_status: "going" }, { user_id: user.id, display_name: "Vy", username: null, rsvp_status: "going" }] });
-    if (path.endsWith("/rpc/list_visible_locations")) return route.fulfill({ json: [{ session_id: "s1", owner_id: lan, owner_display_name: "Lan", owner_username: null, expires_at: at(60), approximate: false, latitude: 10.77, longitude: 106.7, accuracy_m: 10, recorded_at: at(0) }] });
     if (path.endsWith("/friend_pins")) return route.fulfill({ json: pinned.map(friendId => ({ friend_id: friendId })) });
     if (path.endsWith("/rpc/set_friend_pin")) { const body = route.request().postDataJSON(); pinned = body.p_pinned ? [...pinned, body.p_friend_id] : pinned.filter(item => item !== body.p_friend_id); return route.fulfill({ json: null }); }
     return route.fulfill({ json: [] });
@@ -701,23 +647,21 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
 
   // The friends who matter now are on the first screen, in order, each with the reason.
   const top = page.locator('section[aria-label="Nổi bật"] > ul > li');
-  await expect(top).toHaveText([/Lan/, /Kha/]);
+  await expect(top).toHaveText([/Kha/]);
   await expect(top.nth(0)).toBeInViewport();
-  await expect(top.nth(0)).toContainText("Chơi game");
-  await expect(top.nth(0).getByRole("link", { name: "Đang chia sẻ vị trí" })).toHaveAttribute("href", "/me/location");
-  await expect(top.nth(1).getByRole("link", { name: "3 tin chưa đọc" })).toHaveAttribute("href", "/chat/c1");
-  await expect(top.nth(1).getByRole("link", { name: "Nhắn tin cho Kha" })).toHaveAttribute("href", `/chat/with/${kha}`);
+  await expect(top.nth(0).getByRole("link", { name: "3 tin chưa đọc" })).toHaveAttribute("href", "/chat/c1");
+  await expect(top.nth(0).getByRole("link", { name: "Nhắn tin cho Kha" })).toHaveAttribute("href", `/chat/with/${kha}`);
   const rows = page.locator('section[aria-label="Mọi người"] > ul > li');
-  await expect(rows).toHaveText([/Bảo.*Học bài · còn 20 phút/, /Thu.*Chưa bật mode/]);
+  await expect(rows).toHaveText([/Bảo.*Học bài · còn 20 phút/, /Lan.*Chơi game/, /Thu.*Chưa bật mode/]);
 
   // A pin beats the score.
   await page.getByRole("button", { name: "Ghim Thu" }).click();
-  await expect(top).toHaveText([/Thu/, /Lan/, /Kha/]);
+  await expect(top).toHaveText([/Thu/, /Kha/]);
   await expect(page.getByRole("button", { name: "Bỏ ghim Thu" })).toHaveAttribute("aria-pressed", "true");
   expect(pinned).toEqual([thu]);
 
   // Everyone with a mode on, at a glance and in ranked order; an activity chip narrows the list to it.
-  await expect(page.getByRole("region", { name: "Đang hoạt động" }).getByRole("link")).toHaveText([/Lan.*Chơi game/, /Bảo.*Học bài/]);
+  await expect(page.getByRole("region", { name: "Đang hoạt động" }).getByRole("link")).toHaveText([/Bảo.*Học bài/, /Lan.*Chơi game/]);
   const filters = page.getByRole("group", { name: "Lọc bạn bè" });
   await filters.getByRole("button", { name: "Học bài · 1" }).click();
   await expect(top).toHaveCount(0);
@@ -746,9 +690,8 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
 
   // Two taps to any other screen: the Menu, then the screen.
   await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Menu" }).click();
-  await page.getByRole("region", { name: "Hằng ngày" }).getByRole("link", { name: "Hôm nay" }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("heading", { name: "Hôm nay mình có gì?" })).toBeVisible();
+  await page.getByRole("region", { name: "Kế hoạch" }).getByRole("link", { name: "Ghi chú" }).click();
+  await expect(page).toHaveURL(/\/notes$/);
 });
 
 test("screens animate in, and stay still for people who ask for reduced motion", async ({ page }) => {
@@ -778,7 +721,7 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   await page.goto("/habits");
   // A desktop: the five screens of the bottom bar first, then the others that stand on their own.
   const sidebar = page.getByRole("complementary").getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Quan hệ", "Thói quen", "Ghi chú", "Nhóm", "Góp ý admin", "Menu"]);
+  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Quan hệ", "Thói quen", "Ghi chú", "Nhóm", "Hội thao", "Góp ý admin", "Menu"]);
   // The inbox and the person's own screens are in the top right corner on every screen.
   await expect(page.getByRole("link", { name: "Thông báo", exact: true })).toBeVisible();
   await expect(page.getByLabel("Tài khoản và cài đặt")).toBeVisible();
@@ -817,9 +760,9 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   const part = (name: string) => page.getByRole("region", { name }).getByRole("link");
   await expect(part("Hằng ngày")).toHaveText(["Mode"]);
   await expect(part("Kế hoạch")).toHaveText(["Lịch", "Thời khóa biểu", "Chia sẻ lịch", "Thói quen", "Ghi chú"]);
-  await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Vị trí", "Nhóm", "Góp ý admin"]);
+  await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Nhóm", "Hội thao", "Góp ý admin"]);
   await page.getByRole("region", { name: "Cùng nhau" }).getByRole("link", { name: "Quan hệ" }).click();
-  await expect(page.getByRole("navigation", { name: "Trong màn này" }).getByRole("link")).toHaveText(["Quan hệ", "Bạn bè", "Vị trí"]);
+  await expect(page.getByRole("navigation", { name: "Trong màn này" }).getByRole("link")).toHaveText(["Quan hệ", "Bạn bè"]);
   await expect(page.getByRole("region", { name: "Của bạn" })).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await bar.getByRole("link").evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth && link.getBoundingClientRect().height < 60))).toBe(true);
@@ -939,69 +882,6 @@ test("chat: open a conversation, read it and send one message", async ({ page })
   expect(sends).toBe(1);
 });
 
-test("location: sharing keeps publishing on another screen until stopped", async ({ page }) => {
-  const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
-  const kha = "22222222-2222-4222-8222-222222222222";
-  await page.addInitScript(account => {
-    localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
-  }, user);
-  await page.addInitScript(() => {
-    const callbacks = new Map<number, PositionCallback>();
-    let nextId = 0;
-    Object.defineProperty(navigator, "geolocation", {
-      configurable: true,
-      value: {
-        watchPosition(success: PositionCallback) { const id = ++nextId; callbacks.set(id, success); return id; },
-        clearWatch(id: number) { callbacks.delete(id); },
-      },
-    });
-    Object.defineProperty(window, "__emitLocation", {
-      value: (latitude: number, longitude: number) => {
-        const position = { coords: { latitude, longitude, accuracy: 20, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() } as GeolocationPosition;
-        callbacks.forEach(callback => callback(position));
-      },
-    });
-    Object.defineProperty(window, "__locationWatchCount", { get: () => callbacks.size });
-  });
-  await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
-  await mockStyle(page);
-  const inAnHour = new Date(Date.now() + 3_600_000).toISOString();
-  let started: Record<string, unknown> = {}; let published = 0, stopped = 0, active = false;
-  await page.route("**/rest/v1/**", route => {
-    const request = route.request(); const path = new URL(request.url()).pathname;
-    if (path.endsWith("/rpc/list_friend_connections")) return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: "kha", status: "accepted", direction: "incoming", created_at: "2026-01-01T00:00:00Z" }] });
-    if (path.endsWith("/rpc/list_visible_locations")) return route.fulfill({ json: [{ session_id: "s9", owner_id: kha, owner_display_name: "Kha", owner_username: "kha", expires_at: inAnHour, approximate: false, latitude: 10.776, longitude: 106.703, accuracy_m: 8, recorded_at: new Date().toISOString() }] });
-    if (path.endsWith("/rpc/start_location_session_for")) { started = request.postDataJSON(); active = true; return route.fulfill({ json: "s1" }); }
-    if (path.endsWith("/rpc/stop_location_session")) { stopped++; active = false; return route.fulfill({ json: null }); }
-    if (path.endsWith("/location_positions")) { published++; return route.fulfill({ status: 201, body: "" }); }
-    if (path.endsWith("/location_sessions")) return route.fulfill({ json: active ? [{ id: "s1", expires_at: inAnHour, approximate: false }] : [] });
-    return route.fulfill({ json: [] });
-  });
-  await page.goto("/me/location");
-  await expect(page.locator(".maplibregl-marker")).toHaveCount(1);
-  await expect(page.locator("#location-friends").getByText("Đang cập nhật")).toBeVisible();
-  await expect(page.getByLabel("Chia sẻ liên tục cho tới khi tôi tắt")).toBeChecked();
-  await page.getByLabel("Kha", { exact: true }).check();
-  await page.getByRole("button", { name: "Bắt đầu chia sẻ" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __locationWatchCount: number }).__locationWatchCount)).toBe(1);
-  await page.evaluate(() => (window as unknown as { __emitLocation: (latitude: number, longitude: number) => void }).__emitLocation(10.7725, 106.698));
-  await expect.poll(() => published).toBeGreaterThan(0);
-  expect(started).toMatchObject({ p_recipient_ids: [kha], p_duration_minutes: 0, p_approximate: false });
-  // The session watcher belongs to the signed-in session, not to this screen.
-  const firstScreenCount = published;
-  await page.locator('nav[aria-label="Điều hướng chính"] a[href="/calendar"]').filter({ visible: true }).click();
-  await expect(page).toHaveURL(/\/calendar$/);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __locationWatchCount: number }).__locationWatchCount)).toBe(1);
-  await page.waitForTimeout(5_100); // the publisher intentionally limits moving updates to one per five seconds
-  await page.evaluate(() => (window as unknown as { __emitLocation: (latitude: number, longitude: number) => void }).__emitLocation(10.774, 106.698));
-  await expect.poll(() => published).toBeGreaterThan(firstScreenCount);
-  // The banner offers to stop the share from any screen.
-  await page.getByRole("button", { name: "Dừng chia sẻ" }).click();
-  await expect.poll(() => stopped).toBe(1);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __locationWatchCount: number }).__locationWatchCount)).toBe(0);
-  await expect(page.getByRole("button", { name: "Dừng chia sẻ" })).toHaveCount(0);
-});
-
 test("timetable: paste two classes and see them by weekday", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
@@ -1078,9 +958,9 @@ test("free time: shows common slots, names friends whose busy times are unknown,
 });
 
 for (const width of [320, 390, 768, 1280]) {
-  test(`demo and login fit viewport ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 }); await mockStyle(page); await loggedOut(page);
-    for (const route of ["/demo/location", "/", "/login"]) {
+  test(`landing and login fit viewport ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 }); await loggedOut(page);
+    for (const route of ["/", "/login"]) {
       await page.goto(route);
       await expect(page.getByRole("heading").first()).toBeVisible();
       await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

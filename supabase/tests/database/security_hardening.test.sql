@@ -33,15 +33,18 @@ values ('00000000-0000-4000-8000-000000000301','00000000-0000-4000-8000-00000000
 -- Sharing and inviting reach only people the user is connected to.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000301',true);
-select throws_ok($$ select public.start_location_session(30,array['hard_c'],false) $$,'P0001','no valid recipients','location cannot be shared with a stranger');
-select lives_ok($$ select public.start_location_session(30,array['hard_b','hard_c'],false) $$,'location can be shared with a friend');
+select throws_ok($$ select public.start_location_session(30,array['hard_b'],false) $$,'42501',null,'no location share can start since the map was retired (0071)');
+select throws_ok($$ insert into public.location_sessions(owner_id, expires_at) values ('00000000-0000-4000-8000-000000000301', now() + interval '1 hour') $$,'42501',null,'nor by writing the table directly');
 select throws_ok($$ select public.invite_to_meetup('00000000-0000-4000-8000-0000000003b1','hard_c') $$,'P0001','invite unavailable','a stranger cannot be invited to a meetup');
 select lives_ok($$ select public.invite_to_meetup('00000000-0000-4000-8000-0000000003b1','hard_d') $$,'a member of the meetup group can be invited');
 select lives_ok($$ select public.invite_to_meetup('00000000-0000-4000-8000-0000000003b1','hard_b') $$,'a friend can be invited');
 select lives_ok($$ select public.invite_to_meetup('00000000-0000-4000-8000-0000000003b1','hard_b') $$,'inviting the same person twice is allowed');
 reset role;
+-- A share from before the map was retired, with the friend as its recipient.
+insert into public.location_sessions(id, owner_id, expires_at) values ('00000000-0000-4000-8000-0000000003d2','00000000-0000-4000-8000-000000000301', now() + interval '1 hour');
+insert into public.location_recipients(session_id, user_id) values ('00000000-0000-4000-8000-0000000003d2','00000000-0000-4000-8000-000000000302');
 select is((select count(*) from public.location_recipients r join public.location_sessions s on s.id=r.session_id
-  where s.owner_id='00000000-0000-4000-8000-000000000301'),1::bigint,'only the friend became a location recipient');
+  where s.owner_id='00000000-0000-4000-8000-000000000301'),1::bigint,'an older share keeps its one recipient');
 select is((select count(*) from public.notifications
   where user_id='00000000-0000-4000-8000-000000000302' and category='meetup_invite'),1::bigint,'a repeated invitation notifies once');
 
@@ -70,9 +73,9 @@ insert into public.friendships(requester_id, addressee_id, status)
 values ('00000000-0000-4000-8000-000000000301','00000000-0000-4000-8000-000000000302','accepted');
 insert into public.event_shares(event_id, user_id)
 values ('00000000-0000-4000-8000-0000000003c1','00000000-0000-4000-8000-000000000302');
+insert into public.location_recipients(session_id, user_id) values ('00000000-0000-4000-8000-0000000003d2','00000000-0000-4000-8000-000000000302');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000301',true);
-select public.start_location_session(30,array['hard_b'],false);
 select public.block_user('00000000-0000-4000-8000-000000000302');
 reset role;
 select is((select count(*) from public.availability_shares

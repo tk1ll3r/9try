@@ -130,11 +130,10 @@ export function AppShell() {
   // The lit tab of the bottom bar: the screen's own, or the Menu for a screen that is reached through it.
   const lit = !section || section.tab === "inbox" || section.tab === "me" ? undefined : section.primary !== undefined ? section : primary.find(item => item.tab === "menu");
   const litIndex = lit ? primary.indexOf(lit) : -1;
-  // After the home screen is up, the other bottom-bar screens start downloading. The map stays out of that:
-  // its code is about a megabyte, and it starts when the finger reaches that tab.
+  // After the home screen is up, the other bottom-bar screens start downloading.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      for (const item of primaryScreens(navigation)) if (item.to !== "/" && item.to !== "/me/location") preloadRoute(routes, item.to);
+      for (const item of primaryScreens(navigation)) if (item.to !== "/") preloadRoute(routes, item.to);
     }, 700);
     return () => window.clearTimeout(timer);
   }, [navigation, routes]);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { bareMap, signIn, user } from "./signedIn";
+import { signIn, user } from "./signedIn";
 
 const routeValues: Record<string, string> = {
   bookId: "audit-book",
@@ -18,7 +18,7 @@ const routePatterns = [
   "me/organizer", "habits", "notes", "chat", "chat/:conversationId", "chat/with/:userId", "chat/group/:groupId",
   "notifications", "me/friends", "me/relationships", "invite/friend/:token", "groups", "groups/:groupId", "invite/group/:token",
   "meetups", "meetups/:meetupId", "tournaments", "moments", "moments/archive", "moments/:userId", "moments/:userId/:momentId",
-  "me/location", "stats", "feedback", "me", "me/privacy", "me/settings", "menu",
+  "stats", "feedback", "me", "me/privacy", "me/settings", "menu",
 ];
 const registeredRoutes = routePatterns.map(path => path
   ? `/${path.replace(/:([^/]+)/g, (_, name: string) => routeValues[name] ?? "audit-id")}`
@@ -36,7 +36,6 @@ async function auditBackend(page: import("@playwright/test").Page) {
     } });
     return route.fulfill({ json: [] });
   });
-  await bareMap(page);
 }
 
 async function checkVisibleControls(page: import("@playwright/test").Page, path: string) {
@@ -83,7 +82,7 @@ test("every registered screen fits a touch phone and keeps its visible controls 
     // Narrow phones, a tablet, and a desktop width catch different wrapping and fixed-shell issues.
     for (const width of [320, 360, 430, 768, 1280]) {
       await page.setViewportSize({ width, height: width < 400 ? 740 : 900 });
-      for (const path of ["/", "/calendar", "/chat", "/me/relationships", "/me/location", "/menu"]) {
+      for (const path of ["/", "/calendar", "/chat", "/me/relationships", "/menu"]) {
         await page.goto(path);
         await expect(page.locator(".page-slot").getByRole("heading").first()).toBeVisible();
         if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) issues.push(`${width}px overflow on ${path}`);
@@ -97,9 +96,6 @@ test("every registered screen fits a touch phone and keeps its visible controls 
     await page.goto("/chat");
     await expect(page.getByRole("heading", { name: "Trò chuyện" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("chat-mobile.png") });
-    await page.goto("/me/location");
-    await expect(page.getByRole("heading", { name: "Bản đồ bạn bè" })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("map-mobile.png") });
 
     expect(issues, "mobile controls and layouts need fixes").toEqual([]);
     expect(pageErrors, "uncaught browser errors during the route audit").toEqual([]);

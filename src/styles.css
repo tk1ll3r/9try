@@ -31,8 +31,6 @@
   --tone-class: #0b74c4;
   --tone-activity: #d9620a;
   --tone-busy: #8b8e83;
-  /* Water on the map. The other colors of the map are the tokens above; scripts/build-map-style.mjs reads them from this file. */
-  --map-water: #e6cad7;
   --visual-viewport-height: 100dvh;
 }
 
@@ -61,7 +59,6 @@
   --tone-class: #7dd3fc;
   --tone-activity: #fdba74;
   --tone-busy: #8b8e83;
-  --map-water: #392733;
 }
 
 @layer base {
@@ -100,11 +97,6 @@
     .relationship-kind-option:not([aria-pressed="true"]):hover { background-color: var(--soft); }
   }
 
-  /* Keep the phone map and its sheet above the fixed navigation, including the iPhone home-indicator area. */
-  .map-phone-frame {
-    height: max(9rem, calc(100svh - 17rem - env(safe-area-inset-bottom) - max(0px, env(safe-area-inset-top) - 1.25rem)));
-  }
-
   .relationship-map-node { cursor: pointer; touch-action: manipulation; transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
   @media (hover: hover) and (pointer: fine) {
     .relationship-map-node:hover { background-color: color-mix(in srgb, var(--surface) 86%, var(--lime)); box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--ink) 42%, transparent); }
@@ -139,7 +131,6 @@
 @keyframes slide-up { from { opacity: 0; transform: translateY(16px); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes spin { to { transform: rotate(1turn); } }
-@keyframes pulse-ring { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
 @keyframes halo { 0% { transform: scale(1); opacity: .45; } 100% { transform: scale(1.3); opacity: 0; } }
 @keyframes drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(4%, -6%, 0) scale(1.12); } }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.14) rotate(4deg); } }
@@ -185,9 +176,6 @@
   .aurora i:nth-child(3) { left: 18%; bottom: -22%; width: 44vmax; height: 44vmax; background: color-mix(in srgb, #fda4af 34%, transparent); animation-duration: 30s; }
   .aurora-still i { animation: none; }
   @media (max-width: 1023px) { .aurora i { filter: none; opacity: .22; animation: none; } }
-  /* On a screen with a map the lights stand still. Measured while dragging a map with 50 people on it (headless
-     Chromium, software rendering): 37 frames a second with the lights drifting, 60 with them still. */
-  :root:has(.maplibregl-map) .aurora i { animation: none; }
 
   /* Placeholder bars while a screen is loading. */
   .skeleton { border-radius: 20px; background: linear-gradient(100deg, var(--soft) 40%, color-mix(in srgb, var(--surface) 80%, var(--soft)) 50%, var(--soft) 60%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
@@ -207,31 +195,8 @@
   .mode-ring::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; background: conic-gradient(from 0turn, var(--mode), color-mix(in srgb, var(--mode) 15%, transparent) 35%, var(--mode) 70%, color-mix(in srgb, var(--mode) 30%, white) 85%, var(--mode)); }
   .mode-glow { box-shadow: 0 18px 50px -18px var(--mode), 0 0 0 1px color-mix(in srgb, var(--mode) 35%, transparent); }
 
-  /* A live position on the map breathes; an old one stays still. */
-  .marker-live::after { content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 9999px; background: var(--lime-strong); animation: pulse-ring 2s var(--ease-out) infinite; }
-
-  /* A friend on the map: the face in a soft rim, and around it the color of what they are doing (`--mode`).
-     Grey once the position is old, a dashed rim around a position that was rounded before it was sent. */
-  .map-face { position: relative; display: block; width: 2.5rem; height: 2.5rem; border-radius: 9999px; isolation: isolate; cursor: pointer; }
-  .map-face-in { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; border: 2px solid var(--surface); background: var(--ink); color: var(--paper); font-size: .95rem; font-weight: 800; box-shadow: 0 8px 18px -8px rgb(0 0 0 / .55); }
-  .map-face-in img { width: 100%; height: 100%; object-fit: cover; }
-  .map-face[data-mode]::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; background: conic-gradient(from 0turn, var(--mode), color-mix(in srgb, var(--mode) 15%, transparent) 35%, var(--mode) 70%, color-mix(in srgb, var(--mode) 30%, white) 85%, var(--mode)); }
-  .map-face[data-mode].marker-live::after { inset: -4px; background: var(--mode); }
-  .map-face.marker-rough .map-face-in { border-style: dashed; }
-  .map-face.marker-old .map-face-in { background: var(--tone-busy); color: var(--surface); }
-  .map-face.marker-old img { filter: grayscale(1); opacity: .75; }
-  .map-face.marker-old[data-mode]::before { animation: none; opacity: .45; }
-  /* The name under a face. The map shows it from zoom 14, where faces no longer sit on each other. */
-  .map-name { position: absolute; left: 50%; top: calc(100% + 7px); display: none; max-width: 8rem; translate: -50% 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 9999px; background: color-mix(in srgb, var(--surface) 92%, transparent); padding: 1px 8px; color: var(--ink); font-size: .75rem; font-weight: 700; line-height: 1.25rem; box-shadow: 0 2px 8px -4px rgb(0 0 0 / .45); pointer-events: none; }
-  .map-names .map-name { display: block; }
-  /* The viewer: a dot in the calendar's blue, and around it the circle the true position is somewhere inside. */
-  .map-me { width: 1rem; height: 1rem; border-radius: 9999px; border: 2px solid var(--surface); background: var(--tone-class); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tone-class) 22%, transparent), 0 2px 6px rgb(0 0 0 / .35); }
-  .map-me-around { position: absolute; left: 50%; top: 50%; z-index: -1; translate: -50% -50%; border-radius: 9999px; border: 1px solid color-mix(in srgb, var(--tone-class) 50%, transparent); background: color-mix(in srgb, var(--tone-class) 15%, transparent); pointer-events: none; }
 }
 
-/* MapLibre's own parts in the app's shapes and colors. Outside a layer and under .map-skin, so these
-   win over MapLibre's stylesheet, which arrives later with the map. */
-.map-skin .maplibregl-map { background: var(--paper); font: inherit; }
 .app-main {
   padding-top: max(1.25rem, env(safe-area-inset-top));
   padding-right: max(1rem, env(safe-area-inset-right));
@@ -288,25 +253,11 @@
   .message-actions-trigger:focus-visible,
   details[open] > .message-actions-trigger { opacity: 1; }
 }
-.map-skin .maplibregl-ctrl-group { overflow: hidden; border-radius: 1rem; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 8px 24px -12px rgb(0 0 0 / .45), 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
-.map-skin .maplibregl-ctrl-group button { width: 2.75rem; height: 2.75rem; }
-.map-skin .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
-.map-skin .maplibregl-ctrl-group button:not(:disabled):hover { background-color: color-mix(in srgb, var(--ink) 8%, transparent); }
-.map-skin .maplibregl-ctrl-group button:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
-:root[data-theme="dark"] .map-skin .maplibregl-ctrl-icon { filter: invert(1); }
-.map-skin .maplibregl-ctrl.maplibregl-ctrl-attrib { border-radius: .75rem; background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--muted); font-size: .6875rem; }
-.map-skin .maplibregl-ctrl-attrib-button { width: 2.75rem; height: 2.75rem; }
-.map-skin .maplibregl-ctrl-attrib a { display: inline-flex; min-height: 2.75rem; align-items: center; padding-inline: .375rem; color: var(--ink); }
-:root[data-theme="dark"] .map-skin .maplibregl-ctrl-attrib-button { filter: invert(1); }
-.map-skin .maplibregl-popup-content { border-radius: 1.25rem; background: var(--surface); color: var(--ink); padding: .875rem; font: inherit; box-shadow: 0 18px 40px -16px rgb(0 0 0 / .5), 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent); }
-.map-skin .maplibregl-popup-tip { display: none; }
-/* Where a sheet lies over the foot of the map, the credits stand above it. */
-@media (max-width: 1279.98px) { .map-skin.map-under-sheet .maplibregl-ctrl-bottom-right, .map-skin.map-under-sheet .maplibregl-ctrl-bottom-left { bottom: 5.5rem; } }
 
 /* Motion is decoration here. People who ask for less get none of it. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  .aurora i, .mode-ring::after, .marker-live::after, .map-face[data-mode]::before { animation: none !important; }
+  .aurora i, .mode-ring::after { animation: none !important; }
   .animate-float { animation: none !important; }
   .reveal { opacity: 1; transform: none; }
   .reveal .draw path { stroke-dashoffset: 0; }
