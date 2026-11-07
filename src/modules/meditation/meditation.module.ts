@@ -45,5 +45,5 @@ export const meditationModule: FeatureModule<MeditationServices> = {
   // Friends who sit right now move up on Mode, with how long they have sat.
   friendSignals: async ({ repository }) => (await repository.room(null))
     .filter(member => !member.isMe && member.state === "focus")
-    .map(member => ({ userId: member.userId, kind: "meditating", strength: 1, label: t("Đang thiền · {0}", duration(member.creditedSeconds)), to: "/meditate/room/chung" })),
+    .map(member => ({ userId: member.userId, kind: "meditating", strength: 1, label: t("Đang thiền · {0}", duration(member.creditedSeconds)), to: "/meditate" })),
 };

@@ -2,12 +2,12 @@ import { Crown, Flame } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { errorMessage } from "../../../kernel/errors";
 import { t } from "../../../kernel/i18n";
-import { Avatar } from "../../../kernel/ui/Avatar";
 import { Chip } from "../../../kernel/ui/Chip";
 import { Segmented } from "../../../kernel/ui/Segmented";
 import { useFlip } from "../../../kernel/useFlip";
 import { useMyGroups } from "../../groups";
-import { clock, duration, rankLive, type BoardPeriod, type BoardRow, type BoardScope } from "../domain/Meditation";
+import { clock, duration, meditationName, rankLive, type BoardPeriod, type BoardRow, type BoardScope } from "../domain/Meditation";
+import { LevelChip, RankAvatar } from "./rank";
 import { useBoard } from "./useMeditation";
 
 const periods: { value: BoardPeriod; label: string }[] = [
@@ -59,8 +59,8 @@ export function BoardPage() {
         if (!item) return <div key={place} />;
         return <div key={item.row.userId} className={`flex flex-col items-center ${place === 0 ? "pb-3" : ""}`}>
           <span className="text-2xl" aria-hidden>{medals[place]}</span>
-          <Avatar name={item.row.name} src={item.row.avatarUrl} className={`${place === 0 ? "size-16" : "size-12"} mt-1 border-2 border-pink-200/70 bg-pink-200 text-lg font-black text-[#3b1230]`} />
-          <b className="mt-2 max-w-full truncate text-sm">{item.row.name}</b>
+          <RankAvatar name={item.row.name} src={item.row.avatarUrl} level={item.row.level} className={`${place === 0 ? "size-16" : "size-12"} mt-1`} />
+          <b className="mt-2 max-w-full truncate text-sm">{meditationName(item.row)}</b>
           <span className="text-xs tabular-nums text-pink-100/80">{clock(item.shown)}</span>
           {item.row.liveState === "focus" && <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-300"><span className="live-dot" />{t("đang thiền")}</span>}
         </div>;
@@ -78,12 +78,13 @@ function Row({ row, place, shown }: { row: BoardRow; place: number; shown: numbe
   return <li data-flip={row.userId} className={`flex items-center gap-3 rounded-[var(--r-md)] border p-3 ${row.isMe ? "border-[var(--lime-strong)] bg-[var(--soft)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
     <span className="w-7 shrink-0 text-center text-sm font-black tabular-nums text-[var(--muted)]">{place <= 3 ? medals[place - 1] : place}</span>
     <span className="relative shrink-0">
-      <Avatar name={row.name} src={row.avatarUrl} className="size-10 bg-[var(--ink)] text-sm font-bold text-[var(--paper)]" />
+      <RankAvatar name={row.name} src={row.avatarUrl} level={row.level} className="size-10" />
       {row.liveState === "focus" && <span className="absolute -bottom-0.5 -right-0.5 live-dot" aria-label={t("đang thiền")} />}
     </span>
     <span className="min-w-0 flex-1">
-      <b className="block truncate">{row.name}{row.isMe && <span className="ml-1 text-xs font-semibold text-[var(--muted)]">{t("(bạn)")}</span>}</b>
+      <b className="block truncate">{meditationName(row)}{row.isMe && <span className="ml-1 text-xs font-semibold text-[var(--muted)]">{t("(bạn)")}</span>}</b>
       <small className="flex items-center gap-2 text-[var(--muted)]">
+        <LevelChip level={row.level} />{row.dharmaName && <span className="truncate">{row.name}</span>}
         {row.streak > 0 && <span className="inline-flex items-center gap-0.5"><Flame size={12} className="text-orange-500" />{row.streak}</span>}
         {row.liveState === "focus" ? t("đang thiền") : row.liveState === "paused" ? t("tạm dừng") : duration(shown)}
       </small>

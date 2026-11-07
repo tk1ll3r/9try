@@ -86,6 +86,10 @@ const known: [code: string, text: string][] = [
   ["relationship not found", t("Hai bạn không còn quan hệ này.")],
   ["invalid relationship", t("Kiểu quan hệ này không dùng được.")],
   ["group not found", t("Không có nhóm này hoặc bạn không ở trong nhóm.")],
+  ["already named", t("Bạn đã có pháp danh.")],
+  ["not eligible", t("Cần đủ 10 giờ thiền để nhận pháp danh.")],
+  ["name taken", t("Pháp danh này vừa có người chọn. Hãy chọn tên khác.")],
+  ["invalid dharma name", t("Pháp danh này không dùng được.")],
   ["invalid board", t("Bảng xếp hạng này không có.")],
   ["lock betting before result", t("Khóa cược trước khi chốt kết quả trận có cược.")],
   // What the Supabase client says when a server function cannot be called, or refuses without a reason.

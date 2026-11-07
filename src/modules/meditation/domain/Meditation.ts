@@ -11,22 +11,28 @@ export interface OpenSit { sessionId: string; groupId: string | null; state: Sit
 export interface SitSummary {
   creditedSeconds: number; plannedSeconds: number; completed: boolean; todaySeconds: number; streak: number;
   rankBefore: number | null; rankAfter: number | null; newBadges: string[];
+  /** The level of practice before and after this sit, and whether a Dharma name is waiting to be chosen. */
+  levelBefore: Level; levelAfter: Level; needsName: boolean;
 }
 export interface BoardRow {
   rank: number; userId: string; name: string; username: string | null; avatarUrl: string | null; seconds: number; streak: number;
   /** A sit going on now: how it started counting from `liveSince`, and how much it may still count. */
   liveState: SitState | null; liveSince: string | null; liveLeft: number | null; isMe: boolean; serverNow: string;
+  level: Level; dharmaName: string | null;
 }
 export interface RoomMember {
   userId: string; name: string; avatarUrl: string | null; state: SitState; startedAt: string; liveSince: string;
   creditedSeconds: number; plannedSeconds: number; isMe: boolean; serverNow: string;
+  level: Level; dharmaName: string | null;
 }
 export interface HallPerson { userId: string; name: string; avatarUrl: string | null; seconds: number; day?: string }
 export interface Honor extends HallPerson { period: "week" | "month"; periodStart: string; rank: number }
-export interface Hall { honors: Honor[]; records: { total: HallPerson | null; day: HallPerson | null; sit: HallPerson | null } }
+export interface SanghaMember { userId: string; name: string; avatarUrl: string | null; dharmaName: string; level: Level; seconds: number }
+export interface Hall { honors: Honor[]; records: { total: HallPerson | null; day: HallPerson | null; sit: HallPerson | null }; sangha: SanghaMember[] }
 export interface MeditationProfile {
   todaySeconds: number; weekSeconds: number; totalSeconds: number; sessions: number; streak: number;
   rankToday: number | null; badges: string[]; onBoard: boolean;
+  level: Level; dharmaName: string | null; nextLevelSeconds: number | null;
 }
 
 export interface MeditationRepository {
@@ -41,6 +47,10 @@ export interface MeditationRepository {
   hall(): Promise<Hall>;
   profile(): Promise<MeditationProfile>;
   setOnBoard(on: boolean): Promise<void>;
+  /** Three free Dharma names for a person who reached Sa di and has none; each call gives others. */
+  suggestNames(): Promise<string[]>;
+  /** The chosen name, for good. */
+  takeName(name: string): Promise<string>;
 }
 
 export const meditationKey = ["meditation"] as const;
@@ -62,6 +72,52 @@ export function liveSeconds(row: Pick<BoardRow, "seconds" | "liveState" | "liveS
 export function rankLive<Row extends Pick<BoardRow, "seconds" | "liveState" | "liveSince" | "liveLeft" | "userId">>(rows: readonly Row[], now: number, skew = 0) {
   return rows.map(row => ({ row, shown: liveSeconds(row, now, skew) }))
     .sort((a, b) => b.shown - a.shown || a.row.userId.localeCompare(b.row.userId));
+}
+
+/**
+ * The path of practice, from the total time counted: Phật tử (quy y) at an hour, Sa di at ten hours with a
+ * Dharma name "Thích …", Đại đức at a hundred. The same thresholds are in the database (0077).
+ */
+export type Level = 0 | 1 | 2 | 3;
+/** `rite` names the moment a level is reached; `goal` is the same as the aim ahead ("Còn 2 giờ nữa để …"). */
+export interface LevelStep { level: Level; from: number; title: string; rite: string; goal: string }
+export const levels: readonly LevelStep[] = [
+  { level: 0, from: 0, title: "", rite: "", goal: "" },
+  { level: 1, from: 3_600, title: t("Phật tử"), rite: t("Quy y"), goal: t("quy y") },
+  { level: 2, from: 36_000, title: t("Sa di"), rite: t("Vào tu"), goal: t("vào tu") },
+  { level: 3, from: 360_000, title: t("Đại đức"), rite: t("Lên Đại đức"), goal: t("lên Đại đức") },
+];
+
+export function levelOf(totalSeconds: number): Level {
+  return [...levels].reverse().find(step => totalSeconds >= step.from)?.level ?? 0;
+}
+
+/** The next level and the time still to sit for it; null at the top. */
+export function toNextLevel(totalSeconds: number): { step: LevelStep; left: number } | null {
+  const step = levels.find(item => item.from > totalSeconds);
+  return step ? { step, left: step.from - totalSeconds } : null;
+}
+
+/** How a person is called on the meditation screens: their Dharma name once they have one. */
+export function meditationName(person: { name: string; level?: Level; dharmaName?: string | null }): string {
+  if (!person.dharmaName) return person.name;
+  return person.level === 3 ? `${levels[3].title} ${person.dharmaName}` : person.dharmaName;
+}
+
+/**
+ * The room's halo: the time of everyone sitting now (a paused sit keeps what it counted but does not run),
+ * as a brightness from 0.1 to 1 that rises quickly at first and never jumps.
+ */
+export function haloGlow(members: readonly Pick<RoomMember, "state" | "creditedSeconds" | "plannedSeconds" | "liveSince">[], now: number, skew = 0) {
+  const seconds = members.reduce((sum, member) => sum + memberSeconds(member, now, skew), 0);
+  return { seconds, sitting: members.filter(member => member.state === "focus").length, glow: 0.1 + 0.9 * (1 - Math.exp(-seconds / 60 / 90)) };
+}
+
+/** What a member of a room shows at `now`: what counted, plus the running sit, never past its length. */
+export function memberSeconds(member: Pick<RoomMember, "state" | "creditedSeconds" | "plannedSeconds" | "liveSince">, now: number, skew = 0): number {
+  if (member.state !== "focus") return member.creditedSeconds;
+  const running = Math.max(0, (now - skew - Date.parse(member.liveSince)) / 1000);
+  return member.creditedSeconds + Math.min(running, Math.max(0, member.plannedSeconds - member.creditedSeconds));
 }
 
 /** "12:04", or "1:02:09" from an hour. */

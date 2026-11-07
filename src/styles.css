@@ -340,6 +340,24 @@
 .lotus-folded { filter: saturate(.25); opacity: .65; }
 .lotus-live .lotus-petal, .lotus-live .lotus-glow { transition: none; }
 
+/* The room's halo: the Buddha in a light that grows with the time everyone in the room has sat (--glow,
+   0.1–1) and swells a little with the breath (--breath, 0–1). Only opacity and transform move; the rays turn
+   slowly unless motion is reduced or the phone is slow. */
+.halo { overflow: visible; }
+.halo-aura { transform-origin: 120px 112px; opacity: calc(.15 + var(--glow, .1) * .85); transform: scale(calc(.68 + var(--glow, .1) * .36 + var(--breath, 0) * .05));
+  transition: opacity 1.2s ease, transform 1.2s var(--spring-soft); }
+.halo-rays { transform-origin: 120px 112px; opacity: calc(var(--glow, .1) * .9); animation: spin 140s linear infinite; transition: opacity 1.2s ease; }
+.halo-mandorla { fill: none; stroke: #fcd34d; stroke-width: 1.2; opacity: calc(.12 + var(--glow, .1) * .6); transition: opacity 1.2s ease; }
+.halo-head { transform-origin: 120px 72px; opacity: calc(.3 + var(--glow, .1) * .7); transform: scale(calc(.88 + var(--glow, .1) * .12 + var(--breath, 0) * .06)); transition: opacity 1.2s ease, transform 1.2s var(--spring-soft); }
+.halo-ring { fill: none; stroke: #fef3c7; stroke-width: 1.4; opacity: calc(.25 + var(--glow, .1) * .75); transition: opacity 1.2s ease; }
+.halo-buddha { stroke: #92400e; stroke-width: .7; stroke-opacity: .45; filter: drop-shadow(0 0 calc(2px + var(--glow, .1) * 9px) rgb(253 230 138 / .55)); }
+.halo-seat { fill: #f9a8d4; fill-opacity: .9; stroke: #be185d; stroke-opacity: .35; }
+.halo-robe { stroke: #92400e; stroke-opacity: .35; stroke-width: 1.4; }
+.halo-hands { fill: #fef3c7; fill-opacity: .65; }
+.halo-live .halo-aura, .halo-live .halo-head { transition: opacity 1.2s ease; }
+:root[data-perf="lite"] .halo-rays { animation: none; }
+:root[data-perf="lite"] .halo-buddha { filter: none; }
+
 /* The sit itself: a dark pond whatever the theme, so the screen gives off little light. */
 .sit-screen { --lotus-base: #f9a8d4; --lotus-tip: #fff1f7; --lotus-glow: #f472b6; background: radial-gradient(120% 80% at 50% 110%, #3b1230 0%, #170b1d 45%, #07050c 100%); color: #fdf2f8; }
 .sit-screen .aurora i { opacity: .28; animation-duration: 40s; }
@@ -375,6 +393,7 @@
   .animate-float { animation: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .lotus-petal, .lotus-glow { transition: none !important; }
+  .halo-rays { animation: none !important; }
   .live-dot { animation: none !important; }
   .reveal { opacity: 1; transform: none; }
   .reveal .draw path { stroke-dashoffset: 0; }

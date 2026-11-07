@@ -7,6 +7,6 @@ export function Segmented<Value extends string>({ label, value, options, onChang
     <span aria-hidden className="absolute bottom-1 left-1 top-1 rounded-full bg-[var(--surface)] shadow-e1 transition-transform duration-300 ease-[var(--spring-snappy)]"
       style={{ width: `calc((100% - .5rem) / ${options.length})`, transform: `translateX(${index * 100}%)` }} />
     {options.map(option => <button key={option.value} type="button" role="radio" aria-checked={option.value === value} onClick={() => onChange(option.value)}
-      className={`relative min-h-10 rounded-full px-2 text-sm font-semibold transition-colors ${option.value === value ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}>{option.label}</button>)}
+      className={`relative min-h-11 rounded-full px-2 text-sm font-semibold transition-colors ${option.value === value ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}>{option.label}</button>)}
   </div>;
 }

@@ -1,12 +1,13 @@
 import { locale, t } from "../../../kernel/i18n";
 import { errorMessage } from "../../../kernel/errors";
 import { Avatar } from "../../../kernel/ui/Avatar";
-import { badges, duration, type HallPerson, type Honor } from "../domain/Meditation";
+import { badges, duration, levels, type HallPerson, type Honor } from "../domain/Meditation";
+import { LevelChip, RankAvatar } from "./rank";
 import { useHall, useMeditationProfile } from "./useMeditation";
 
 const medals = ["🥇", "🥈", "🥉"];
 
-/** The hall of fame: the champions of each past week and month, the records, and your badges. */
+/** The hall of fame: the sangha (everyone with a Dharma name), the champions of each past week and month, the records, and your badges. */
 export function HallPage() {
   const hall = useHall();
   const profile = useMeditationProfile();
@@ -28,6 +29,17 @@ export function HallPage() {
       <Record title={t("Tổng thời gian")} person={records?.total ?? null} />
       <Record title={t("Một ngày nhiều nhất")} person={records?.day ?? null} />
       <Record title={t("Một lần ngồi lâu nhất")} person={records?.sit ?? null} />
+    </section>
+
+    <section aria-label={t("Tăng đoàn")} className="space-y-2">
+      <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Tăng đoàn")}</h2>
+      {hall.isSuccess && !hall.data.sangha.length && <p className="text-sm text-[var(--muted)]">{t("Chưa ai vào tu. Đủ 10 giờ thiền là nhận pháp danh \"Thích …\".")}</p>}
+      <ul className="grid gap-2 sm:grid-cols-2">{(hall.data?.sangha ?? []).map(member => <li key={member.userId} className="flex items-center gap-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-3">
+        <RankAvatar name={member.name} src={member.avatarUrl} level={member.level} className="size-10" />
+        <span className="min-w-0 flex-1"><b className="block truncate">{member.level === 3 ? `${levels[3].title} ${member.dharmaName}` : member.dharmaName}</b>
+          <small className="flex items-center gap-2 text-[var(--muted)]"><LevelChip level={member.level} /><span className="truncate">{member.name}</span></small></span>
+        <span className="text-sm tabular-nums text-[var(--muted)]">{duration(member.seconds)}</span>
+      </li>)}</ul>
     </section>
 
     <section aria-label={t("Huy hiệu của bạn")}>

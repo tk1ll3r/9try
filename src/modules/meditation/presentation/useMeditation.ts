@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { missedEventMs } from "../../../kernel/realtime";
 import { useModule } from "../../../kernel/session";
 import { meditationKey, type BoardPeriod, type BoardScope } from "../domain/Meditation";
@@ -22,6 +22,22 @@ export function useBoard(period: BoardPeriod, scope: BoardScope, groupId: string
 export function useRoom(groupId: string | null) {
   const { repository } = useModule(meditationModule);
   return useQuery({ queryKey: [...meditationKey, "room", groupId], queryFn: () => repository.room(groupId), refetchInterval: missedEventMs, staleTime: 20_000 });
+}
+
+/** The time now, again every second while the screen shows something that ticks. */
+export function useNow(on = true) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [on]);
+  return now;
+}
+
+/** How far this phone's clock is from the server's, from the rows of a room. */
+export function useSkew(rows: readonly { serverNow: string }[] | undefined) {
+  return useMemo(() => rows?.[0] ? Date.now() - Date.parse(rows[0].serverNow) : 0, [rows]);
 }
 
 export function useMeditationProfile() {
