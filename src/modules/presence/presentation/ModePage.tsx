@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck2, Camera, HeartHandshake, Radio, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -13,7 +13,7 @@ import { Card } from "../../../kernel/ui/Card";
 import { chatSignals, useConversations, useRooms } from "../../chat";
 import { relationshipEmoji, relationshipKindColor, useAcceptedFriends, useFriendPins, useRelationshipInvites, useSharedRelationships } from "../../friends";
 import { MomentFrame, momentSignals, useMomentPeople, useMoments } from "../../moments";
-import type { ActivityMode, CustomActivityMode } from "../domain/ActivityMode";
+import type { ActiveMode, ActivityMode, CustomActivityMode } from "../domain/ActivityMode";
 import { featured, FriendRanking, type RankedFriend } from "../domain/FriendRanking";
 import { presenceModule } from "../presence.module";
 import { FeaturedFriend, FriendRow } from "./FriendCard";
@@ -69,7 +69,9 @@ export function ModePage() {
   // Realtime reloads these when they change. The timers only cover an event that was missed.
   const list = useQuery({ queryKey: presenceKey, queryFn: () => presence.list(), refetchInterval: missedEventMs, staleTime: missedEventMs });
   const signals = useQuery({ queryKey: [...presenceKey, "signals"], queryFn: loadSignals, refetchInterval: missedEventMs, staleTime: missedEventMs });
-  const { run, pending, error } = useAction(presenceKey);
+  // The mode changes on screen at once; the server's answer and the reload follow.
+  const { run, pending, error } = useAction(presenceKey, { settle: "mutation" });
+  const queryClient = useQueryClient();
   const [minutes, setMinutes] = useState(rememberedMinutes);
   const [recent, setRecent] = useState(rememberedRecent);
   const [picking, setPicking] = useState(false);
@@ -126,6 +128,14 @@ export function ModePage() {
   const problem = error || pins.error || (list.isError ? errorMessage(list.error, t("Không tải được mode.")) : customModes.isError ? errorMessage(customModes.error, t("Không tải được mode.")) : "");
 
   function setMode(mode: ActivityMode | null) {
+    const custom = mode ? customModes.data?.find(item => item.mode === mode) : undefined;
+    queryClient.setQueryData<ActiveMode[]>(presenceKey, list => {
+      const others = (list ?? []).filter(item => item.userId !== userId);
+      if (!mode) return others;
+      const at = Date.now();
+      return [...others, { userId, mode, startedAt: new Date(at).toISOString(), expiresAt: new Date(at + minutes * 60_000).toISOString(),
+        ...(custom ? { modeLabel: custom.label, modeIcon: custom.icon, modeColor: custom.color } : {}) }];
+    });
     run(() => presence.set(mode, minutes), () => {
       setPicking(false);
       if (!mode) return;
