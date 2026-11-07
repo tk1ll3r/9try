@@ -1,7 +1,7 @@
 import { useIsFetching } from "@tanstack/react-query";
 import { Search, WifiOff } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { addTransitionType, lazy, startTransition, Suspense, useEffect, useLayoutEffect, useState, ViewTransition, type MouseEvent } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { preloadRoute, warmHandlers, type NavContribution } from "../kernel/module";
 import { directory, primaryScreens } from "../kernel/navigation";
 import { useNavigation, useRegistry } from "../kernel/session";
@@ -65,8 +65,8 @@ export function AppShell() {
 
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  // Start a new screen at the top, without changing the scroll position while that screen is open.
-  useEffect(() => {
+  // Start a new screen at the top, before it is painted, so the transition shows its top.
+  useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname]);
 
@@ -130,6 +130,16 @@ export function AppShell() {
   // The lit tab of the bottom bar: the screen's own, or the Menu for a screen that is reached through it.
   const lit = !section || section.tab === "inbox" || section.tab === "me" ? undefined : section.primary !== undefined ? section : primary.find(item => item.tab === "menu");
   const litIndex = lit ? primary.indexOf(lit) : -1;
+  const navigate = useNavigate();
+  // A tab further right slides in from the right, one further left from the left; other moves cross-fade.
+  const goTab = (event: MouseEvent<HTMLAnchorElement>, index: number, to: string) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    startTransition(() => {
+      if (litIndex >= 0 && index !== litIndex) addTransitionType(index > litIndex ? "tab-forward" : "tab-back");
+      navigate(to);
+    });
+  };
   // After the home screen is up, the other bottom-bar screens start downloading.
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -208,7 +218,9 @@ export function AppShell() {
           )}
         </div>
         {/* The shell stays while a screen's code loads. A press on its link has usually started that download already. */}
-        <div className="page-slot"><Suspense fallback={<PageSkeleton />}><Outlet /></Suspense></div>
+        <ViewTransition update={{ "tab-forward": "vt-forward", "tab-back": "vt-back", default: "vt-fade" }}>
+          <div className="page-slot"><Suspense fallback={<PageSkeleton />}><Outlet /></Suspense></div>
+        </ViewTransition>
       </main>
 
       {searching && <Suspense fallback={null}><SearchDialog open onOpenChange={setSearching} /></Suspense>}
@@ -219,10 +231,10 @@ export function AppShell() {
         {/* One dark pill slides under the current tab. */}
         <span aria-hidden className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-2xl bg-[var(--ink)] shadow-lg transition-[transform,opacity] duration-200 ease-[var(--ease-out)] will-change-transform"
           style={{ width: `calc((100% - 0.75rem) / ${primary.length})`, transform: `translateX(${Math.max(litIndex, 0) * 100}%)`, opacity: litIndex < 0 ? 0 : 1 }} />
-        {primary.map(item => {
+        {primary.map((item, index) => {
           const active = item === lit;
           return (
-            <Link key={item.to} to={item.to} {...warmHandlers(routes, item.to)} aria-current={item === current ? "page" : active ? "true" : undefined}
+            <Link key={item.to} to={item.to} {...warmHandlers(routes, item.to)} onClick={event => goTab(event, index, item.to)} aria-current={item === current ? "page" : active ? "true" : undefined}
               className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-2xl text-[11px] font-semibold transition-colors duration-200 active:scale-95 max-[359px]:text-[10px] max-[359px]:tracking-tight ${active ? "text-[var(--paper)]" : "text-[var(--muted)]"}`}>
               <span className={`relative transition-transform duration-200 ease-[var(--ease-out)] ${active ? "-translate-y-0.5 scale-110" : ""}`}>
                 <item.icon size={20} />{item.badge && <item.badge />}

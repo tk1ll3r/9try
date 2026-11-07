@@ -694,23 +694,24 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
   await expect(page).toHaveURL(/\/notes$/);
 });
 
-test("screens animate in, and stay still for people who ask for reduced motion", async ({ page }) => {
+test("moving between bottom-bar screens runs a view transition", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
     localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
+    // Count the transitions React starts; the browser runs them as usual.
+    const start = document.startViewTransition?.bind(document);
+    (window as unknown as { transitions: number }).transitions = 0;
+    if (start) document.startViewTransition = ((arg: Parameters<typeof start>[0]) => { (window as unknown as { transitions: number }).transitions++; return start(arg); }) as typeof start;
   }, user);
   await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
   await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mọi người đang làm gì?" })).toBeVisible();
-  const motion = () => page.evaluate(() => {
-    const style = getComputedStyle(document.querySelector(".page-slot > *")!);
-    return { name: style.animationName, seconds: parseFloat(style.animationDuration) };
-  });
-  expect(await motion()).toEqual({ name: "fade-in", seconds: 0.16 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  expect((await motion()).seconds).toBeLessThan(0.001);
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Lịch" }).click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { transitions: number }).transitions)).toBeGreaterThan(0);
 });
 
 test("five screens in the bottom bar, every screen in the Menu, and child tabs on their parent", async ({ page }) => {

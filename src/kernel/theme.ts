@@ -45,3 +45,15 @@ export const theme = {
     apply();
   },
 };
+
+const tintKey = "gnouht-aurora";
+/**
+ * The lights behind every screen take the color of the person's current Mode (null: the app's pink). Kept on
+ * the device, so the next visit starts in the same color; index.html applies it before the first paint.
+ */
+export function setAuroraTint(color: string | null) {
+  const value = color && /^#[0-9a-f]{6}$/i.test(color) ? color : null;
+  if (value) document.documentElement.style.setProperty("--aurora-tint", value);
+  else document.documentElement.style.removeProperty("--aurora-tint");
+  try { if (value) localStorage.setItem(tintKey, value); else localStorage.removeItem(tintKey); } catch { /* kept for this visit */ }
+}

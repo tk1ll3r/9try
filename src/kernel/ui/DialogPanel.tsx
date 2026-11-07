@@ -9,7 +9,7 @@ export function DialogPanel({ open, onOpenChange, title, description, children, 
 }) {
   return <Dialog.Root open={open} onOpenChange={value => { if (!busy) onOpenChange(value); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm" />
+      <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-[var(--overlay)]" />
       <Dialog.Content role={alert ? "alertdialog" : "dialog"} aria-busy={busy} onOpenAutoFocus={event => {
         const field = (event.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-dialog-initial-focus]");
         if (field) { event.preventDefault(); field.focus(); }

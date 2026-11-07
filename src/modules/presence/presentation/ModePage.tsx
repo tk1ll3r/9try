@@ -19,6 +19,7 @@ import { presenceModule } from "../presence.module";
 import { FeaturedFriend, FriendRow } from "./FriendCard";
 import { MemberAvatar } from "./MemberAvatar";
 import { choiceOf, choices, presenceKey, quickDefaults } from "./modes";
+import { setAuroraTint } from "../../../kernel/theme";
 import { MyModeHero } from "./MyModeHero";
 import { useFriendPresence } from "./useOnline";
 import { t } from "../../../kernel/i18n";
@@ -80,6 +81,9 @@ export function ModePage() {
   }, []);
 
   const mine = (list.data ?? []).find(item => item.userId === userId && Date.parse(item.expiresAt) > now);
+  // The lights behind every screen take the color of what the person is doing.
+  const mineColor = mine ? choiceOf(mine.mode, mine)?.color ?? null : null;
+  useEffect(() => { if (list.isSuccess) setAuroraTint(mineColor); }, [mineColor, list.isSuccess]);
   const reasons = useMemo(() => [
     ...chatSignals(conversations.data ?? [], new Date(now), rooms.data ?? []),
     ...momentSignals(momentList.data ?? [], new Date(now)),
