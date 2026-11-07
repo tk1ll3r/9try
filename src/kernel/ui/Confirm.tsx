@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { Button } from "./Button";
-import { DialogPanel } from "./DialogPanel";
+// The dialog code downloads with the first question, not with the signed-in app.
+const DialogPanel = lazy(() => import("./DialogPanel").then(m => ({ default: m.DialogPanel })));
 import { t } from "../i18n";
 
 export interface Question {
@@ -35,12 +36,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   // The last question stays in the dialog while it closes, so its text does not vanish first.
   return <Ask.Provider value={ask}>
     {children}
-    <DialogPanel alert open={open} onOpenChange={next => { if (!next) close(false); }} title={question?.title ?? ""} description={question?.body ?? ""}>
+    {question && <Suspense fallback={null}><DialogPanel alert open={open} onOpenChange={next => { if (!next) close(false); }} title={question?.title ?? ""} description={question?.body ?? ""}>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" data-dialog-initial-focus onClick={() => close(false)}>{t("Thôi")}</Button>
         <Button variant={question?.danger === false ? "primary" : "danger"} onClick={() => close(true)}>{question?.action}</Button>
       </div>
-    </DialogPanel>
+    </DialogPanel></Suspense>}
   </Ask.Provider>;
 }
 

@@ -1,12 +1,12 @@
 import { Network, Users } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import type { FriendRepository } from "./domain/Friend";
 import { SupabaseFriendRepository } from "./infrastructure/SupabaseFriendRepository";
-import { FriendRequestsCard } from "./presentation/FriendRequestsCard";
-import { FriendsPrivacy } from "./presentation/FriendsPrivacy";
 import { t } from "../../kernel/i18n";
+const FriendRequestsCard = lazyPart(() => import("./presentation/FriendRequestsCard").then(m => m.FriendRequestsCard));
+const FriendsPrivacy = lazyPart(() => import("./presentation/FriendsPrivacy").then(m => m.FriendsPrivacy));
 
 export const friendsModule: FeatureModule<FriendRepository> = {
   id: "friends",

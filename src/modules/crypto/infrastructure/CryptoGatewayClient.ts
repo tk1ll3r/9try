@@ -1,5 +1,5 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { SignJWT, exportJWK, type JWK, type JWTPayload } from "jose";
+import type { JWK, JWTPayload } from "jose";
 import type {
   AccessState,
   Audit,
@@ -281,7 +281,8 @@ export class CryptoGatewayClient {
   }
 
   private async proof(method: string, path: string, accessToken?: string): Promise<string> {
-    const keys = await this.keyPair();
+    // jose loads with the first signed request, so the signed-in app of people who are not admins never downloads it.
+    const [{ SignJWT, exportJWK }, keys] = await Promise.all([import("jose"), this.keyPair()]);
     const publicJwk = await exportJWK(keys.publicKey);
     const payload: JWTPayload = {
       jti: crypto.randomUUID(),

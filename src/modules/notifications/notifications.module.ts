@@ -1,14 +1,14 @@
 import { Bell } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import type { NotificationRepository } from "./domain/Notification";
 import { PushData } from "./infrastructure/PushData";
 import { SupabaseNotificationRepository } from "./infrastructure/SupabaseNotificationRepository";
-import { NotificationSettings } from "./presentation/NotificationSettings";
 import { PushSync } from "./presentation/PushSync";
 import { UnreadBadge } from "./presentation/UnreadBadge";
 import { t } from "../../kernel/i18n";
+const NotificationSettings = lazyPart(() => import("./presentation/NotificationSettings").then(m => m.NotificationSettings));
 
 export interface NotificationServices {
   inbox: NotificationRepository;

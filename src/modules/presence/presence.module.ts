@@ -1,5 +1,5 @@
 import { Radio } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase, restApi } from "../../kernel/supabase";
 import { OnlineHeartbeat } from "./application/OnlineHeartbeat";
@@ -9,7 +9,7 @@ import { browserPage } from "./infrastructure/browserPage";
 import { SupabaseOnlineRepository } from "./infrastructure/SupabaseOnlineRepository";
 import { SupabasePresenceRepository } from "./infrastructure/SupabasePresenceRepository";
 import { PresenceBeacon } from "./presentation/PresenceBeacon";
-import { PresencePrivacy } from "./presentation/PresencePrivacy";
+const PresencePrivacy = lazyPart(() => import("./presentation/PresencePrivacy").then(m => m.PresencePrivacy));
 
 export interface PresenceServices {
   /** What people say they are doing. */

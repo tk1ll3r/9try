@@ -22,8 +22,9 @@ export function useFeatures(): { ready: boolean; has(feature: string): boolean }
       return (data ?? []) as string[];
     },
     enabled: !!supabase,
-    // Realtime handles changes while connected; focus/reconnect covers an event missed offline.
-    staleTime: 0,
+    // The database sends a "features" event when a grant changes (0068). A return to the app or to the network
+    // asks again only once the answer is five minutes old, which covers an event missed while offline.
+    staleTime: 5 * 60_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

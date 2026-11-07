@@ -1,12 +1,12 @@
 import { ListChecks } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { t } from "../../kernel/i18n";
 import { requireSupabase } from "../../kernel/supabase";
 import { TaskService } from "./application/TaskService";
 import { SupabaseTaskRepository } from "./infrastructure/SupabaseTaskRepository";
-import { TaskStatsCard } from "./presentation/TaskStatsCard";
-import { TodayTasksCard } from "./presentation/TodayTasksCard";
+const TaskStatsCard = lazyPart(() => import("./presentation/TaskStatsCard").then(m => m.TaskStatsCard));
+const TodayTasksCard = lazyPart(() => import("./presentation/TodayTasksCard").then(m => m.TodayTasksCard));
 
 export const tasksModule: FeatureModule<TaskService> = {
   id: "tasks",

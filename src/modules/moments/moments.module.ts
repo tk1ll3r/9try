@@ -1,9 +1,9 @@
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import { type MomentRepository } from "./domain/Moment";
 import { SupabaseMomentRepository } from "./infrastructure/SupabaseMomentRepository";
-import { MomentPrivacy } from "./presentation/MomentPrivacy";
+const MomentPrivacy = lazyPart(() => import("./presentation/MomentPrivacy").then(m => m.MomentPrivacy));
 
 const momentsPage = lazyRoute(() => import("./presentation/MomentsPage").then(m => ({ default: m.MomentsPage })));
 const momentArchivePage = lazyRoute(() => import("./presentation/MomentArchivePage").then(m => ({ default: m.MomentArchivePage })));

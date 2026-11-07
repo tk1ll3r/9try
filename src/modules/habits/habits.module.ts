@@ -1,12 +1,12 @@
 import { Repeat2 } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { t } from "../../kernel/i18n";
 import { requireSupabase } from "../../kernel/supabase";
 import type { HabitRepository } from "./domain/Habit";
 import { SupabaseHabitRepository } from "./infrastructure/SupabaseHabitRepository";
-import { HabitStatsCard } from "./presentation/HabitStatsCard";
-import { TodayHabitsCard } from "./presentation/TodayHabitsCard";
+const HabitStatsCard = lazyPart(() => import("./presentation/HabitStatsCard").then(m => m.HabitStatsCard));
+const TodayHabitsCard = lazyPart(() => import("./presentation/TodayHabitsCard").then(m => m.TodayHabitsCard));
 
 export const habitsModule: FeatureModule<HabitRepository> = {
   id: "habits",

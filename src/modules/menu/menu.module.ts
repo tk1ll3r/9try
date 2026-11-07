@@ -1,7 +1,7 @@
 import { LayoutGrid } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
-import { ShortcutsCard } from "./presentation/ShortcutsCard";
+const ShortcutsCard = lazyPart(() => import("./presentation/ShortcutsCard").then(m => m.ShortcutsCard));
 
 /** The Menu lists every screen, and Today gets the person's shortcuts to the ones they use most. */
 export const menuModule: FeatureModule = {

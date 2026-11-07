@@ -1,12 +1,12 @@
 import { CircleUserRound, Settings, ShieldCheck } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import type { ProfileRepository } from "./domain/Profile";
 import { SupabaseProfileRepository } from "./infrastructure/SupabaseProfileRepository";
-import { AccountSettings } from "./presentation/AccountSettings";
-import { InstallCard } from "./presentation/InstallCard";
 import { t } from "../../kernel/i18n";
+const AccountSettings = lazyPart(() => import("./presentation/AccountSettings").then(m => m.AccountSettings));
+const InstallCard = lazyPart(() => import("./presentation/InstallCard").then(m => m.InstallCard));
 
 export const identityModule: FeatureModule<ProfileRepository> = {
   id: "identity",

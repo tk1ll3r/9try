@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { useRegistry } from "../../../kernel/session";
 import { ProfileReminder } from "../../identity";
 import { locale, t } from "../../../kernel/i18n";
@@ -11,7 +12,7 @@ export function TodayPage() {
     <ProfileReminder />
     {/* Two columns on a wide screen, filled top to bottom so that a short card leaves no hole beside a tall one. */}
     <div className="space-y-5 xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid">
-      {today.map(({ card: TodayCard }, index) => <TodayCard key={index} />)}
+      {today.map(({ card: TodayCard }, index) => <Suspense key={index} fallback={null}><TodayCard /></Suspense>)}
     </div>
   </div>;
 }

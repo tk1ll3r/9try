@@ -71,14 +71,14 @@ export interface NavContribution {
 export interface TodayContribution {
   /** Lower comes first: things waiting for an answer use 0–9, plans 10–39, people 40 and up. */
   readonly order: number;
-  readonly card: ComponentType;
+  readonly card: ComponentType | LazyExoticComponent<ComponentType>;
 }
 
 /** A card on the statistics screen: what a module can count about the last `days` days, today included. */
 export interface StatsContribution {
   /** Lower comes first: the user's own work 10–39, time 40–59, other people 60 and up. */
   readonly order: number;
-  readonly card: ComponentType<{ days: number }>;
+  readonly card: ComponentType<{ days: number }> | LazyExoticComponent<ComponentType<{ days: number }>>;
 }
 
 /** Something with a time that another module puts on the calendar and under "Sắp tới", such as a confirmed meetup. */
@@ -129,9 +129,9 @@ export interface FeatureModule<Services = unknown> {
   /** A banner shown on every screen while it has something to say, such as "sharing location". */
   readonly indicator?: ComponentType;
   /** A section of the privacy screen: what this module shows to other people right now, and how to stop it. */
-  readonly privacy?: ComponentType;
+  readonly privacy?: ComponentType | LazyExoticComponent<ComponentType>;
   /** A section of the settings screen: what this module lets the person set up, such as push notifications. */
-  readonly settings?: ComponentType;
+  readonly settings?: ComponentType | LazyExoticComponent<ComponentType>;
   /** Everything of this module that a person may look for by name. The search filters it as they type. */
   searchItems?(services: Services): Promise<readonly SearchItem[]>;
   readonly today?: TodayContribution;

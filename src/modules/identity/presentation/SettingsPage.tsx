@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { useRegistry } from "../../../kernel/session";
 import { Card } from "../../../kernel/ui/Card";
 import { ThemeSwitch } from "../../../kernel/ui/ThemeSwitch";
@@ -15,6 +16,6 @@ export function SettingsPage() {
       <div className="max-w-md"><ThemeSwitch /></div>
       <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{t("“Tự động” đổi sáng, tối theo điện thoại hoặc máy tính của bạn. Lựa chọn được nhớ trên thiết bị này.")}</p>
     </Card>
-    {modules.map(({ id, settings: Section }) => Section && <Section key={id} />)}
+    {modules.map(({ id, settings: Section }) => Section && <Suspense key={id} fallback={<div className="skeleton h-24" />}><Section /></Suspense>)}
   </div>;
 }

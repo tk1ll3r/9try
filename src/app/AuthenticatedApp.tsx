@@ -6,8 +6,13 @@ import { isPlainPath } from "../kernel/module";
 import { AuthPage } from "../modules/identity/presentation/AuthPage";
 import { t } from "../kernel/i18n";
 
-// The sign-in screen does not need the modules, so they are downloaded after sign-in.
-const SignedInApp = lazy(() => import("./SignedInApp"));
+// The sign-in screen does not need the modules, so they are downloaded after sign-in. Someone who comes back
+// with a session kept on this device almost always stays signed in, so their download starts now, while the
+// session is still being checked, instead of after that answer.
+const loadSignedInApp = () => import("./SignedInApp");
+const keptSession = (() => { try { return Object.keys(localStorage).some(key => key.startsWith("sb-") && key.endsWith("-auth-token")); } catch { return false; } })();
+if (keptSession) void loadSignedInApp();
+const SignedInApp = lazy(loadSignedInApp);
 // The page that says what the app is. Someone who comes back signed in never downloads it.
 const LandingPage = lazy(() => import("./landing/LandingPage"));
 

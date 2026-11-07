@@ -1,17 +1,20 @@
 import { CalendarDays, GraduationCap, Share2 } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { functionsUrl, requireSupabase } from "../../kernel/supabase";
-import { SupabaseCalendarRepository } from "./infrastructure/SupabaseCalendarRepository";
-import { CalendarPrivacy } from "./presentation/CalendarPrivacy";
-import { CalendarStatsCard } from "./presentation/CalendarStatsCard";
-import { UpcomingCard } from "./presentation/UpcomingCard";
+import { lazyService } from "../../kernel/lazyService";
+import type { SupabaseCalendarRepository } from "./infrastructure/SupabaseCalendarRepository";
 import { ScheduleBadge } from "./presentation/useScheduleSharing";
 import { t } from "../../kernel/i18n";
+const CalendarStatsCard = lazyPart(() => import("./presentation/CalendarStatsCard").then(m => m.CalendarStatsCard));
+const CalendarPrivacy = lazyPart(() => import("./presentation/CalendarPrivacy").then(m => m.CalendarPrivacy));
+const UpcomingCard = lazyPart(() => import("./presentation/UpcomingCard").then(m => m.UpcomingCard));
 
 export const calendarModule: FeatureModule<SupabaseCalendarRepository> = {
   id: "calendar",
-  create: ({ userId }) => new SupabaseCalendarRepository(requireSupabase(), userId, `${functionsUrl}/calendar-feed`),
+  // The repository brings the Temporal polyfill; it downloads with the first calendar call, not at sign-in.
+  create: ({ userId }) => lazyService(() => import("./infrastructure/SupabaseCalendarRepository")
+    .then(m => new m.SupabaseCalendarRepository(requireSupabase(), userId, `${functionsUrl}/calendar-feed`))),
   privacy: CalendarPrivacy,
   today: { order: 10, card: UpcomingCard },
   stats: { order: 40, card: CalendarStatsCard },

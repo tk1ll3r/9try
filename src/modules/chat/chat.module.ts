@@ -1,12 +1,12 @@
 import { MessageCircle } from "lucide-react";
-import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import { type ChatRepository } from "./domain/Chat";
 import { SupabaseChatRepository } from "./infrastructure/SupabaseChatRepository";
-import { ChatStatsCard } from "./presentation/ChatStatsCard";
 import { ChatUnreadBadge } from "./presentation/ChatUnreadBadge";
 import { t } from "../../kernel/i18n";
+const ChatStatsCard = lazyPart(() => import("./presentation/ChatStatsCard").then(m => m.ChatStatsCard));
 
 const chatPage = lazyRoute(() => import("./presentation/ChatPage").then(m => ({ default: m.ChatPage })));
 const openChatPage = lazyRoute(() => import("./presentation/OpenChatPage").then(m => ({ default: m.OpenChatPage })));

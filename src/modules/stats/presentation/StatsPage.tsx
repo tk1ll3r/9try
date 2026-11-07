@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { useRegistry } from "../../../kernel/session";
 import { t } from "../../../kernel/i18n";
 
@@ -21,7 +21,7 @@ export function StatsPage() {
     </header>
     {/* Two columns on a wide screen, filled top to bottom so that a short card leaves no hole beside a tall one. */}
     <div className="space-y-5 xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid">
-      {stats.map(({ card: StatsCard }, index) => <StatsCard key={index} days={days} />)}
+      {stats.map(({ card: StatsCard }, index) => <Suspense key={index} fallback={<div className="skeleton h-32" />}><StatsCard days={days} /></Suspense>)}
     </div>
   </div>;
 }
