@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-07T07:20:48.492Z",
+  "stages": [
+    {
+      "name": "entry",
+      "files": 8,
+      "rawKb": 365.7,
+      "gzipKb": 103.5
+    },
+    {
+      "name": "auth",
+      "files": 8,
+      "rawKb": 227.4,
+      "gzipKb": 62.3
+    },
+    {
+      "name": "signed-in",
+      "files": 84,
+      "rawKb": 409.1,
+      "gzipKb": 158.3
+    },
+    {
+      "name": "mode",
+      "files": 4,
+      "rawKb": 25.9,
+      "gzipKb": 9.5
+    }
+  ],
+  "toMode": {
+    "files": 104,
+    "gzipKb": 333.6
+  },
+  "precache": {
+    "files": 176,
+    "rawKb": 1861.3
+  }
+}

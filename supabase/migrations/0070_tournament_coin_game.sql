@@ -94,6 +94,41 @@ begin
   return current_balance;
 end $$;
 
+-- The app admin is a capability given by account id, not a username: a renamed account, or someone who
+-- takes the old name later, must not carry admin rights with it. The account that is tk1ll3r today gets it.
+insert into public.feature_grants(user_id, feature)
+select profile.id, 'app_admin' from public.profiles profile where lower(profile.username) = 'tk1ll3r'
+on conflict (user_id, feature) do nothing;
+
+create or replace function public.is_feedback_recipient() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.has_feature('app_admin')
+$$;
+
+create function private.app_admin_ids() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select g.user_id from public.feature_grants g where g.feature = 'app_admin' and g.revoked_at is null order by g.granted_at, g.user_id
+$$;
+revoke all on function private.app_admin_ids() from public, anon, authenticated;
+
+-- Feedback goes to the first account that holds the capability.
+create or replace function public.submit_admin_feedback(p_message text)
+returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := (select auth.uid()); admin_id uuid; feedback_id uuid; sender_name text; body text := trim(coalesce(p_message, ''));
+begin
+  if me is null then raise exception 'not authenticated'; end if;
+  if length(body) not between 1 and 3000 then raise exception 'feedback must be 1 to 3000 characters'; end if;
+  select private.app_admin_ids() into admin_id limit 1;
+  if admin_id is null then raise exception 'feedback recipient not found'; end if;
+  insert into public.admin_feedback(sender_id, recipient_id, message)
+  values (me, admin_id, body) returning id into feedback_id;
+  select coalesce(nullif(profile.display_name, ''), profile.username, 'Người dùng') into sender_name
+  from public.profiles profile where profile.id = me;
+  perform private.notify(admin_id, 'admin_feedback', 'Góp ý mới', coalesce(sender_name, 'Người dùng'), '/feedback', 'admin-feedback:' || feedback_id::text);
+  return feedback_id;
+end $$;
+
 create function private.assert_tournament_admin() returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := (select auth.uid());
@@ -332,7 +367,7 @@ begin
     on conflict (match_id, user_id) do update set side = excluded.side, stake = excluded.stake, updated_at = now();
   end if;
   update public.tournament_bet_markets set updated_at = now() where match_id = p_match_id;
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 create function public.lock_tournament_bet_market(p_match_id text) returns void
@@ -348,7 +383,7 @@ begin
   if not exists (select 1 from public.tournament_bet_markets market where market.match_id = p_match_id and market.status = 'locked') then
     raise exception 'bet market cannot be locked';
   end if;
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 create function public.open_tournament_bet_market(p_match_id text) returns void
@@ -364,7 +399,7 @@ begin
   if not exists (select 1 from public.tournament_bet_markets market where market.match_id = p_match_id and market.status = 'open') then
     raise exception 'bet market cannot be opened';
   end if;
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 create function public.cancel_tournament_bet_market(p_match_id text) returns void
@@ -384,7 +419,7 @@ begin
   else
     perform private.refund_tournament_market(p_match_id);
   end if;
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 create function public.request_tournament_coin_topup(p_amount bigint) returns uuid
@@ -396,11 +431,10 @@ begin
   if p_amount is null or p_amount not between 1 and 10000 then raise exception 'amount must be 1 to 10000'; end if;
   if exists(select 1 from public.tournament_coin_requests request where request.user_id = me and request.status = 'pending') then raise exception 'a request is already pending'; end if;
   insert into public.tournament_coin_requests(user_id, amount) values (me, p_amount) returning id into request_id;
-  select profile.id into admin_id from public.profiles profile where lower(profile.username) = 'tk1ll3r' order by profile.id limit 1;
-  if admin_id is not null then
-    select coalesce(nullif(profile.display_name, ''), profile.username, 'Người dùng') into sender_name from public.profiles profile where profile.id = me;
+  select coalesce(nullif(profile.display_name, ''), profile.username, 'Người dùng') into sender_name from public.profiles profile where profile.id = me;
+  for admin_id in select private.app_admin_ids() loop
     perform private.notify(admin_id, 'tournament_coin', 'Yêu cầu nạp xu', sender_name || ' muốn nhận ' || p_amount::text || ' xu', '/tournaments', 'tournament-coin-request:' || request_id::text);
-  end if;
+  end loop;
   return request_id;
 end $$;
 
@@ -430,7 +464,7 @@ begin
   perform private.notify(target_user, 'tournament_coin', case when p_approve then 'Đã cộng xu' else 'Yêu cầu xu đã đóng' end,
     case when p_approve then 'Admin đã cộng ' || amount::text || ' xu vào ví hội thao.' else 'Admin đã từ chối yêu cầu nhận xu.' end,
     '/tournaments', 'tournament-coin-decision:' || p_request_id::text);
-  perform realtime.send(jsonb_build_object('request_id', p_request_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('request_id', p_request_id), 'updated', 'tournaments', true);
 end $$;
 
 -- Results control money, so only the designated app admin may publish them.
@@ -462,6 +496,12 @@ begin
   select market.status, market.participant_count into market_status, participant_count
   from public.tournament_bet_markets market where market.match_id = p_match_id for update;
   if market_status in ('settled', 'refunded') and coalesce(participant_count, 0) > 0 then
+    -- The bets are paid. The score can still be corrected while the winner stays the same.
+    if p_winner is not null and p_winner is not distinct from previous_winner then
+      update public.tournament_match_results set score = cleaned_score, updated_by = me, updated_at = now() where match_id = p_match_id;
+      perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
+      return;
+    end if;
     raise exception 'bet market already settled';
   end if;
   if p_winner is not null and market_status = 'open'
@@ -499,7 +539,7 @@ begin
     end if;
     perform private.settle_tournament_market(p_match_id, p_winner);
   end if;
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 revoke all on function private.ensure_tournament_coin_wallet(uuid) from public, anon, authenticated;

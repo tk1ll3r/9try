@@ -95,10 +95,12 @@ export class SupabaseTournamentRepository implements TournamentRepository {
     if (error) throw error;
   }
 
+  /** The private topic "tournaments": only signed-in people may listen, and only the database sends on it. */
   subscribe(onUpdate: () => void): () => void {
-    const channel = this.db.channel("tournaments")
-      .on("broadcast", { event: "updated" }, onUpdate)
-      .subscribe();
-    return () => { void this.db.removeChannel(channel); };
+    let active = true;
+    const channel = this.db.channel("tournaments", { config: { private: true } })
+      .on("broadcast", { event: "updated" }, onUpdate);
+    void this.db.realtime.setAuth().then(() => { if (active) channel.subscribe(); });
+    return () => { active = false; void this.db.removeChannel(channel); };
   }
 }

@@ -33,13 +33,17 @@ export const fixedTexts: Readonly<Record<string, string>> = {
   "Thiết bị này nhận được thông báo đẩy của Gnouht.": "This device receives push notifications from Gnouht.",
   "Bạn có thông báo mới.": "You have a new notification.",
   "Góp ý mới": "New feedback",
+  "Yêu cầu nạp xu": "Coin request",
+  "Đã cộng xu": "Coins added",
+  "Yêu cầu xu đã đóng": "Coin request closed",
+  "Admin đã từ chối yêu cầu nhận xu.": "The admin declined your coin request.",
   // The one line the database writes for a message without words of its own, in the list of conversations and in a quoted reply.
   "Tin nhắn đã thu hồi": "This message was unsent",
   "Đã gửi ảnh": "Sent a photo",
   "Đã chia sẻ một mục": "Shared something",
 };
 
-/** The texts that carry a name, a title or a time. `$1` is that part. */
+/** The texts that carry a name, a title or a time. `$1` (and `$2`) are those parts. */
 const patterned: readonly [vietnamese: RegExp, english: string][] = [
   [/^Tin nhắn mới · (.+)$/s, "New message · $1"],
   [/^Ảnh mới · (.+)$/s, "New photo · $1"],
@@ -59,6 +63,8 @@ const patterned: readonly [vietnamese: RegExp, english: string][] = [
   [/^(.+) chia sẻ một sự kiện với bạn$/s, "$1 shared an event with you"],
   [/^(.+) đã đổi một sự kiện$/s, "$1 changed an event"],
   [/^Sắp diễn ra: (.+)$/s, "Coming up: $1"],
+  [/^(.+) muốn nhận (\d+) xu$/s, "$1 asks for $2 coins"],
+  [/^Admin đã cộng (\d+) xu vào ví hội thao\.$/s, "The admin added $1 coins to your tournament wallet."],
   [/^Bắt đầu lúc (\d{2}:\d{2})$/, "Starts at $1"],
 ];
 
@@ -99,7 +105,7 @@ export function localize(text: string, language: Language): string {
   for (const [vietnamese, english] of patterned) {
     const found = vietnamese.exec(text);
     // A function, so that a "$" in someone's name is not read as a place to fill.
-    if (found) return english.replace("$1", () => found[1]);
+    if (found) return english.replace(/\$(\d)/g, (_, part: string) => found[Number(part)] ?? "");
   }
   return text;
 }

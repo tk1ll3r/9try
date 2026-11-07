@@ -1,7 +1,7 @@
 -- Disposable local database only; coin balances and notifications roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(49);
+select plan(55);
 
 insert into auth.users(id, instance_id, aud, role, email)
 values
@@ -13,6 +13,7 @@ values
   ('00000000-0000-4000-8000-000000000a06','00000000-0000-0000-0000-000000000000','authenticated','authenticated','coin-f@example.invalid'),
   ('00000000-0000-4000-8000-00000000a007','00000000-0000-0000-0000-000000000000','authenticated','authenticated','coin-admin@example.invalid');
 update public.profiles set username='tk1ll3r', display_name='Admin' where id='00000000-0000-4000-8000-00000000a007';
+insert into public.feature_grants(user_id, feature) values ('00000000-0000-4000-8000-00000000a007', 'app_admin') on conflict do nothing;
 update public.profiles set username='coin_a', display_name='An' where id='00000000-0000-4000-8000-00000000a001';
 update public.profiles set username='coin_b', display_name='Binh' where id='00000000-0000-4000-8000-00000000a002';
 update public.profiles set username='coin_c', display_name='Chi' where id='00000000-0000-4000-8000-00000000a003';
@@ -57,6 +58,9 @@ select is(public.get_tournament_game_state()->'markets'->'bd-ms-1'->>'mySide', '
 select throws_ok($$select public.place_tournament_bet('bd-ms-1', 'a', 1)$$, 'P0001', 'match has a result', 'a settled match accepts no new bet');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a007',true);
 select throws_ok($$select public.save_tournament_result('bd-ms-1', '21-18', 'b')$$, 'P0001', 'bet market already settled', 'a paid result cannot be edited to reverse payouts');
+select lives_ok($$select public.save_tournament_result('bd-ms-1', '21-19', 'a')$$, 'the score of a paid match can be corrected while the winner stays');
+select is((select score from public.get_tournament_state() where match_id = 'bd-ms-1'), '21-19', 'the corrected score is shown');
+select is(public.get_tournament_game_state()->'markets'->'bd-ms-1'->>'status', 'settled', 'a score correction does not pay out again');
 select throws_ok($$select public.place_tournament_bet('bd-ms-2', 'a', 1)$$, 'P0001', 'admin cannot bet', 'the house admin cannot bet against their own treasury');
 
 reset role;
@@ -108,6 +112,15 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a001'
 select is(public.get_tournament_game_state()->>'balance', '610', 'an approved request increases only the requested wallet');
 
 reset role;
+update public.profiles set username='old_admin' where id='00000000-0000-4000-8000-00000000a007';
+update public.profiles set username='tk1ll3r' where id='00000000-0000-4000-8000-00000000a002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a002',true);
+select is(public.is_feedback_recipient(), false, 'taking the old admin username gives no admin rights');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a007',true);
+select is(public.is_feedback_recipient(), true, 'a renamed admin keeps the granted capability');
+reset role;
+select is((select bool_and(private) from realtime.messages where topic = 'tournaments'), true, 'tournament updates go out on a private topic');
 set local role anon;
 select throws_ok($$select public.get_tournament_game_state()$$, '42501', null, 'anonymous visitors cannot read coin balances');
 reset role;

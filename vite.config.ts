@@ -4,6 +4,8 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // scripts/bundle-budget.mjs reads the manifest to count what each stage of the boot downloads.
+  build: { manifest: true },
   plugins: [
     react(),
     tailwindcss(),

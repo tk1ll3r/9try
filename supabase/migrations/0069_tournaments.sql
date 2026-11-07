@@ -94,7 +94,7 @@ begin
     on conflict (match_id) do update
       set score = excluded.score, winner = excluded.winner, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
   end if;
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 create function public.vote_tournament_match(p_match_id text, p_pick text)
@@ -112,7 +112,7 @@ begin
   insert into public.tournament_match_votes(match_id, user_id, pick)
   values (p_match_id, me, p_pick)
   on conflict (match_id, user_id) do update set pick = excluded.pick, updated_at = now();
-  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', false);
+  perform realtime.send(jsonb_build_object('match_id', p_match_id), 'updated', 'tournaments', true);
 end $$;
 
 revoke all on function public.get_tournament_state() from public, anon;
@@ -121,3 +121,14 @@ revoke all on function public.vote_tournament_match(text, text) from public, ano
 grant execute on function public.get_tournament_state() to authenticated;
 grant execute on function public.save_tournament_result(text, text, text, text[]) to authenticated;
 grant execute on function public.vote_tournament_match(text, text) to authenticated;
+
+-- Open tournament pages listen on the private topic "tournaments". Only the database writes to it
+-- (there is no insert policy), so a visitor with the public key can neither listen nor send fake updates.
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    drop policy if exists "signed-in people hear tournament updates" on realtime.messages;
+    create policy "signed-in people hear tournament updates" on realtime.messages
+      for select to authenticated using ((select realtime.topic()) = 'tournaments');
+  end if;
+end $$;

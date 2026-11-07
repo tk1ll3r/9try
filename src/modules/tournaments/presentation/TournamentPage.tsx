@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { Check, CircleHelp, Clock3, Coins, LoaderCircle, LockKeyhole, Trophy, UnlockKeyhole, Vote, Wallet, X } from "lucide-react";
 import { errorMessage } from "../../../kernel/errors";
 import { locale, t } from "../../../kernel/i18n";
+import { missedEventMs } from "../../../kernel/realtime";
 import { useAction } from "../../../kernel/useAction";
 import { useModule } from "../../../kernel/session";
 import { Button } from "../../../kernel/ui/Button";
@@ -42,13 +43,14 @@ export function TournamentPage() {
   const state = useQuery({
     queryKey: [...tournamentKey, "state"],
     queryFn: () => tournament.state(),
-    refetchInterval: 90_000,
+    // The private realtime topic reloads both at once; the timers only cover a missed event.
+    refetchInterval: missedEventMs,
     staleTime: 15_000,
   });
   const game = useQuery({
     queryKey: [...tournamentKey, "game"],
     queryFn: () => tournament.gameState(),
-    refetchInterval: 20_000,
+    refetchInterval: missedEventMs,
     staleTime: 10_000,
   });
   const { run, pending, error } = useAction(tournamentKey);

@@ -10,6 +10,7 @@ values
  ('00000000-0000-4000-8000-00000000a003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','map-friend-b@example.invalid'),
  ('00000000-0000-4000-8000-00000000a004','00000000-0000-0000-0000-000000000000','authenticated','authenticated','map-outsider@example.invalid');
 update public.profiles set username='tk1ll3r', display_name='Admin' where id='00000000-0000-4000-8000-00000000a001';
+insert into public.feature_grants(user_id, feature) values ('00000000-0000-4000-8000-00000000a001', 'app_admin') on conflict do nothing;
 update public.profiles set display_name='Friend A' where id='00000000-0000-4000-8000-00000000a002';
 update public.profiles set display_name='Friend B' where id='00000000-0000-4000-8000-00000000a003';
 update public.profiles set display_name='Tester' where id='00000000-0000-4000-8000-00000000a004';
@@ -20,7 +21,7 @@ create function pg_temp.as(p_user text) returns void language sql as $$ select s
 
 set local role authenticated;
 select pg_temp.as('00000000-0000-4000-8000-00000000a001');
-select is(public.is_feedback_recipient(), true, 'the username tk1ll3r is the feedback recipient');
+select is(public.is_feedback_recipient(), true, 'the holder of app_admin is the feedback recipient');
 select is((select count(*) from public.list_friend_relationships()), 0::bigint, 'the relationship map starts empty');
 select lives_ok($$select public.set_friend_relationship('00000000-0000-4000-8000-00000000a002','00000000-0000-4000-8000-00000000a003','Tình yêu')$$, 'two accepted friends can be linked with a custom relationship');
 select is((select user_a_id::text || ' ' || user_b_id::text || ' ' || relationship from public.list_friend_relationships()),

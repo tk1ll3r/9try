@@ -8,6 +8,7 @@ values
   ('00000000-0000-4000-8000-000000000a01','00000000-0000-0000-0000-000000000000','authenticated','authenticated','tournament-a@example.invalid'),
   ('00000000-0000-4000-8000-000000000a02','00000000-0000-0000-0000-000000000000','authenticated','authenticated','tournament-b@example.invalid');
 update public.profiles set username = 'tk1ll3r' where id = '00000000-0000-4000-8000-000000000a01';
+insert into public.feature_grants(user_id, feature) values ('00000000-0000-4000-8000-000000000a01', 'app_admin') on conflict do nothing;
 delete from realtime.messages;
 
 set local role authenticated;
