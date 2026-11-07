@@ -1,0 +1,59 @@
+services:
+  authz:
+    environment:
+      RUN_PROFILE: P2-dynamic-workload-identity
+
+  service-a:
+    environment:
+      RUN_PROFILE: P2-dynamic-workload-identity
+
+  service-b:
+    environment:
+      RUN_PROFILE: P2-dynamic-workload-identity
+
+  spire-server:
+    image: ghcr.io/spiffe/spire-server:1.15.5
+    command: ["-config", "/etc/spire/server/server.conf"]
+    profiles: [spire]
+    restart: unless-stopped
+    volumes:
+      - ./spire/server.conf:/etc/spire/server/server.conf:ro
+      - ./.lab-data/certs/lab-ca.pem:/run/spire/bootstrap/lab-ca.pem:ro
+      - ./.lab-data/certs/lab-ca-key.pem:/run/spire/bootstrap/lab-ca-key.pem:ro
+      - spire-server-data:/var/lib/spire/server
+      - spire-server-socket:/run/spire/server/private
+    networks: [control]
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-server", "healthcheck", "-socketPath", "/run/spire/server/private/api.sock"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+
+  spire-agent:
+    image: ghcr.io/spiffe/spire-agent:1.15.5
+    command: ["-config", "/etc/spire/agent/agent.conf", "-joinToken", "${TOPIC09_SPIRE_JOIN_TOKEN:-placeholder}"]
+    profiles: [spire]
+    pid: host
+    cap_add: [SYS_PTRACE]
+    restart: unless-stopped
+    depends_on:
+      spire-server:
+        condition: service_healthy
+    volumes:
+      - ./spire/agent.conf:/etc/spire/agent/agent.conf:ro
+      - ./.lab-data/certs/lab-ca.pem:/run/spire/bootstrap/lab-ca.pem:ro
+      - ./.lab-data/spire/runtime/agent-data:/var/lib/spire/agent
+      - ./.lab-data/spire/runtime/agent-public:/run/spire/agent/public
+    networks: [control]
+
+  envoy:
+    command: ["-c", "/etc/envoy/envoy.yaml", "--service-cluster", "topic09-gateway", "--service-node", "topic09-envoy-spire"]
+    volumes:
+      - ./envoy/envoy-spire.yaml:/etc/envoy/envoy.yaml:ro
+      - ./.lab-data/certs:/certs:ro
+      - ./.lab-data/spire/runtime/agent-public:/run/spire/agent/public:ro
+
+volumes:
+  spire-server-data:
+  spire-server-socket:

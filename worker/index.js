@@ -1,4 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
+import { CryptoGuard, CryptoTelemetry, handleCryptoRequest } from "./crypto/gateway.js";
+
+export { CryptoGuard, CryptoTelemetry };
 
 // Cloudflare's sampled HTTP analytics estimate for 9try.gnouht.space from the first
 // deployment (2026-10-08 02:16:40 UTC) through 2026-10-12 05:22:00 UTC.
@@ -172,6 +175,11 @@ export default {
   async fetch(request, env, ctx) {
     const counter = env.PUBLIC_REQUESTS.get(env.PUBLIC_REQUESTS.idFromName(COUNTER_ID));
     const url = new URL(request.url);
+
+    // CryptoTrust admin gateway. It has its own DPoP and audit plane; the public app is unchanged.
+    if (url.pathname.startsWith("/crypto/api/")) {
+      return handleCryptoRequest(request, env, ctx);
+    }
 
     // Media proxy — cached files from R2, falling back to Supabase Storage.
     if (url.pathname.startsWith("/media/") && request.method === "GET") {

@@ -17,7 +17,7 @@ const routePatterns = [
   "", "today", "calendar", "timetable", "free-time", "calendar/requests", "calendar/shared/:ownerId",
   "me/organizer", "habits", "notes", "chat", "chat/:conversationId", "chat/with/:userId", "chat/group/:groupId",
   "notifications", "me/friends", "me/relationships", "invite/friend/:token", "groups", "groups/:groupId", "invite/group/:token",
-  "meetups", "meetups/:meetupId", "moments", "moments/archive", "moments/:userId", "moments/:userId/:momentId",
+  "meetups", "meetups/:meetupId", "tournaments", "moments", "moments/archive", "moments/:userId", "moments/:userId/:momentId",
   "me/location", "stats", "feedback", "me", "me/privacy", "me/settings", "menu",
 ];
 const registeredRoutes = routePatterns.map(path => path

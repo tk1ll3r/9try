@@ -1,0 +1,580 @@
+/** Shapes returned by the CryptoTrust Worker RPC bridge. Only the fields the console draws are listed. */
+
+export interface AdminRole {
+  role: string;
+  scope: string;
+  granted_at?: string;
+  granted_by?: string | null;
+  revoked_at?: string | null;
+}
+
+export interface AdminSession {
+  id: string;
+  jkt: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  revoked_at: string | null;
+  ip_hash: string | null;
+  ua_hash: string | null;
+}
+
+export interface SecurityEvent {
+  id: number;
+  event_time: string;
+  source?: string;
+  event_type: string;
+  actor_id?: string | null;
+  session_id?: string | null;
+  route?: string | null;
+  method?: string | null;
+  status?: number | null;
+  decision: string;
+  reason?: string | null;
+  request_id?: string | null;
+  dpop_status?: string | null;
+  token_alg?: string | null;
+  token_kid?: string | null;
+  tls_version?: string | null;
+  tls_cipher?: string | null;
+  latency_ms?: number | null;
+  country?: string | null;
+  asn?: number | null;
+  body_hash?: string | null;
+  prev_hash?: string | null;
+  event_hash?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface ChainState {
+  head_event_id: number;
+  head_hash: string;
+  updated_at: string;
+}
+
+export interface Requirement {
+  id: string;
+  title: string;
+  threat: string;
+  security_requirement: string;
+  control: string;
+  test_method: string;
+  status: string;
+  last_result: string | null;
+  evidence: Record<string, unknown>;
+  updated_at: string;
+  latest_test?: {
+    test_id: string;
+    status: string;
+    evidence: Record<string, unknown>;
+    created_at: string;
+  } | null;
+}
+
+export interface TestRun {
+  id: string;
+  suite: string;
+  commit_sha: string | null;
+  environment: string;
+  started_at: string;
+  finished_at: string | null;
+  passed: number;
+  failed: number;
+  total: number;
+  notes: string | null;
+}
+
+export interface Scenario {
+  id: number;
+  run_id: string;
+  scenario: string;
+  expected: string;
+  observed: string;
+  passed: boolean;
+  evidence: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface TestResult {
+  id: number;
+  run_id: string;
+  requirement_id: string | null;
+  test_id: string;
+  status: string;
+  evidence: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface Benchmark {
+  id: number;
+  run_id: string | null;
+  experiment: string;
+  algorithm: string;
+  operation: string;
+  params: Record<string, unknown>;
+  iterations: number | null;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  mean_ms: number | null;
+  ops_per_sec: number | null;
+  cycles: number | null;
+  instructions: number | null;
+  environment: Record<string, unknown>;
+  commit_sha: string | null;
+  created_at: string;
+}
+
+export interface BenchmarkSummary {
+  experiment: string;
+  algorithm: string;
+  operation: string;
+  samples: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  ops_per_sec: number | null;
+}
+
+export interface Detection {
+  id: number;
+  event_id: number | null;
+  rule_id: string;
+  rule_title?: string;
+  title: string;
+  severity: string;
+  confidence: number;
+  status: string;
+  evidence: Record<string, unknown>;
+  created_at: string;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  event_type?: string | null;
+  event_time?: string | null;
+}
+
+export interface DetectionRule {
+  id: string;
+  title: string;
+  description: string;
+  severity: string;
+  enabled: boolean;
+  config: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditBatch {
+  id: string;
+  from_event_id: number;
+  to_event_id: number;
+  root_hash: string;
+  signature: string | null;
+  kid: string | null;
+  created_at: string;
+  verified_at: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface CryptoKey {
+  kid: string;
+  algorithm: string;
+  purpose: string;
+  public_jwk: Record<string, unknown>;
+  status: string;
+  created_at: string;
+  activated_at: string | null;
+  retired_at: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface EvidenceItem {
+  id: string;
+  kind: string;
+  title: string;
+  path: string;
+  checksum: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+/** The subset of the gateway client the presentation layer is allowed to call. */
+export interface CryptoConsoleApi {
+  overview(): Promise<Overview>;
+  access(): Promise<AccessState>;
+  telemetry(from?: string, to?: string): Promise<Telemetry>;
+  edgeTelemetry(from?: number, to?: number): Promise<EdgeTelemetry>;
+  detections(status?: string): Promise<Detections>;
+  siemSummary(from?: string, to?: string): Promise<SiemSummary>;
+  siemEvents(filters?: { from?: string; to?: string; source?: string; decision?: string; requestId?: string; after?: string; limit?: number }): Promise<SiemEventsPage>;
+  siemDetections(filters?: { from?: string; to?: string; status?: string; severity?: string; ruleId?: string; after?: string; limit?: number }): Promise<SiemDetectionsPage>;
+  siemBenchmarks(filters?: { from?: string; to?: string; profile?: string; after?: string; limit?: number }): Promise<SiemBenchmarksPage>;
+  siemDatasets(filters?: { from?: string; to?: string; after?: string; limit?: number }): Promise<SiemDatasetsPage>;
+  generateDataset(input: { sample_count: number; seed: number; condition: string }): Promise<{ job_id: string; status: "running"; profile: string }>;
+  datasetJob(jobId: string): Promise<SiemDatasetJob>;
+  ackDetection(id: number): Promise<unknown>;
+  revokeSession(id: string): Promise<unknown>;
+  verifyChain(): Promise<ChainVerification>;
+  lab(): Promise<Lab>;
+  benchmarks(): Promise<Benchmarks>;
+  traceability(): Promise<Traceability>;
+  audit(): Promise<Audit>;
+  evidence(): Promise<Evidence>;
+  me(): Promise<Me>;
+}
+
+export interface Overview {
+  generated_at: string;
+  admin: { user_id: string; roles: AdminRole[] };
+  public_metrics: { total_users: number; landing_page_views: number } | null;
+  security_events: number;
+  events_last_24h: number;
+  allow_last_24h: number;
+  deny_last_24h: number;
+  open_detections: number;
+  requirements: { total: number; pass: number; fail: number };
+  sessions: { active: number; total: number };
+  benchmarks: { count: number; last_at: string | null };
+  last_event: SecurityEvent | null;
+  chain: ChainState | null;
+}
+
+export interface TelemetrySummary {
+  total: number;
+  allow: number;
+  deny: number;
+  info: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  error_rate: number;
+}
+
+export interface Telemetry {
+  generated_at: string;
+  from: string;
+  to: string;
+  summary: TelemetrySummary;
+  by_day: { day: string; total: number; allow: number; deny: number }[];
+  by_route: { route: string; total: number; deny: number }[];
+  by_status: { status: number; total: number }[];
+  by_tls: { tls_version: string; tls_cipher: string; total: number }[];
+  recent: SecurityEvent[];
+}
+
+export interface EdgeTelemetry {
+  generated_at: string;
+  from: number;
+  to: number;
+  summary: Omit<TelemetrySummary, "error_rate">;
+  by_route: { route: string; total: number }[];
+  by_status: { status: number; total: number }[];
+  by_day: { day: string; total: number }[];
+  recent: SecurityEvent[];
+}
+
+export interface AccessState {
+  generated_at: string;
+  roles: AdminRole[];
+  sessions: AdminSession[];
+  events: SecurityEvent[];
+  policy: {
+    token_ttl_seconds: number;
+    session_ttl_seconds: number;
+    dpop_required: boolean;
+    scopes: string[];
+    admin_role: string;
+  };
+}
+
+export interface Detections {
+  generated_at: string;
+  items: Detection[];
+  counts: { total: number; open: number; acknowledged: number; closed: number; critical: number };
+  rules: DetectionRule[];
+}
+
+export interface Lab {
+  generated_at: string;
+  runs: TestRun[];
+  scenarios: Scenario[];
+  results: TestResult[];
+  summary: { runs: number; scenarios: number; passed: number; failed: number };
+}
+
+export interface Benchmarks {
+  generated_at: string;
+  rows: Benchmark[];
+  summary: BenchmarkSummary[];
+  runs: TestRun[];
+}
+
+export interface SiemEvent {
+  event_id: string;
+  event_time: string;
+  request_id?: string;
+  source: string;
+  event_type: string;
+  principal_hash?: string;
+  client_id?: string;
+  workload_id?: string;
+  authn_method?: string;
+  token_type?: string;
+  alg?: string;
+  kid?: string;
+  aud_hash?: string;
+  scope_set?: string[];
+  proof_status?: string;
+  policy_id?: string;
+  policy_version?: string;
+  decision?: string;
+  decision_reason?: string;
+  route_template?: string;
+  backend_object_authz?: string;
+  status_code?: number;
+  gateway_cycles?: number;
+  crypto_verify_cycles?: number;
+  policy_eval_us?: number;
+  kms_calls?: number;
+  tls_peer_fingerprint?: string;
+  attack_label?: string;
+  attack_id?: string;
+  event_integrity?: string;
+  latency_ms?: number;
+  run_id?: string;
+  profile?: string;
+  scenario_id?: string;
+  proof_jti_hash?: string;
+  object_ref_hash?: string;
+  workload_identity?: string;
+  token_binding?: string;
+  signature_status?: string;
+  credential_change?: string;
+  ingested_at?: string;
+}
+
+export interface SiemHunt {
+  detection_id: string;
+  created_at: string;
+  run_id?: string;
+  rule_id: string;
+  title: string;
+  severity: string;
+  confidence?: number;
+  status: string;
+  attack_id?: string;
+  event_count?: number;
+  first_seen?: string;
+  last_seen?: string;
+  evidence_summary?: string;
+  mitre_technique?: string;
+  source?: string;
+  profile?: string;
+  scenario_id?: string;
+}
+
+export interface SiemSummary {
+  generated_at: string;
+  from: string;
+  to: string;
+  total: number;
+  allow: number;
+  deny: number;
+  p50_ms: number | null;
+  p95_ms: number | null;
+  p99_ms: number | null;
+  by_source: { source: string; total: number }[];
+  source_status: "ok";
+}
+
+export interface SiemEventsPage {
+  generated_at: string;
+  from: string;
+  to: string;
+  total: number;
+  items: SiemEvent[];
+  next_cursor: string | null;
+  source_status: "ok";
+}
+
+export interface SiemDetectionsPage {
+  generated_at: string;
+  from: string;
+  to: string;
+  total: number;
+  items: SiemHunt[];
+  next_cursor: string | null;
+  source_status: "ok";
+}
+
+export interface SiemBenchmark {
+  benchmark_id: string;
+  run_id: string;
+  created_at: string;
+  profile: string;
+  mode: string;
+  operation: string;
+  algorithm: string;
+  sample_count: number;
+  warmup_requests: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  mean_ms: number;
+  ops_per_sec: number | null;
+  cpu_user_ms: number;
+  cpu_system_ms: number;
+  hardware_cycles: number | null;
+  hardware_instructions: number | null;
+  runtime: string;
+}
+
+export interface SiemBenchmarksPage {
+  generated_at: string;
+  from: string;
+  to: string;
+  total: number;
+  items: SiemBenchmark[];
+  next_cursor: string | null;
+  source_status: "ok";
+}
+
+export interface SiemDatasetRun {
+  dataset_id: string;
+  run_id: string;
+  status: string;
+  created_at: string;
+  finished_at?: string;
+  profile: string;
+  generator: string;
+  generator_version: string;
+  condition: string;
+  seed: number;
+  sample_count: number;
+  benign_count: number;
+  attack_count: number;
+  class_counts: Record<string, number>;
+  training_rows: number;
+  train_rows: number;
+  holdout_rows: number;
+  epochs: number;
+  batch_size: number;
+  pac: number;
+  loss_curve: { epoch: number; generator_loss: number; discriminator_loss: number }[];
+  training_data: string;
+  synthetic_only: boolean;
+  labels_excluded_from_hunt_queries: boolean;
+  indexed_events: number;
+  hunts: { rule_id: string; event_count: number; severity: string }[];
+  hunt_count: number;
+  quality: {
+    conditioned_categorical_js_distance_mean: number;
+    conditioned_normalized_wasserstein_mean: number;
+    conditioned_pairwise_categorical_js_distance_mean?: number;
+    conditioned_numeric_pairwise_correlation_mae_mean?: number | null;
+    conditioned_by_class: Record<string, {
+      reference_rows: number;
+      generated_rows: number;
+      categorical_js_distance: number;
+      normalized_wasserstein: number;
+      pairwise_categorical_js_distance?: number;
+      numeric_pairwise_correlation_mae?: number | null;
+      categorical_by_column: Record<string, number>;
+      wasserstein_by_column: Record<string, number>;
+    }>;
+    duplicate_rate: number;
+    distinct_rows: number;
+    quality_reference: string;
+  };
+  utility?: {
+    status: "evaluated" | "not_evaluated";
+    reason?: string;
+    method?: string;
+    task?: string;
+    predictors_excluded?: string[];
+    reference_train_rows?: number;
+    synthetic_train_rows?: number;
+    test_rows?: number;
+    synthetic_to_reference_macro_f1_ratio?: number | null;
+    synthetic_train?: {
+      macro_f1: number;
+      balanced_accuracy: number;
+      attack_precision: number;
+      attack_recall: number;
+      attack_f1: number;
+      attack_false_positive_rate: number | null;
+      per_class_recall: Record<string, number>;
+      test_class_counts: Record<string, number>;
+    };
+    reference_train?: {
+      macro_f1: number;
+      balanced_accuracy: number;
+      attack_precision: number;
+      attack_recall: number;
+      attack_f1: number;
+      attack_false_positive_rate: number | null;
+      per_class_recall: Record<string, number>;
+      test_class_counts: Record<string, number>;
+    };
+    interpretation?: string;
+    attack_label_excluded_from_features?: boolean;
+  };
+  constraints: { valid_label_rows: number; all_rows_valid: boolean; semantic_projection: string; checks: Record<string, boolean> };
+  host: { python: string; device: string; epochs: number };
+}
+
+export interface SiemDatasetsPage {
+  generated_at: string;
+  from: string;
+  to: string;
+  total: number;
+  items: SiemDatasetRun[];
+  next_cursor: string | null;
+  source_status: "ok";
+}
+
+export interface SiemDatasetJob {
+  job_id: string;
+  status: "running" | "completed" | "failed";
+  started_at?: string;
+  manifest?: SiemDatasetRun;
+  error?: string;
+}
+
+export interface Traceability {
+  generated_at: string;
+  items: Requirement[];
+  coverage: { total: number; pass: number; fail: number; pending: number; blocked: number; with_test: number };
+}
+
+export interface Audit {
+  generated_at: string;
+  chain: ChainState | null;
+  counts: { events: number; batches: number; keys: number };
+  events: SecurityEvent[];
+  batches: AuditBatch[];
+  keys: CryptoKey[];
+}
+
+export interface Evidence {
+  generated_at: string;
+  items: EvidenceItem[];
+  counts: { kind: string; total: number }[];
+}
+
+export interface ChainVerification {
+  ok: boolean;
+  checked: number;
+  first_bad_event_id: number | null;
+  computed_head: string;
+  stored_head: string | null;
+  head_event_id: number | null;
+  verified_at: string;
+}
+
+export interface Me {
+  roles: AdminRole[];
+  session_id: string;
+  expires_at: number;
+  scope: string;
+  jkt: string;
+}

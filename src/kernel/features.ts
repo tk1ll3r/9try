@@ -22,7 +22,10 @@ export function useFeatures(): { ready: boolean; has(feature: string): boolean }
       return (data ?? []) as string[];
     },
     enabled: !!supabase,
-    staleTime: 5 * 60_000,
+    // Realtime handles changes while connected; focus/reconnect covers an event missed offline.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const given = granted.data;
   // The same object until the answer changes, so what is built from it is not rebuilt on every render.

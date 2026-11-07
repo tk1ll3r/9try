@@ -1,0 +1,193 @@
+name: topic09-cryptotrust
+
+services:
+  opensearch:
+    image: opensearchproject/opensearch:3.3.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - 127.0.0.1:9200:9200
+    networks: [siem]
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://127.0.0.1:9200/_cluster/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  vector:
+    image: timberio/vector:0.60.0-alpine
+    command: ["--config", "/etc/vector/vector.yaml", "--require-healthy=true"]
+    volumes:
+      - ./vector/vector.yaml:/etc/vector/vector.yaml:ro
+    ports:
+      - 127.0.0.1:9000:9000
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    networks: [siem]
+
+  gan:
+    build:
+      context: ./gan
+    user: "${TOPIC09_UID:-1000}:${TOPIC09_GID:-1000}"
+    environment:
+      PORT: "8090"
+      GAN_API_TOKEN: topic09-local-gan-token
+      VECTOR_URL: http://vector:9000/events
+      VECTOR_TOKEN: topic09-local-ingest-token
+      OPENSEARCH_URL: http://opensearch:9200
+      DATA_DIR: /lab-data/gan-runs
+      CTGAN_EPOCHS: "25"
+      CTGAN_TRAIN_ROWS: "4400"
+    mem_limit: 2g
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    volumes:
+      - ./.lab-data:/lab-data
+    ports:
+      - 127.0.0.1:8090:8090
+    depends_on:
+      opensearch:
+        condition: service_healthy
+      vector:
+        condition: service_started
+    networks: [siem]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    command: ["start-dev", "--import-realm", "--http-enabled=true", "--hostname=http://localhost:8081"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: topic09-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: topic09-only-local-admin
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - 127.0.0.1:8081:8080
+    networks: [control]
+
+  opa:
+    image: openpolicyagent/opa:1.21.3
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policy/topic09.rego", "/policy/data.json"]
+    volumes:
+      - ./opa:/policy:ro
+    ports:
+      - 127.0.0.1:8181:8181
+    networks: [control]
+
+  authz:
+    build:
+      context: ./authz
+    environment:
+      PORT: "8080"
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/topic09
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/topic09/protocol/openid-connect/certs
+      TOKEN_AUDIENCE: topic09-api
+      TOKEN_CLIENT_IDS: topic09-lab,topic09-pkce
+      OPA_URL: http://opa:8181/v1/data/topic09/authz/allow
+      VECTOR_URL: http://vector:9000/events
+      VECTOR_TOKEN: topic09-local-ingest-token
+      RUN_PROFILE: P1-local-integration
+    volumes:
+      - ./opa/data.json:/app/data.json:ro
+    depends_on:
+      - keycloak
+      - opa
+      - vector
+    networks: [control, siem]
+
+  service-a:
+    build:
+      context: ./fixtures
+    environment:
+      SERVICE_NAME: service-a
+      PORT: "8443"
+      CERT_DIR: /certs
+      VECTOR_URL: http://vector:9000/events
+      VECTOR_TOKEN: topic09-local-ingest-token
+      RUN_PROFILE: P1-local-integration
+    volumes:
+      - ./.lab-data/certs:/certs:ro
+    ports:
+      - 127.0.0.1:18443:8443
+    depends_on: [vector]
+    networks: [workloads, siem]
+
+  service-b:
+    build:
+      context: ./fixtures
+    environment:
+      SERVICE_NAME: service-b
+      PORT: "8443"
+      CERT_DIR: /certs
+      VECTOR_URL: http://vector:9000/events
+      VECTOR_TOKEN: topic09-local-ingest-token
+      RUN_PROFILE: P1-local-integration
+    volumes:
+      - ./.lab-data/certs:/certs:ro
+    depends_on: [vector]
+    networks: [workloads, siem]
+
+  envoy:
+    image: envoyproxy/envoy:v1.40.0
+    user: "${TOPIC09_UID:-1000}:${TOPIC09_GID:-1000}"
+    command: ["-c", "/etc/envoy/envoy.yaml", "--service-cluster", "topic09-gateway"]
+    volumes:
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./.lab-data/certs:/certs:ro
+    ports:
+      - 127.0.0.1:10000:10000
+    depends_on:
+      - authz
+      - service-a
+      - service-b
+    networks: [control, workloads]
+
+  vault:
+    image: hashicorp/vault:1.21.4
+    cap_add: [IPC_LOCK]
+    command: ["server", "-dev", "-dev-root-token-id=topic09-local-root", "-dev-listen-address=0.0.0.0:8200"]
+    ports:
+      - 127.0.0.1:8200:8200
+    networks: [control]
+
+  vault-init:
+    image: hashicorp/vault:1.21.4
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        until vault status >/dev/null 2>&1; do sleep 1; done;
+        vault secrets enable -path=transit transit 2>/dev/null || true;
+        vault write -f transit/keys/topic09-demo type=aes256-gcm96;
+        vault write transit/keys/topic09-demo/config min_decryption_version=1;
+        echo 'Local Transit key is ready.'
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: topic09-local-root
+    depends_on: [vault]
+    profiles: [bootstrap]
+    networks: [control]
+
+networks:
+  control:
+    internal: true
+  workloads:
+    internal: true
+  siem:
+    internal: true

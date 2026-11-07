@@ -78,4 +78,11 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    // The CryptoTrust gateway is a Worker. In local development Vite serves the app on 5173 and
+    // forwards only its API to `wrangler dev` on 8787, keeping the browser origin and DPoP htu stable.
+    proxy: {
+      "/crypto/api": { target: "http://127.0.0.1:8787", changeOrigin: false },
+    },
+  },
 });

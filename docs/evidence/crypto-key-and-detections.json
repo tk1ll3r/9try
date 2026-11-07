@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-10-23T04:22:04.578Z",
+  "commit": "1f744bd",
+  "kid": "crypto-admin-local",
+  "algorithm": "ES256",
+  "public_jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "Z8nslA90rvfNnqZsK9fXPBnUn4BVsihn2V5B8iBbDfo",
+    "y": "S1rK92F1p-RzgLsJOU08Kl5OvabHBVNuuvTAMRLR_XI",
+    "alg": "ES256",
+    "use": "sig"
+  },
+  "audit_batch": {
+    "from_event_id": 7,
+    "to_event_id": 79,
+    "root_hash": "56f94eb02b09f8e0f737c13be18f5ef8a1e5c8de3c090443e2eebaf0c180ce12",
+    "events": 52,
+    "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImNyeXB0by1hZG1pbi1sb2NhbCIsInR5cCI6IkpXVCJ9.eyJyb290X2hhc2giOiI1NmY5NGViMDJiMDlmOGUwZjczN2MxM2JlMThmNWVmOGExZTVjOGRlM2MwOTA0NDNlMmVlYmFmMGMxODBjZTEyIiwiZnJvbV9ldmVudF9pZCI6NywidG9fZXZlbnRfaWQiOjc5LCJldmVudHMiOjUyLCJpYXQiOjE3OTI3MjkzMjQsImV4cCI6MTc5NTMyMTMyNH0.tmvYfZazaxu2wPP-nx6g4OHJrZmiiNZKM38Nhcm-mKgS5TDzuz2Llq_HLWnKcmJSWoicw1ZCpjNEcmkZtPt8Ng"
+  },
+  "detections": [
+    {
+      "rule_id": "H1",
+      "title": "Admin token presented with a different DPoP key",
+      "severity": "critical",
+      "status": "closed"
+    },
+    {
+      "rule_id": "H2",
+      "title": "Protected request without a DPoP proof",
+      "severity": "high",
+      "status": "open"
+    },
+    {
+      "rule_id": "H3",
+      "title": "Normal account asked for an admin token",
+      "severity": "medium",
+      "status": "acknowledged"
+    },
+    {
+      "rule_id": "H4",
+      "title": "Revoked admin session was replayed",
+      "severity": "high",
+      "status": "closed"
+    },
+    {
+      "rule_id": "H5",
+      "title": "Token endpoint exceeded its rate limit",
+      "severity": "medium",
+      "status": "open"
+    },
+    {
+      "rule_id": "H8",
+      "title": "Unknown crypto route probed with a valid token",
+      "severity": "medium",
+      "status": "open"
+    }
+  ]
+}

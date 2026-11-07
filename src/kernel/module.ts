@@ -10,6 +10,8 @@ export interface RouteContribution {
   /** React Router path relative to "/". The home page is "". */
   readonly path: string;
   readonly component: ComponentType | LazyExoticComponent<ComponentType>;
+  /** Standalone pages render outside the shared application shell. */
+  readonly layout?: "app" | "standalone";
   /** Starts the screen's download. A press on its link calls this before the click navigates. */
   readonly preload?: () => void;
 }

@@ -1,6 +1,6 @@
 import { Download, LogOut } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../../kernel/auth";
 import { installOffer } from "../../../kernel/install";
 import { warmHandlers, type NavContribution } from "../../../kernel/module";
@@ -17,9 +17,10 @@ import { t } from "../../../kernel/i18n";
  * screens about them (`items`), the look of the app, and the way out. `active` marks it while one of
  * those screens is open.
  */
-export function AccountMenu({ items, active }: { items: readonly NavContribution[]; active: boolean }) {
+export function AccountMenu({ items, cryptoWorkspace, active }: { items: readonly NavContribution[]; cryptoWorkspace?: NavContribution; active: boolean }) {
   const auth = useAuth();
   const { routes } = useRegistry();
+  const { pathname } = useLocation();
   const profile = useProfile();
   const installable = useSyncExternalStore(installOffer.subscribe, installOffer.available);
   const email = auth.user?.email ?? "";
@@ -36,8 +37,15 @@ export function AccountMenu({ items, active }: { items: readonly NavContribution
         <span className="block truncate text-xs text-[var(--muted)]">{profile.data?.username ? `@${profile.data.username}` : email}</span></p>
     </div>
     <nav aria-label={t("Tài khoản")} className={`${menuRows} mt-1 border-t border-[var(--border)] pt-1.5`}>
-      {items.map(item => <Link key={item.to} to={item.to} {...warmHandlers(routes, item.to)}><item.icon size={18} /> {item.label}</Link>)}
+      {items.map(item => <Link key={item.to} to={item.to} state={item.to === "/crypto" ? { returnTo: pathname } : undefined} {...warmHandlers(routes, item.to)}><item.icon size={18} /> {item.label}</Link>)}
     </nav>
+    {cryptoWorkspace && <div className="mt-1 border-t border-[var(--border)] pt-2">
+      <p className="px-2.5 pb-1 text-xs font-bold text-[var(--muted)]">{t("Không gian quản trị")}</p>
+      <Link to={cryptoWorkspace.to} state={{ returnTo: pathname }} {...warmHandlers(routes, cryptoWorkspace.to)}
+        className="flex min-h-12 items-center gap-2 rounded-xl bg-violet-500/10 px-3 text-sm font-semibold text-violet-800 transition hover:bg-violet-500/15 dark:text-violet-200">
+        <cryptoWorkspace.icon size={18} /> <span>{t("Chuyển sang CryptoTrust")}<small className="block text-xs font-medium text-[var(--muted)]">CryptoTrust Admin · Topic 09</small></span>
+      </Link>
+    </div>}
     {/* Trying the looks one after the other should not close the menu. */}
     <div onClick={event => event.stopPropagation()} className="mt-1.5 border-t border-[var(--border)] px-1.5 py-2.5">
       <p className="mb-1.5 px-1 text-xs font-bold text-[var(--muted)]">{t("Giao diện")}</p>

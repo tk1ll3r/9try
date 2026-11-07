@@ -1,0 +1,146 @@
+{
+  "profile": "P2-local-spire-workload-identity",
+  "observed_at_utc": "2026-10-23T17:38:08Z",
+  "spire_version": "1.15.5",
+  "images": {
+    "server": "ghcr.io/spiffe/spire-server:1.15.5@sha256:584a9c5cc95b9457f5033e7e4488d603fffe5ec48a80c4dba14b05c5e1c2c384",
+    "agent": "ghcr.io/spiffe/spire-agent:1.15.5@sha256:3652c732b0f0d36f4dd78394230a1b1cd0ddcc29548a46c67a996b1a78c14481"
+  },
+  "trust_domain": "topic09.local",
+  "rotation_verified_node_spiffe_id": "spiffe://topic09.local/agent/envoy/06b6025a-c20c-4f60-ba8f-c61e44313d49",
+  "workload_spiffe_id": "spiffe://topic09.local/ns/research/sa/envoy-gateway",
+  "node_attestation": {
+    "method": "join_token",
+    "token_ttl_seconds": 600,
+    "token_printed_or_recorded": false,
+    "token_removed_from_agent_container_config_after_attestation": true
+  },
+  "workload_attestation": {
+    "plugin": "unix",
+    "selectors": [
+      "unix:uid:1000",
+      "unix:path:/usr/local/bin/envoy"
+    ],
+    "agent_uses_host_pid_namespace": true,
+    "agent_capabilities": ["SYS_PTRACE"],
+    "docker_socket_mounted": false
+  },
+  "svid": {
+    "type": "X509-SVID",
+    "configured_ttl_seconds": 120,
+    "delivery": "Envoy SDS over SPIRE Workload API Unix socket",
+    "initial_leaf_serial": "92228641912d539dbb65c0af40471e97",
+    "initial_valid_from_utc": "2026-10-23T17:22:21Z",
+    "initial_expiration_utc": "2026-10-23T17:24:31Z",
+    "automatic_renewal_observed": true,
+    "renewal_log_times_utc": [
+      "2026-10-23T17:23:32Z",
+      "2026-10-23T17:24:26Z"
+    ],
+    "renewed_leaf_serial": "c19f9008e08de4997f99b682030f2dc0",
+    "renewed_valid_from_utc": "2026-10-23T17:24:16Z",
+    "renewed_expiration_utc": "2026-10-23T17:26:26Z",
+    "renewal_status": "verified: Envoy SDS now serves the new serial for both upstream clusters"
+  },
+  "requests": [
+    {
+      "request_id": "11a69fad-867a-4685-9f4a-2c8db2ab2249",
+      "principal": "alice",
+      "service": "service-a",
+      "method": "GET",
+      "status": 200,
+      "siem_profile": "P2-dynamic-workload-identity",
+      "workload_mtls": "verified",
+      "workload_identity": "spiffe://topic09.local/ns/research/sa/envoy-gateway",
+      "opensearch_events": [
+        { "event_type": "gateway_authz", "decision": "allow", "status_code": 200, "profile": "P2-dynamic-workload-identity" },
+        { "event_type": "workload_request", "decision_reason": "mtls_peer_verified", "status_code": 200, "profile": "P2-dynamic-workload-identity" }
+      ]
+    },
+    {
+      "request_id": "3fdf2fe3-7a81-4eee-b63e-afee63f8e9e8",
+      "principal": "bob",
+      "service": "service-a",
+      "method": "GET",
+      "status": 403,
+      "reason": "policy_denied",
+      "siem_profile": "P2-dynamic-workload-identity",
+      "opensearch_events": [
+        { "event_type": "gateway_authz", "decision": "deny", "status_code": 403, "profile": "P2-dynamic-workload-identity" }
+      ]
+    },
+    {
+      "request_id": "e5953e6d-1195-47e3-8642-d19daec0deec",
+      "principal": "bob",
+      "service": "service-b",
+      "method": "POST",
+      "status": 200,
+      "siem_profile": "P2-dynamic-workload-identity",
+      "workload_mtls": "verified",
+      "workload_identity": "spiffe://topic09.local/ns/research/sa/envoy-gateway",
+      "opensearch_events": [
+        { "event_type": "gateway_authz", "decision": "allow", "status_code": 200, "profile": "P2-dynamic-workload-identity" },
+        { "event_type": "workload_request", "decision_reason": "mtls_peer_verified", "status_code": 200, "profile": "P2-dynamic-workload-identity" }
+      ]
+    }
+  ],
+  "exploratory_benchmarks": [
+    {
+      "run_id": "bench-3609ad3be3832fb3",
+      "profile": "P1-local-integration",
+      "workload_identity_profile": "static-client-certificate",
+      "runtime": "node v22.23.3",
+      "sample_count_per_mode": 60,
+      "direct_mtls_p50_ms": 1.4103,
+      "guarded_gateway_p50_ms": 3.7795,
+      "guarded_gateway_p95_ms": 4.8913,
+      "guarded_gateway_p99_ms": 5.173,
+      "artifact": "labs/topic09/.lab-data/results/bench-3609ad3be3832fb3.json"
+    },
+    {
+      "run_id": "bench-0d09fcbfc02930a4",
+      "profile": "P2-dynamic-workload-identity",
+      "workload_identity_profile": "spire-svid-sds",
+      "runtime": "node v22.23.3",
+      "sample_count_per_mode": 60,
+      "direct_mtls_p50_ms": 1.2318,
+      "guarded_gateway_p50_ms": 3.8105,
+      "guarded_gateway_p95_ms": 4.9056,
+      "guarded_gateway_p99_ms": 5.8324,
+      "artifact": "labs/topic09/.lab-data/results/bench-0d09fcbfc02930a4.json"
+    }
+  ],
+  "benchmark_interpretation": "One exploratory run per profile using the same Node 22 runtime, with 60 measured requests per mode. Both guarded modes include JWT verification, OPA, Envoy, local Vector ingestion, and workload mTLS. Direct mTLS always uses the static client certificate. This is not an isolated measurement of certificate issuance or SVID rotation cost; repeated randomized runs and confidence intervals remain required.",
+  "final_active_profile_smoke": {
+    "profile": "SPIRE SDS",
+    "node_spiffe_id": "spiffe://topic09.local/agent/envoy/9dac5b32-9d2c-4cd5-bdd9-0d75712de563",
+    "join_token_removed_from_container_config": true,
+    "svid_rotation": {
+      "initial_leaf_serial": "71454f46642ecc027580185525749fc2",
+      "initial_expiration_utc": "2026-10-23T17:35:28Z",
+      "agent_renewal_log_times_utc": [
+        "2026-10-23T17:34:23Z",
+        "2026-10-23T17:35:15Z",
+        "2026-10-23T17:36:16Z",
+        "2026-10-23T17:37:11Z"
+      ],
+      "current_leaf_serial": "c02a073fb96f0f36e4e5f648798444d7",
+      "current_valid_from_utc": "2026-10-23T17:37:01Z",
+      "current_expiration_utc": "2026-10-23T17:39:11Z"
+    },
+    "envoy_sds_sans": [
+      "spiffe://topic09.local/ns/research/sa/envoy-gateway"
+    ],
+    "verified_request_ids": [
+      "11a69fad-867a-4685-9f4a-2c8db2ab2249",
+      "3fdf2fe3-7a81-4eee-b63e-afee63f8e9e8",
+      "e5953e6d-1195-47e3-8642-d19daec0deec"
+    ]
+  },
+  "limitations": [
+    "Only the Envoy client certificate is dynamically issued; fixture server certificates stay static.",
+    "One local trust domain is configured; federation and cloud node attestation are not exercised.",
+    "The inbound demo listener is HTTP on loopback; the measured TLS connection is Envoy-to-workload.",
+    "This workload mTLS profile does not bind the human OAuth access token to a client certificate."
+  ]
+}

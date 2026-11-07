@@ -1,0 +1,173 @@
+{
+  "realm": "topic09",
+  "enabled": true,
+  "displayName": "Topic 09 Local Research",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "reader", "description": "Read resources owned by this principal" },
+      { "name": "operator", "description": "Write within the assigned zone" },
+      { "name": "platform-admin", "description": "Local lab administrator" }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "topic09-api-audience",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "topic09-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "topic09-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "topic09-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "topic09-preferred-username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "topic09-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "false"
+          }
+        },
+        {
+          "name": "topic09-zone",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "zone",
+            "claim.name": "zone",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "topic09-lab",
+      "name": "Topic 09 disposable lab client",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": ["http://localhost:5173/*", "http://127.0.0.1:5173/*"],
+      "webOrigins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+      "defaultClientScopes": ["topic09-api-audience"]
+    },
+    {
+      "clientId": "topic09-pkce",
+      "name": "Topic 09 Authorization Code with PKCE client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": ["http://127.0.0.1:8765/callback"],
+      "webOrigins": ["http://127.0.0.1:8765"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "defaultClientScopes": ["topic09-api-audience"]
+    }
+  ],
+  "users": [
+    {
+      "id": "topic09-alice",
+      "username": "alice",
+      "firstName": "Alice",
+      "lastName": "Researcher",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "alice@topic09.local",
+      "attributes": { "zone": ["zone-a"] },
+      "credentials": [{ "type": "password", "value": "topic09-alice-local", "temporary": false }],
+      "realmRoles": ["reader"]
+    },
+    {
+      "id": "topic09-bob",
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Operator",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bob@topic09.local",
+      "attributes": { "zone": ["zone-b"] },
+      "credentials": [{ "type": "password", "value": "topic09-bob-local", "temporary": false }],
+      "realmRoles": ["operator"]
+    },
+    {
+      "id": "topic09-admin",
+      "username": "lab-admin",
+      "firstName": "Lab",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "lab-admin@topic09.local",
+      "attributes": { "zone": ["zone-a", "zone-b"] },
+      "credentials": [{ "type": "password", "value": "topic09-admin-local", "temporary": false }],
+      "realmRoles": ["platform-admin"]
+    },
+    {
+      "id": "topic09-mallory",
+      "username": "mallory",
+      "firstName": "Mallory",
+      "lastName": "Researcher",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "mallory@topic09.local",
+      "attributes": { "zone": ["zone-a"] },
+      "credentials": [{ "type": "password", "value": "topic09-mallory-local", "temporary": false }],
+      "realmRoles": ["reader"]
+    }
+  ]
+}

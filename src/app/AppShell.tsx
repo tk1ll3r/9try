@@ -120,8 +120,10 @@ export function AppShell() {
   const family = section ? [section, ...navigation.filter(item => item !== section && parentOf(item) === section)] : [];
   const primary = primaryScreens(navigation);
   const bell = navigation.find(item => item.tab === "inbox" && !parentOf(item));
-  // The account menu lists every screen about the person, also the ones that are tabs of the profile.
-  const mine = navigation.filter(item => item.tab === "me");
+  // CryptoTrust is a separate admin workspace, so make its switch visible in the app header
+  // instead of hiding it among personal account screens.
+  const cryptoAdmin = navigation.find(item => item.to === "/crypto");
+  const mine = navigation.filter(item => item.tab === "me" && item.to !== "/crypto");
   // The sidebar: the five screens of the bottom bar, then the others that stand on their own, then the Menu.
   const others = directory(navigation).flatMap(part => part.items).filter(item => !parentOf(item) && item.primary === undefined && item.tab !== "inbox" && item.tab !== "me");
   const side = [...primary.filter(item => item.tab !== "menu"), ...others, ...primary.filter(item => item.tab === "menu")];
@@ -149,6 +151,12 @@ export function AppShell() {
 
       <aside className="glass fixed inset-y-0 left-0 z-10 hidden w-64 overflow-y-auto border-r border-black/8 p-5 lg:block dark:border-white/8">
         <Brand />
+        {cryptoAdmin && <Link to={cryptoAdmin.to} state={{ returnTo: pathname }} {...warmHandlers(routes, cryptoAdmin.to)}
+          aria-label={t("Chuyển sang CryptoTrust")}
+          className="mt-5 flex min-h-16 items-center gap-3 rounded-2xl border border-violet-500/20 bg-violet-500/10 px-3 py-2.5 text-violet-900 transition hover:bg-violet-500/15 dark:text-violet-100">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-500/15"><cryptoAdmin.icon size={19} aria-hidden="true" /></span>
+          <span className="min-w-0"><b className="block truncate text-sm">{t("Chuyển sang CryptoTrust")}</b><small className="block text-xs text-[var(--muted)]">{t("Không gian quản trị · Topic 09")}</small></span>
+        </Link>}
         <button type="button" onClick={() => setSearching(true)} className="pressable mt-6 flex min-h-11 w-full items-center gap-3 rounded-2xl bg-[var(--soft)] px-3 text-sm text-[var(--muted)]">
           <Search size={17} /> {t("Tìm kiếm")} <kbd className="ml-auto text-xs">Ctrl K</kbd>
         </button>
@@ -170,13 +178,22 @@ export function AppShell() {
         <div className={`mb-4 flex flex-wrap items-center gap-x-2 gap-y-4 ${keyboardOpen ? "hidden lg:flex" : ""}`}>
           <button type="button" onClick={() => setSearching(true)} className="glass pressable order-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-full border border-black/5 px-4 text-sm text-[var(--muted)] lg:hidden dark:border-white/8"><Search size={17} /> {t("Tìm kiếm")}</button>
           <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3 lg:ml-auto">
+            {cryptoAdmin && (
+              <Link to={cryptoAdmin.to} state={{ returnTo: pathname }} {...warmHandlers(routes, cryptoAdmin.to)}
+                aria-label={t("Chuyển sang CryptoTrust")} title={t("Không gian quản trị · Topic 09")}
+                aria-current={pathname.startsWith("/crypto") ? "page" : undefined}
+                className={`pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition ${pathname.startsWith("/crypto") ? "border-violet-500/40 bg-violet-500/20 text-violet-900 dark:text-violet-100" : "border-violet-500/25 bg-violet-500/10 text-violet-800 hover:bg-violet-500/15 dark:text-violet-200"}`}>
+                <cryptoAdmin.icon size={18} aria-hidden="true" />
+                <span className="text-left leading-tight"><b className="block sm:hidden">Admin Crypto</b><b className="hidden sm:block">CryptoTrust · Admin</b><small className="hidden text-[10px] font-medium opacity-75 sm:block">Topic 09 workspace</small></span>
+              </Link>
+            )}
             {bell && (
               <Link to={bell.to} {...warmHandlers(routes, bell.to)} aria-label={bell.label} aria-current={section?.tab === "inbox" ? "page" : undefined}
                 className={`pressable grid size-11 place-items-center rounded-full border border-black/5 dark:border-white/8 ${section?.tab === "inbox" ? "bg-[var(--ink)] text-[var(--paper)]" : "glass"}`}>
                 <span className="relative"><bell.icon size={20} />{bell.badge && <bell.badge />}</span>
               </Link>
             )}
-            <AccountMenu items={mine} active={section?.tab === "me"} />
+            <AccountMenu items={mine} cryptoWorkspace={cryptoAdmin} active={section?.tab === "me"} />
           </div>
           <div className="order-3 w-full empty:hidden">{modules.map(({ id, indicator: Indicator }) => Indicator && <Indicator key={id} />)}</div>
           {/* Child screens stay grouped under their parent page. */}

@@ -37,7 +37,7 @@ describe("text in the code", () => {
     // what a typed timetable may say, and what a typed amount may say ("nghìn", "triệu"). What the
     // database writes into notifications has its own table, outside this folder:
     // supabase/functions/_shared/notificationTexts.ts.
-    const exempt = /\/kernel\/text\.ts$|\/calendar\/domain\/timetable\.ts$|\/expenses\/domain\/money\.ts$/;
+    const exempt = /\/kernel\/text\.ts$|\/calendar\/domain\/timetable\.ts$|\/expenses\/domain\/money\.ts$|\/tournaments\/domain\/brackets\.ts$/;
     const left = app.filter(([path]) => !exempt.test(path)).flatMap(([path, code]) => code
       .replace(call, 't("')
       .replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ""))

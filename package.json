@@ -19,13 +19,19 @@
     "deploy": "node scripts/deploy.mjs",
     "push:setup": "node scripts/setup-push.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:preview": "E2E_PREVIEW=1 playwright test"
+    "test:e2e:preview": "E2E_PREVIEW=1 playwright test",
+    "lab:topic09:bridge": "node labs/topic09/scripts/bridge-host-ports.mjs",
+    "lab:topic09:pkce:configure": "node labs/topic09/scripts/configure-pkce-client.mjs",
+    "lab:topic09:pkce": "node labs/topic09/scripts/request-sample-pkce.mjs",
+    "lab:topic09:spire": "node labs/topic09/scripts/start-spire-profile.mjs",
+    "lab:topic09:benchmark": "node labs/topic09/scripts/benchmark-profiles.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.1.23",
     "@supabase/supabase-js": "2.117.2",
     "@tanstack/react-query": "5.104.1",
     "ical.js": "^2.2.1",
+    "jose": "^6.2.13",
     "lucide-react": "1.52.0",
     "maplibre-gl": "6.11.2",
     "react": "19.3.0",

@@ -1,0 +1,41 @@
+data_dir: /var/lib/vector
+
+sources:
+  research_ingest:
+    type: http_server
+    address: 0.0.0.0:9000
+    path: /events
+    strict_path: true
+    method: POST
+    response_code: 202
+    auth:
+      strategy: bearer
+      token: topic09-local-ingest-token
+    decoding:
+      codec: json
+    framing:
+      method: bytes
+
+transforms:
+  add_ingest_time:
+    type: remap
+    inputs: [research_ingest]
+    source: |
+      .document_id = .event_id
+      .ingested_at = now()
+      del(.path)
+      del(.source_type)
+
+sinks:
+  opensearch_events:
+    type: elasticsearch
+    inputs: [add_ingest_time]
+    endpoints: [http://opensearch:9200]
+    opensearch_service_type: managed
+    api_version: v8
+    mode: bulk
+    id_key: document_id
+    bulk:
+      index: crypto-lab-events-v1
+    request_retry_partial: true
+    healthcheck: true

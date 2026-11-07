@@ -30,6 +30,13 @@ const known: [code: string, text: string][] = [
   ["invalid sharing choice", t("Lựa chọn chia sẻ này không dùng được. Hãy kiểm tra khoảng ngày.")],
   ["schedule not shared", t("Người này chưa cho bạn xem lịch.")],
   ["feature not granted", t("Tài khoản này không có tính năng này.")],
+  ["house reserve limit reached", t("Ngân quỹ chưa đủ bảo đảm mức cược này. Hãy giảm số xu cược.")],
+  ["not enough coins", t("Ví của bạn không đủ xu cho mức cược này.")],
+  ["betting is closed", t("Cược trận này đã khóa.")],
+  ["match has a result", t("Trận này đã chốt kết quả, không thể cược nữa.")],
+  ["a request is already pending", t("Bạn đang có yêu cầu nhận xu chờ admin xử lý.")],
+  ["bet market already settled", t("Cược trận này đã thanh toán; không thể đổi kết quả.")],
+  ["a dependent match already settled its bets", t("Trận sau đã thanh toán cược; không thể sửa nhánh ảnh hưởng đến trận đó.")],
   ["split does not add up", t("Các phần cộng lại phải bằng số tiền đã chi.")],
   ["invalid split", t("Cách chia này không dùng được.")],
   ["invalid amount", t("Số tiền này không dùng được.")],
@@ -56,6 +63,7 @@ const known: [code: string, text: string][] = [
   ["photo not found", t("Ảnh này không còn nữa.")],
   ["too many events", t("Mỗi lần nhập được tối đa 1.000 sự kiện.")],
   ["invalid import", t("Có một sự kiện trong file không lưu được, nên chưa có gì được nhập. Hãy xuất lại file rồi thử lần nữa.")],
+  ["lock betting before result", t("Khóa cược trước khi chốt kết quả trận có cược.")],
   // What the Supabase client says when a server function cannot be called, or refuses without a reason.
   // A function that is not deployed looks like a lost connection to a browser: its preflight request fails.
   ["Failed to send a request to the Edge Function", t("Chưa gọi được máy chủ cho việc này. Kiểm tra mạng rồi thử lại. Nếu vẫn không được, tính năng này chưa được bật trên máy chủ.")],

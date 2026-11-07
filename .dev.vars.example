@@ -1,0 +1,13 @@
+# Add this to the existing .dev.vars file to enable local Topic 09 SIEM reads.
+# It is restricted to loopback and intentionally needs no API key.
+CRYPTO_SIEM_URL=http://127.0.0.1:9200
+CRYPTO_GAN_URL=http://127.0.0.1:8090
+# Matches the disposable loopback-only GAN container token in labs/topic09/compose.yaml.
+CRYPTO_GAN_API_KEY=topic09-local-gan-token
+# Docker internal networks may not publish their loopback port mappings on every host.
+# In that case, set each URL to that container's RFC1918 bridge IP and enable only
+# the matching local-lab exception below. Do not copy these flags to production.
+# CRYPTO_SIEM_URL=http://172.28.0.2:9200
+# CRYPTO_SIEM_ALLOW_PRIVATE_HTTP=true
+# CRYPTO_GAN_URL=http://172.28.0.7:8090
+# CRYPTO_GAN_ALLOW_PRIVATE_HTTP=true

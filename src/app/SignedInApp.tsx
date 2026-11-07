@@ -25,12 +25,16 @@ export default function SignedInApp({ userId }: { userId: string }) {
     <RealtimeBridge userId={userId} />
     <ConfirmProvider>
       <Suspense fallback={<div role="status" className="p-6">{t("Đang tải trang…")}</div>}>
-        <Routes><Route element={<AppShell />}>
-          {registry.routes.map(({ path, component: Page }) => path
+        <Routes>
+          {registry.routes.filter(route => route.layout === "standalone").map(({ path, component: Page }) =>
+            <Route key={path} path={path} element={<Page />} />)}
+          <Route element={<AppShell />}>
+          {registry.routes.filter(route => route.layout !== "standalone").map(({ path, component: Page }) => path
             ? <Route key={path} path={path} element={<Page />} />
             : <Route key="home" index element={<Page />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Route></Routes>
+          </Route>
+        </Routes>
       </Suspense>
     </ConfirmProvider>
   </SessionProvider>;

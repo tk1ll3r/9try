@@ -1,0 +1,92 @@
+{
+  "title": "Topic 09 local OIDC Authorization Code + PKCE smoke",
+  "executed_at_utc": "2026-10-23T16:56:07Z",
+  "environment": {
+    "compose_project": "topic09-cryptotrust",
+    "keycloak_image": "quay.io/keycloak/keycloak:26.8.1",
+    "gateway": "Envoy loopback HTTP -> JWT/JWKS validation -> OPA -> workload mTLS",
+    "authorization_bridge_client_allowlist": ["topic09-lab", "topic09-pkce"]
+  },
+  "client": {
+    "client_id": "topic09-pkce",
+    "type": "public",
+    "flow": "authorization_code",
+    "pkce_method": "S256",
+    "direct_access_grants": false,
+    "redirect_uri": "http://127.0.0.1:8765/callback",
+    "scope": ["openid", "topic09-api-audience"]
+  },
+  "token_checks": {
+    "id_token_signature_algorithm": "RS256",
+    "id_token_signature_verified": true,
+    "id_token_issuer_verified": true,
+    "id_token_audience_verified": true,
+    "id_token_nonce_verified": true,
+    "access_token_signature_verified": true,
+    "access_token_issuer_verified": true,
+    "access_token_audience": "topic09-api",
+    "authorized_party": "topic09-pkce"
+  },
+  "cases": [
+    {
+      "id": "direct-grant-baseline",
+      "client_id": "topic09-lab",
+      "persona": "alice",
+      "resource": "GET /service-a/items/17",
+      "actual_status": 200,
+      "request_id": "68436096-c0ba-47bf-b30a-def41ff67e22",
+      "result": "pass"
+    },
+    {
+      "id": "pkce-alice-allow",
+      "persona": "alice",
+      "resource": "GET /service-a/items/17",
+      "expected_status": 200,
+      "actual_status": 200,
+      "result": "pass"
+    },
+    {
+      "id": "pkce-bob-zone-deny",
+      "persona": "bob",
+      "resource": "GET /service-a/items/17",
+      "expected_status": 403,
+      "actual_status": 403,
+      "result": "pass"
+    },
+    {
+      "id": "pkce-unregistered-redirect",
+      "negative": "redirect_uri",
+      "actual_status": 400,
+      "result": "rejected by Keycloak"
+    },
+    {
+      "id": "pkce-mismatched-state",
+      "negative": "state",
+      "result": "rejected by callback before token exchange"
+    },
+    {
+      "id": "pkce-wrong-verifier",
+      "negative": "code_verifier",
+      "actual_status": 400,
+      "oauth_error": "invalid_grant",
+      "result": "rejected by Keycloak token endpoint"
+    }
+  ],
+  "siem": {
+    "index": "crypto-lab-events-v1",
+    "client_id_field": "client_id",
+    "pkce_gateway_authz_events_found": 2,
+    "alice_request_id": "925226e3-1bad-4af7-87df-961d874afbeb",
+    "bob_request_id": "672a2fa8-4c87-482e-af13-fb6e68f2b42b"
+  },
+  "credential_handling": {
+    "tokens_or_authorization_codes_printed": false,
+    "callback_binding": "127.0.0.1",
+    "fixture_personas_only": true
+  },
+  "limitations": [
+    "The lab IdP, callback, Envoy listener, and workload fixtures are local disposable services.",
+    "This validates the OIDC/PKCE and authorization path; it is not a DPoP or certificate-bound token comparison.",
+    "The direct-access-grant sample remains as a separate noninteractive baseline."
+  ]
+}

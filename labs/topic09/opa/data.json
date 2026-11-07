@@ -1,0 +1,17 @@
+{
+  "owners": {
+    "service-a:17": "alice",
+    "service-a:18": "bob",
+    "service-a:19": "alice",
+    "service-b:27": "bob",
+    "service-b:28": "alice"
+  },
+  "zones": {
+    "service-a": "zone-a",
+    "service-b": "zone-b"
+  },
+  "relationships": {
+    "alice": ["service-a:17", "service-a:19", "service-b:28"],
+    "bob": ["service-a:18", "service-b:27"]
+  }
+}

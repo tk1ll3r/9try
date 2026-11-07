@@ -1,0 +1,80 @@
+{
+  "generated_at": "2026-10-23T06:18:37.485Z",
+  "environment": "production",
+  "base_url": "https://9try.gnouht.space",
+  "worker_version": "748d4736-0a8b-45f8-9d29-31e05bc18931",
+  "supabase_project_ref": "jqmkfgmfisjmqizqyyct",
+  "migrations_through": "0067",
+  "admin_user_id": "5f1e39b4-00cb-4f01-a8d3-bfdab91fa368",
+  "checks": [
+    {
+      "name": "home",
+      "url": "https://9try.gnouht.space/",
+      "status": 200,
+      "ok": true,
+      "content_type": "text/html",
+      "allow_origin": null,
+      "body_prefix": "<!doctype html><html lang=\"vi\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-s"
+    },
+    {
+      "name": "crypto_deep_link",
+      "url": "https://9try.gnouht.space/crypto",
+      "status": 200,
+      "ok": true,
+      "content_type": "text/html",
+      "allow_origin": null,
+      "body_prefix": "<!doctype html><html lang=\"vi\"><head><meta charset=\"UTF-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-s"
+    },
+    {
+      "name": "public_request_count",
+      "url": "https://9try.gnouht.space/api/public-request-count",
+      "status": 200,
+      "ok": true,
+      "content_type": "application/json; charset=utf-8",
+      "allow_origin": null,
+      "body_prefix": "{\"requests\":\"81319\"}"
+    },
+    {
+      "name": "crypto_overview_without_auth",
+      "url": "https://9try.gnouht.space/crypto/api/overview",
+      "status": 401,
+      "ok": false,
+      "content_type": "application/json; charset=utf-8",
+      "allow_origin": "https://9try.gnouht.space",
+      "body_prefix": "{\"error\":\"admin_token_required\",\"message\":\"admin_token_required\",\"request_id\":\"a4eea01a9b54f540\"}"
+    },
+    {
+      "name": "crypto_token_without_auth",
+      "url": "https://9try.gnouht.space/crypto/api/token",
+      "status": 401,
+      "ok": false,
+      "content_type": "application/json; charset=utf-8",
+      "allow_origin": "https://9try.gnouht.space",
+      "body_prefix": "{\"error\":\"supabase_token_required\",\"message\":\"supabase_token_required\",\"request_id\":\"a4eea01b3b948536\"}"
+    },
+    {
+      "name": "crypto_preflight_allowed",
+      "url": "https://9try.gnouht.space/crypto/api/token",
+      "status": 204,
+      "ok": true,
+      "content_type": null,
+      "allow_origin": "https://9try.gnouht.space",
+      "body_prefix": ""
+    },
+    {
+      "name": "crypto_preflight_bad_origin",
+      "url": "https://9try.gnouht.space/crypto/api/token",
+      "status": 403,
+      "ok": false,
+      "content_type": "application/json; charset=utf-8",
+      "allow_origin": null,
+      "body_prefix": "{\"error\":\"origin_not_allowed\"}"
+    }
+  ],
+  "authenticated_dashboard": "not run from the deployment runner; requires the owner to sign in",
+  "notes": [
+    "No production password or access token was used for this smoke check.",
+    "The Worker serves /crypto as a deep link and returns 401 for data without an admin token.",
+    "The allowed-origin preflight returns 204; an unlisted origin returns 403."
+  ]
+}

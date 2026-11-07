@@ -1,0 +1,209 @@
+{
+  "run_id": "a073f575-9dc4-4ab6-8ea8-7ee48cfb012d",
+  "suite": "crypto-gateway-check",
+  "commit": "1f744bd",
+  "worker_url": "http://127.0.0.1:8787",
+  "supabase_url": "http://127.0.0.1:54321",
+  "started_at": "2026-10-23T04:09:33.300Z",
+  "finished_at": "2026-10-23T04:09:33.301Z",
+  "summary": {
+    "passed": 12,
+    "failed": 0,
+    "total": 12
+  },
+  "checks": [
+    {
+      "id": "gateway.admin_token",
+      "requirement": "SR-01",
+      "scenario": "An admin obtains a five-minute DPoP-bound token",
+      "expected": "200 with token",
+      "observed": "200 DPoP",
+      "passed": true,
+      "evidence": {
+        "session_id": "08fc4dcb-ae1c-4060-8cbc-b55be474657c"
+      }
+    },
+    {
+      "id": "gateway.short_lived",
+      "requirement": "SR-02",
+      "scenario": "The admin token lifetime is at most five minutes",
+      "expected": "<= 300 seconds",
+      "observed": "300 seconds",
+      "passed": true,
+      "evidence": {
+        "exp": 1792728872,
+        "iat": 1792728572
+      }
+    },
+    {
+      "id": "gateway.overview",
+      "requirement": "SR-01",
+      "scenario": "The admin reads the overview through the gateway",
+      "expected": "200 with chain state",
+      "observed": "200",
+      "passed": true,
+      "evidence": {
+        "chain": {
+          "head_hash": "4c9dc53282c72046f984f7711823fd8bc120384d6ec965637940ea2c61637129",
+          "updated_at": "2026-10-23T04:09:32.99546+00:00",
+          "head_event_id": 52
+        }
+      }
+    },
+    {
+      "id": "gateway.replay",
+      "requirement": "SR-04",
+      "scenario": "The same DPoP proof is replayed",
+      "expected": "401 dpop_replayed",
+      "observed": "401 dpop_replayed",
+      "passed": true,
+      "evidence": {
+        "error": "dpop_replayed",
+        "message": "dpop_replayed",
+        "request_id": "d956741c-b977-4dff-88e5-757b5f7c597a"
+      }
+    },
+    {
+      "id": "gateway.wrong_key",
+      "requirement": "SR-04",
+      "scenario": "A token is used with a different DPoP key",
+      "expected": "401 dpop_key_mismatch",
+      "observed": "401 dpop_key_mismatch",
+      "passed": true,
+      "evidence": {
+        "error": "dpop_key_mismatch",
+        "message": "dpop_key_mismatch",
+        "request_id": "2378410a-7527-474e-a3ac-241f44b5a1c2"
+      }
+    },
+    {
+      "id": "gateway.missing_proof",
+      "requirement": "SR-04",
+      "scenario": "A protected request has no DPoP proof",
+      "expected": "401 dpop_required",
+      "observed": "401 dpop_required",
+      "passed": true,
+      "evidence": {
+        "error": "dpop_required",
+        "message": "dpop_required",
+        "request_id": "605eb710-b044-47f9-b06b-064e20b1bb84"
+      }
+    },
+    {
+      "id": "gateway.non_admin",
+      "requirement": "SR-01",
+      "scenario": "A normal account asks for an admin token",
+      "expected": "403 admin_role_required",
+      "observed": "403 admin_role_required",
+      "passed": true,
+      "evidence": {
+        "error": "admin_role_required",
+        "message": "This account is not a CryptoTrust admin.",
+        "request_id": "d44db168-2e34-4a6b-b908-ba1ba0e98457"
+      }
+    },
+    {
+      "id": "gateway.rate_limit",
+      "requirement": "SR-08",
+      "scenario": "The token endpoint is burst beyond ten requests per minute",
+      "expected": "at least one 429",
+      "observed": "200,200,200,200,200,200,200,200,200,429,429,429",
+      "passed": true,
+      "evidence": {
+        "statuses": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          429,
+          429,
+          429
+        ]
+      }
+    },
+    {
+      "id": "gateway.revoke",
+      "requirement": "SR-03",
+      "scenario": "The admin revokes the session and reuses the old token",
+      "expected": "200 revoke, then 403",
+      "observed": "200 then 403",
+      "passed": true,
+      "evidence": {
+        "revoke": {
+          "ok": true,
+          "session_id": "08fc4dcb-ae1c-4060-8cbc-b55be474657c",
+          "result": null
+        },
+        "after": {
+          "error": "not_authorized",
+          "message": "session expired",
+          "request_id": "bed17d1a-f155-41da-88c5-3e2049a61797"
+        }
+      }
+    },
+    {
+      "id": "gateway.unknown_route",
+      "requirement": "SR-07",
+      "scenario": "An unknown crypto API route is called with a valid token",
+      "expected": "404",
+      "observed": "404 crypto_route_not_found",
+      "passed": true,
+      "evidence": {
+        "error": "crypto_route_not_found",
+        "message": "crypto_route_not_found",
+        "request_id": "0a98d8a7-b442-4067-9158-91406863b423"
+      }
+    },
+    {
+      "id": "gateway.audit_chain",
+      "requirement": "SR-06",
+      "scenario": "The database hash chain verifies through the gateway",
+      "expected": "ok true",
+      "observed": "200 ok=true",
+      "passed": true,
+      "evidence": {
+        "ok": true,
+        "checked": 39,
+        "stored_head": "4c9dc53282c72046f984f7711823fd8bc120384d6ec965637940ea2c61637129",
+        "verified_at": "2026-10-23T04:09:33.060329+00:00",
+        "computed_head": "4c9dc53282c72046f984f7711823fd8bc120384d6ec965637940ea2c61637129",
+        "head_event_id": 52,
+        "first_bad_event_id": null
+      }
+    },
+    {
+      "id": "gateway.audit_events",
+      "requirement": "SR-10",
+      "scenario": "The admin audit view contains recorded events",
+      "expected": "at least one event",
+      "observed": "200 events=39",
+      "passed": true,
+      "evidence": {
+        "counts": {
+          "keys": 1,
+          "events": 39,
+          "batches": 1
+        }
+      }
+    }
+  ],
+  "rate_statuses": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    429,
+    429,
+    429
+  ]
+}

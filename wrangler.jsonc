@@ -17,9 +17,16 @@
   //   { "binding": "MEDIA", "bucket_name": "gnouht-media" }
   // ],
   "durable_objects": {
-    "bindings": [{ "name": "PUBLIC_REQUESTS", "class_name": "PublicRequestCounter" }]
+    "bindings": [
+      { "name": "PUBLIC_REQUESTS", "class_name": "PublicRequestCounter" },
+      { "name": "CRYPTO_GUARD", "class_name": "CryptoGuard" },
+      { "name": "CRYPTO_TELEMETRY", "class_name": "CryptoTelemetry" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PublicRequestCounter"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PublicRequestCounter"] },
+    { "tag": "v2", "new_sqlite_classes": ["CryptoGuard", "CryptoTelemetry"] }
+  ],
   // Reachable at its own host only, not at a workers.dev address.
   "workers_dev": false,
   "preview_urls": false,

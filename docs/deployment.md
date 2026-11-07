@@ -1,6 +1,19 @@
 # Deploy Gnouht Together
 
-## Current status (checked 2026-10-22)
+## Latest update (checked 2026-10-24)
+
+- The CryptoTrust workspace switch is clearer in the authenticated app: the desktop header shows “CryptoTrust · Admin” and “Topic 09 workspace”; the compact mobile header shows “Admin Crypto”. The desktop sidebar and account menu retain their labeled entry.
+- Production build and the focused workspace-switch browser checks passed. Worker version `bfa24e47-0777-4596-8e68-9470b5997a31` is live at `https://9try.gnouht.space/`.
+- Live HTML and JavaScript serve the new switch label, `/crypto` returns HTTP 200, and the unauthenticated CryptoTrust datasets API remains HTTP 401.
+
+## Latest update (checked 2026-10-23)
+
+- The 2026-10-23 CryptoTrust workspace follow-up is live at `https://9try.gnouht.space/`, Cloudflare Worker version `19acfcd6-3276-443b-9305-7d6ff47ecc09`.
+- Supabase migration `0068_crypto_admin_feature_realtime.sql` is applied. It sends a private `features` event after admin-role changes and refreshes existing CryptoTrust admin sessions once when installed.
+- The `tk1ll3r` profile has an active `crypto_admin` role with `*` scope; a production query confirmed that `my_features()` includes `crypto_admin` and that the role-change event trigger is installed.
+- The switch is available in the desktop sidebar and header, and in the account menu under “Admin workspace”. Unauthenticated `/crypto/api/siem/datasets` remains HTTP 401.
+
+## Status at previous release (checked 2026-10-22)
 
 - The frontend is deployed at `https://9try.gnouht.space/`, Cloudflare Worker version `a76fabdf-d9c3-407b-a13f-b6bf97e16fe8`. The home page, `/api/public-request-count`, and `/me/relationships` returned HTTP 200 after deploy. The Worker binds the request-count Durable Object and static assets.
 - Supabase migrations 0001–0063 are applied in both the linked production and local databases; no migration is pending. No schema push was needed for this release.

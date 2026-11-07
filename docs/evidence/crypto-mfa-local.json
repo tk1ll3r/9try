@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-10-23T04:09:59.247Z",
+  "commit": "1f744bd",
+  "local_only": true,
+  "admin": "tk1ll3r@local.test",
+  "access_token_aal": "aal1",
+  "config_totp": {
+    "enroll_enabled": true,
+    "verify_enabled": true
+  },
+  "auth_runtime_mfa": {
+    "GOTRUE_MFA_PHONE_ENROLL_ENABLED": "false",
+    "GOTRUE_MFA_TOTP_VERIFY_ENABLED": "false",
+    "GOTRUE_MFA_TOTP_ENROLL_ENABLED": "false",
+    "GOTRUE_MFA_WEB_AUTHN_ENROLL_ENABLED": "false",
+    "GOTRUE_MFA_MAX_ENROLLED_FACTORS": "10",
+    "GOTRUE_MFA_PHONE_VERIFY_ENABLED": "false",
+    "GOTRUE_MFA_WEB_AUTHN_VERIFY_ENABLED": "false",
+    "container": "supabase_auth_9try"
+  },
+  "enroll_probe": {
+    "endpoint": "POST /auth/v1/factors",
+    "status": 422,
+    "ok": false,
+    "error_code": "mfa_totp_enroll_not_enabled",
+    "message": "MFA enroll is disabled for TOTP",
+    "factor_id_created": null,
+    "cleanup": null
+  },
+  "conclusion": "The local Supabase Auth runtime has TOTP MFA disabled even though supabase/config.toml enables it. Local testing therefore covers the configuration and the denial path, not an enforced second factor. Production uses Cloudflare Access with MFA in front of /crypto and /crypto/api."
+}

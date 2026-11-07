@@ -1,0 +1,130 @@
+{
+  "report": "Topic 09 CTGAN synthetic attack telemetry run",
+  "run_id": "gan-935851b2fbcd4841a9cb87da0e1b86c9",
+  "created_at": "2026-10-23T16:34:48.932458+00:00",
+  "finished_at": "2026-10-23T16:35:11.655266+00:00",
+  "profile": "P2-ctgan-0.12.1",
+  "generator": "CTGAN",
+  "generator_version": "0.12.1",
+  "training": {
+    "source": "deterministic, parameterized, lab-only Topic 09 event simulator",
+    "synthetic_only": true,
+    "rows": 4400,
+    "train_rows": 3520,
+    "holdout_rows": 880,
+    "epochs": 25,
+    "batch_size": 250,
+    "pac": 10,
+    "device": "cpu",
+    "python": "3.12"
+  },
+  "request": {
+    "condition": "mixed",
+    "seed": 20261025,
+    "sample_count": 100
+  },
+  "generated": {
+    "indexed_events": 100,
+    "benign_count": 50,
+    "attack_count": 50,
+    "class_counts": {
+      "benign": 50,
+      "proof-jti-replay": 5,
+      "token-binding-mismatch": 5,
+      "invalid-signature-or-algorithm": 5,
+      "unapproved-role-change": 5,
+      "object-enumeration": 5,
+      "untrusted-workload-certificate": 5,
+      "kms-policy-denied": 5,
+      "unexpected-cloud-role": 5,
+      "telemetry-integrity-gap": 5,
+      "signature-failure-burst": 5
+    },
+    "loss_curve_points": 25,
+    "hunt_count": 10,
+    "hunts": [
+      {
+        "rule_id": "LAB-H01",
+        "event_count": 5,
+        "severity": "high"
+      },
+      {
+        "rule_id": "LAB-H02",
+        "event_count": 8,
+        "severity": "critical"
+      },
+      {
+        "rule_id": "LAB-H03",
+        "event_count": 32,
+        "severity": "critical"
+      },
+      {
+        "rule_id": "LAB-H04",
+        "event_count": 11,
+        "severity": "high"
+      },
+      {
+        "rule_id": "LAB-H05",
+        "event_count": 5,
+        "severity": "high"
+      },
+      {
+        "rule_id": "LAB-H06",
+        "event_count": 10,
+        "severity": "critical"
+      },
+      {
+        "rule_id": "LAB-H07",
+        "event_count": 5,
+        "severity": "high"
+      },
+      {
+        "rule_id": "LAB-H08",
+        "event_count": 11,
+        "severity": "high"
+      },
+      {
+        "rule_id": "LAB-H09",
+        "event_count": 11,
+        "severity": "critical"
+      },
+      {
+        "rule_id": "LAB-H10",
+        "event_count": 10,
+        "severity": "high"
+      }
+    ]
+  },
+  "quality": {
+    "conditioned_categorical_js_distance_mean": 0.17861608523890474,
+    "conditioned_normalized_wasserstein_mean": 0.250294903665588,
+    "duplicate_rate": 0.0,
+    "distinct_rows": 100,
+    "scored_classes": 11,
+    "reference": "macro-average within-class distance to the matching class in the held-out 20% synthetic simulator partition; attack_label excluded"
+  },
+  "constraints": {
+    "valid_label_rows": 100,
+    "all_rows_valid": true,
+    "semantic_projection": "high-signal scenario invariants",
+    "checks": {
+      "known_class_and_scenario": true,
+      "decision_and_status_match_class": true,
+      "class_specific_signal_present": true,
+      "synthetic_marker_present": true
+    }
+  },
+  "hunt_label_is_excluded": true,
+  "worker_integration": {
+    "local_dpop_admin_token_minted": true,
+    "datasets_before": 2,
+    "datasets_after": 3,
+    "new_run_visible_when_job_reported_completed": true,
+    "siem_summary_total_events": 767,
+    "generation_seconds": 24
+  },
+  "limitations": [
+    "Synthetic event simulator only; metrics describe fidelity to its held-out partition and do not establish realism against production attacks.",
+    "Attack labels are retained for evaluation provenance and excluded from hunt queries."
+  ]
+}
