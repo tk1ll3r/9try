@@ -19,7 +19,8 @@ e2e/                    browser tests on a mocked backend
 scripts/                db-smoke.mjs runs the migrations and pgTAP files without Docker;
                         setup-push.mjs turns push on for the cloud project (docs/deployment.md);
                         local-push-check.mjs sends real pushes through the local stack;
-                        build-map-style.mjs makes the two map styles in public/map from the color tokens;
+                        bundle-budget.mjs counts what a phone downloads before the Mode screen (CI checks it);
+                        check-rpcs.mjs compares every .rpc() call with the local database's functions;
                         build-og.mjs draws public/og.png, the picture of a shared link
 ```
 
@@ -54,7 +55,7 @@ The look is the `data-theme` attribute on `<html>`, `light` or `dark`. A line of
 
 ## The shell
 
-`app/AppShell.tsx` builds the navigation from what the modules contribute. A phone's bottom bar has the five screens that say `primary`: Mode, Lịch, Trò chuyện, Bản đồ and the Menu. The Menu and desktop sidebar list top-level destinations; child screens such as Thói quen and Ghi chú stay in a tab strip under their parent. Notifications and profile/settings have fixed controls in the top bar rather than duplicate Menu entries. The account menu (`AccountMenu` of the identity module) shows who is signed in, switches the look and signs out.
+`app/AppShell.tsx` builds the navigation from what the modules contribute. A phone's bottom bar has the five screens that say `primary`: Mode, Lịch, Thiền (a raised round button in the middle), Trò chuyện and the Menu; it is a floating glass bar. Quan hệ is reached from the top of Mode, from friend cards and chat headers, and from the Menu. Screen changes run inside React's `<ViewTransition>`: a bottom-bar tab slides in from the side it is on, any other move cross-fades. The Menu and desktop sidebar list top-level destinations; child screens such as Thói quen and Ghi chú stay in a tab strip under their parent. Notifications and profile/settings have fixed controls in the top bar rather than duplicate Menu entries. The account menu (`AccountMenu` of the identity module) shows who is signed in, switches the look and signs out.
 
 ## The page for visitors
 
@@ -119,17 +120,17 @@ The activities a person can show (Học bài, Cà phê, Đang rảnh…) are a l
 
 ## How the Mode screen orders friends
 
-Modules report `FriendSignal`s; `FriendRanking` in `src/modules/presence/domain/` turns them into an order. Each kind of signal has a weight in one table (`defaultWeights`): meetup 100, invite 70, room 65, unread 60, free 55, location 50, chat 45, moment 45, mode 40, any other kind 20. A friend's score is the sum of weight × the strongest signal of each kind. Pinned friends come first, then score, then friends with a mode on, then name. The reasons are shown on the friend's card, so the order explains itself.
+Modules report `FriendSignal`s; `FriendRanking` in `src/modules/presence/domain/` turns them into an order. Each kind of signal has a weight in one table (`defaultWeights`): meetup 100, invite 70, room 65, unread 60, free 55, meditating 50, chat 45, moment 45, mode 40, any other kind 20. A friend's score is the sum of weight × the strongest signal of each kind. Pinned friends come first, then score, then friends with a mode on, then name. The reasons are shown on the friend's card, so the order explains itself.
 
 ## Photos of the day
 
 `moments` is the frame at the top of the Mode screen: a photo, a caption of 80 characters, the mode it was taken in, and who sees it (all friends or chosen ones). A photo lives 24 hours. `private.can_see_moment` is asked for the row and for the file on every read, so a photo ends at its 24th hour, and for an ex-friend or a blocked person at once, whether or not anything was cleaned up yet. A job deletes expired rows every 10 minutes, and the push worker removes their files (see Files).
 
-## The map
+## Thiền (meditation)
 
-The map is MapLibre with OpenFreeMap's tiles, fonts and sprites, and two styles of the app's own, `public/map/light.json` and `public/map/dark.json`. `scripts/build-map-style.mjs` makes them from OpenFreeMap's Positron style by giving each of its colors a color made of the tokens in `src/styles.css`; `npm test` fails when the files no longer match the tokens. `MapCanvas` takes the style of the look that is on screen and swaps it when the look changes, on the same map. `VITE_MAP_STYLE_URL`, when set at build time, replaces both.
+`src/modules/meditation` counts sits on the server. The phone sends a beat ("focus" or "paused") about every 30 seconds while the full-screen sit (`/meditate/session`, a standalone route) is in front; the database's clock decides what counts (`meditation_beat`, migration 0072): a gap over 45 s earns nothing, a pause counts only when the person is back within 10 s, a sit never counts past its planned length and a day past 4 hours. `SitController` (application) is the one sit of the signed-in person: it pauses the moment the page is hidden or the sit screen is left, holds the screen awake (Wake Lock), and picks an open sit up again after a reload. A day runs 04:00–04:00 in Vietnam, so one board (`list_meditation_board`: whole app, friends or a group; anyone can hide) and one hall of fame (`meditation_honors`, crowned hourly by pg_cron for finished weeks and months) fit everyone. Rooms are the shared room and each of the person's groups. While a sit goes on, friends see the mode `meditating`; the live pill (the module's `indicator`) shows it on every other screen. Sound (a bowl, rain, brown noise) is made with Web Audio; there are no audio files.
 
-A friend is a marker with their face, the ring of the mode they have on, and their name from zoom 14. A marker that gets a new position glides there in 600 ms. A press on a face opens a card that the page draws into MapLibre's popup: who, what they are doing, how far, and a link to write to them. Below 1280 px the map runs from the title to the bottom bar and the list of friends and the sharing form are a sheet over it with three heights (`MapSheet`), dragged by its head or stepped by the bar at its top.
+The map left the app on 2026-11-07 (migration 0071): sharing stopped and cannot start, the location tables and their read and stop functions stay.
 
 ## Sessions and data
 
@@ -143,7 +144,7 @@ A process that must outlive a screen is a class the module builds once for the s
 
 Each user listens to one private channel, `user:<id>`. Only database triggers write to it, through `private.emit(user_id, event, payload)`. Because the trigger picks the recipients when the event happens, unfriending or blocking takes effect on the next event.
 
-Event names are the first element of query keys: `notifications`, `friends`, `groups`, `chat`, `location`, `presence`, `moments`, `calendar`, `expenses`, `features`. `RealtimeBridge` reloads the matching queries and reloads everything after a reconnect. Polling stays as a fallback: 60 s for the unread badge, 5 s for an open chat thread, 20 s for the chat list, 15 s for the map with people on it and 60 s with nobody. The Mode screen also reloads every 20 s. The map loads its list at most once every three seconds, however many position events arrive.
+Event names are the first element of query keys: `notifications`, `friends`, `groups`, `chat`, `presence`, `moments`, `meditation`, `calendar`, `expenses`, `features`. `RealtimeBridge` reloads the matching queries and reloads everything after a reconnect. Polling stays only as a fallback for a missed event (`missedEventMs`, 15 minutes). Tournament pages listen on the private topic `tournaments`, which only the database writes.
 
 One more kind of channel exists: `chat:<conversation id>`, which an open thread joins to tell the others in it that someone is typing. It is a broadcast between clients and nothing of it is stored. Two policies on `realtime.messages` let only a participant of that conversation listen and send. "Đã xem" does not use it: it is read from `conversation_reads` with the thread, and a thread marks itself as read only while its page is on screen.
 
@@ -180,7 +181,7 @@ Edge Functions:
 | Command | What it covers |
 |---|---|
 | `npm run typecheck` | TypeScript |
-| `npm test` | That the map styles match the color tokens, then unit tests, the architecture rules, and the `calendar-feed` handler on Node |
+| `npm test` | Unit tests, the architecture rules, the dictionary, and the `calendar-feed` handler on Node |
 | `npm run test:db` | Every migration plus the pgTAP files on an embedded Postgres, no Docker needed |
 | `npm run test:e2e` | Browser tests against a mocked backend |
 | `npm run test:db:local` | The same pgTAP files on the local Supabase stack's Postgres, with the real pgTAP. No Docker access needed |
