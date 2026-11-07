@@ -722,7 +722,7 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   await page.goto("/habits");
   // A desktop: the five screens of the bottom bar first, then the others that stand on their own.
   const sidebar = page.getByRole("complementary").getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Quan hệ", "Thói quen", "Ghi chú", "Nhóm", "Hội thao", "Góp ý admin", "Menu"]);
+  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Thói quen", "Ghi chú", "Quan hệ", "Nhóm", "Hội thao", "Góp ý admin", "Menu"]);
   // The inbox and the person's own screens are in the top right corner on every screen.
   await expect(page.getByRole("link", { name: "Thông báo", exact: true })).toBeVisible();
   await expect(page.getByLabel("Tài khoản và cài đặt")).toBeVisible();
@@ -744,7 +744,7 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/notes");
   const bar = page.getByRole("navigation", { name: "Điều hướng chính" }).last();
-  await expect(bar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Quan hệ", "Menu"]);
+  await expect(bar.getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Menu"]);
   // "Ghi chú" is reached through the Menu, so the Menu is the lit tab; the row of the tab's other screens is gone.
   await expect(bar.getByRole("link", { name: "Menu" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("navigation", { name: "Trong mục này" })).toHaveCount(0);
@@ -759,7 +759,7 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Menu" })).toHaveAttribute("aria-current", "page");
   const part = (name: string) => page.getByRole("region", { name }).getByRole("link");
-  await expect(part("Hằng ngày")).toHaveText(["Mode"]);
+  await expect(part("Hằng ngày")).toHaveText(["Mode", "Thiền", "Xếp hạng", "Vinh danh"]);
   await expect(part("Kế hoạch")).toHaveText(["Lịch", "Thời khóa biểu", "Chia sẻ lịch", "Thói quen", "Ghi chú"]);
   await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Nhóm", "Hội thao", "Góp ý admin"]);
   await page.getByRole("region", { name: "Cùng nhau" }).getByRole("link", { name: "Quan hệ" }).click();

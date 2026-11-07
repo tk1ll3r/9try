@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BlockedUser, FriendConnection, FriendRepository, RelationshipInvite, SharedRelationship } from "../domain/Friend";
+import type { BlockedUser, FriendConnection, FriendRepository, RelationshipEvent, RelationshipInvite, SharedRelationship } from "../domain/Friend";
+import { relationshipName } from "../domain/relationshipKinds";
 import { t } from "../../../kernel/i18n";
 
 /** Friend connections through SQL functions, which act as the signed-in user. */
@@ -63,7 +64,8 @@ export class SupabaseFriendRepository implements FriendRepository {
     return (data ?? []).map((row: any) => ({
       id: row.id, otherUserId: row.other_user_id, otherName: row.other_name || t("Người dùng"),
       otherAvatarUrl: row.other_avatar_url ?? null, direction: row.direction,
-      relationship: row.relationship, createdAt: row.created_at,
+      relationship: relationshipName(row.kind, row.custom_label, row.relationship), kind: row.kind ?? "custom", customLabel: row.custom_label ?? null,
+      purpose: row.purpose === "change" ? "change" : "create", createdAt: row.created_at,
     }));
   }
 
@@ -72,14 +74,26 @@ export class SupabaseFriendRepository implements FriendRepository {
     if (error) throw error;
     return (data ?? []).map((row: any) => ({
       friendId: row.friend_id, friendName: row.friend_name || t("Người dùng"), friendAvatarUrl: row.friend_avatar_url ?? null,
-      relationship: row.relationship, createdAt: row.created_at, currentStreak: row.current_streak ?? 0, lastMessageAt: row.last_message_at ?? null,
+      relationship: relationshipName(row.kind, row.custom_label, row.relationship), kind: row.kind ?? "custom", customLabel: row.custom_label ?? null,
+      kindSince: row.kind_since ?? row.created_at, createdAt: row.created_at, currentStreak: row.current_streak ?? 0, lastMessageAt: row.last_message_at ?? null,
     }));
   }
 
-  async sendRelationshipInvite(friendId: string, relationship: string): Promise<string> {
-    const { data, error } = await this.db.rpc("send_friend_relationship_invite", { p_friend_id: friendId, p_relationship: relationship.trim() });
+  async proposeRelationship(friendId: string, kind: string, customLabel: string | null): Promise<string> {
+    const { data, error } = await this.db.rpc("propose_relationship", { p_friend_id: friendId, p_kind: kind, p_custom_label: customLabel?.trim() || null });
     if (error) throw error;
     return data as string;
+  }
+
+  endRelationship(friendId: string) { return this.call("end_relationship", { p_friend_id: friendId }); }
+
+  async relationshipHistory(friendId: string): Promise<RelationshipEvent[]> {
+    const { data, error } = await this.db.rpc("list_relationship_history", { p_friend_id: friendId });
+    if (error) throw error;
+    return (data ?? []).map((row: any) => ({
+      event: row.event, kind: row.kind ?? null, label: relationshipName(row.kind, row.custom_label, row.label), byMe: row.by_me === true,
+      reason: row.reason ?? null, createdAt: row.created_at,
+    }));
   }
 
   respondRelationshipInvite(inviteId: string, accept: boolean) { return this.call("respond_friend_relationship_invite", { p_invite_id: inviteId, p_accept: accept }); }

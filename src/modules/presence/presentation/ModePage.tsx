@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck2, Camera, Radio, UserPlus } from "lucide-react";
+import { CalendarCheck2, Camera, HeartHandshake, Radio, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
@@ -11,7 +11,7 @@ import { useFlip } from "../../../kernel/useFlip";
 import { Button } from "../../../kernel/ui/Button";
 import { Card } from "../../../kernel/ui/Card";
 import { chatSignals, useConversations, useRooms } from "../../chat";
-import { useAcceptedFriends, useFriendPins } from "../../friends";
+import { relationshipEmoji, relationshipKindColor, useAcceptedFriends, useFriendPins, useRelationshipInvites, useSharedRelationships } from "../../friends";
 import { MomentFrame, momentSignals, useMomentPeople, useMoments } from "../../moments";
 import type { ActivityMode, CustomActivityMode } from "../domain/ActivityMode";
 import { featured, FriendRanking, type RankedFriend } from "../domain/FriendRanking";
@@ -55,6 +55,10 @@ export function ModePage() {
   const { routes } = useRegistry();
   const friends = useAcceptedFriends();
   const pins = useFriendPins();
+  const shared = useSharedRelationships();
+  const relationshipInvites = useRelationshipInvites();
+  const waitingInvites = (relationshipInvites.data ?? []).filter(invite => invite.direction === "incoming").length;
+  const relationshipOf = useMemo(() => new Map((shared.data ?? []).map(item => [item.friendId, { label: item.relationship, emoji: relationshipEmoji(item.kind), color: relationshipKindColor(item.kind) }])), [shared.data]);
   // Who has a photo of the day: their face gets a camera, and a tap on it opens the photos.
   const photos = useMomentPeople();
   const momentList = useMoments();
@@ -141,7 +145,14 @@ export function ModePage() {
         <p className="flex items-center gap-2 text-sm font-semibold text-[var(--muted)]"><Radio size={16} className="text-[var(--lime-strong)]" /> {friends.length ? t("{0}/{1} bạn đang bật mode", active.length, friends.length) : t("Tự chọn, tự tắt, chỉ bạn bè thấy")}</p>
         <h1 className="mt-1 text-3xl font-black tracking-[-.04em] sm:text-4xl">{t("Mọi người đang làm gì?")}</h1>
       </div>
+      <div className="flex shrink-0 items-center gap-2">
+      <Link to="/me/relationships" {...warmHandlers(routes, "/me/relationships")} aria-label={waitingInvites ? t("Quan hệ · {0} lời mời", waitingInvites) : t("Quan hệ")}
+        className="pressable relative inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-[var(--soft)] px-3 text-sm font-semibold">
+        <HeartHandshake size={17} /><span className="hidden sm:inline">{t("Quan hệ")}</span>
+        {waitingInvites > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-[var(--lime-strong)] px-1 text-[11px] font-bold text-white">{waitingInvites}</span>}
+      </Link>
       <Button variant="secondary" className="shrink-0" onClick={() => setCaptureRequest(value => value + 1)}><Camera size={17}/><span className="hidden sm:inline">{t("Chụp khoảnh khắc")}</span><span className="sm:hidden">{t("Chụp")}</span></Button>
+      </div>
     </header>
 
     {/* On a wide screen the photo frame stands beside the person's own mode and the people who are active; on a phone it comes right under the mode. */}
@@ -185,12 +196,12 @@ export function ModePage() {
     <div ref={board} className="space-y-4">
       {top.length > 0 && <section aria-label={t("Nổi bật")}>
         <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Nổi bật")}</h2>
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{top.map(item => <FeaturedFriend key={item.friend.userId} item={item} now={now} pins={pins} online={online.get(item.friend.userId)} />)}</ul>
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{top.map(item => <FeaturedFriend key={item.friend.userId} item={item} now={now} pins={pins} online={online.get(item.friend.userId)} relationship={relationshipOf.get(item.friend.userId)} />)}</ul>
       </section>}
 
       {rows.length > 0 && <section aria-label={t("Mọi người")}>
         {top.length > 0 && <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Mọi người")}</h2>}
-        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{rows.map(item => <FriendRow key={item.friend.userId} item={item} now={now} pins={pins} online={online.get(item.friend.userId)} />)}</ul>
+        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{rows.map(item => <FriendRow key={item.friend.userId} item={item} now={now} pins={pins} online={online.get(item.friend.userId)} relationship={relationshipOf.get(item.friend.userId)} />)}</ul>
         {!showIdle && idle.length > idleShown && <Button variant="ghost" className="mt-2 w-full" onClick={() => setShowIdle(true)}>{t("Xem thêm {0} người", idle.length - idleShown)}</Button>}
       </section>}
     </div>

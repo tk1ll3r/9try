@@ -14,7 +14,8 @@ import { MoreMenu } from "../../../kernel/ui/MoreMenu";
 import { ProfileCardDialog } from "../../identity";
 import { onlineLabel, useFriendPresence } from "../../presence";
 import { friendsModule } from "../friends.module";
-import { friendsKey, useFriendConnections } from "./useFriends";
+import { friendsKey, useFriendConnections, useSharedRelationships } from "./useFriends";
+import { relationshipEmoji } from "../domain/relationshipKinds";
 import { RelationshipInviteDialog } from "./RelationshipInviteDialog";
 import { locale, t } from "../../../kernel/i18n";
 
@@ -33,7 +34,9 @@ export function FriendsPage() {
   // The friend whose card is open. It stays in the dialog while the dialog closes.
   const [card, setCard] = useState<{ userId: string; name: string } | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
-  const [relationshipTarget, setRelationshipTarget] = useState<{ userId: string; name: string } | null>(null);
+  const [relationshipTarget, setRelationshipTarget] = useState<{ userId: string; name: string; current?: { kind: string; customLabel: string | null } } | null>(null);
+  const shared = useSharedRelationships();
+  const cardRelationship = card ? shared.data?.find(item => item.friendId === card.userId) : undefined;
 
   const items = connections.data ?? [];
   const accepted = items.filter(item => item.status === "accepted");
@@ -181,11 +184,16 @@ export function FriendsPage() {
       {card && <ProfileCardDialog userId={card.userId} name={card.name} open={cardOpen} onOpenChange={setCardOpen}>
         {/* Said in full on the card: a friend who does not share this, or has been away, is "status unavailable". */}
         <p className="w-full text-sm text-[var(--muted)]">{onlineLabel(online.get(card.userId), new Date())}</p>
-        <Button variant="secondary" onClick={() => { setCardOpen(false); setRelationshipTarget(card); }}><HeartHandshake size={17} /> {t("Đề nghị quan hệ")}</Button>
+        {cardRelationship
+          ? <>
+            <p className="w-full text-sm font-semibold">{relationshipEmoji(cardRelationship.kind)} {cardRelationship.relationship}</p>
+            <Button variant="secondary" onClick={() => { setCardOpen(false); setRelationshipTarget({ ...card, current: { kind: cardRelationship.kind, customLabel: cardRelationship.customLabel } }); }}><HeartHandshake size={17} /> {t("Đổi quan hệ")}</Button>
+          </>
+          : <Button variant="secondary" onClick={() => { setCardOpen(false); setRelationshipTarget(card); }}><HeartHandshake size={17} /> {t("Đề nghị quan hệ")}</Button>}
         <Link to={`/chat/with/${card.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--paper)]"><MessageCircle size={16} /> {t("Nhắn tin")}</Link>
         <Link to={`/calendar/shared/${card.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--soft)] px-4 text-sm font-semibold"><CalendarDays size={16} /> {t("Xem lịch")}</Link>
       </ProfileCardDialog>}
-      {relationshipTarget && <RelationshipInviteDialog friendId={relationshipTarget.userId} friendName={relationshipTarget.name} open onOpenChange={open => { if (!open) setRelationshipTarget(null); }} />}
+      {relationshipTarget && <RelationshipInviteDialog friendId={relationshipTarget.userId} friendName={relationshipTarget.name} current={relationshipTarget.current} open onOpenChange={open => { if (!open) setRelationshipTarget(null); }} />}
     </div>
   );
 }

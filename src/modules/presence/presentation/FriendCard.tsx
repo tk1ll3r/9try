@@ -32,7 +32,13 @@ function PinButton({ item, pins }: { item: RankedFriend; pins: Pins }) {
 }
 
 /** A friend worth noticing right now: who, what they are doing, and why they are up here. */
-export function FeaturedFriend({ item, now, pins, online }: { item: RankedFriend; now: number; pins: Pins; online?: OnlineFriend }) {
+/** The relationship two friends share, as a small colored chip. */
+export interface RelationshipChip { label: string; emoji: string; color: string }
+const Chip = ({ relationship }: { relationship?: RelationshipChip }) => relationship
+  ? <span className="ml-1.5 inline-flex max-w-[8rem] items-center gap-1 truncate rounded-full bg-[var(--soft)] px-2 py-0.5 align-middle text-[11px] font-bold" style={{ color: relationship.color }}><span aria-hidden>{relationship.emoji}</span>{relationship.label}</span>
+  : null;
+
+export function FeaturedFriend({ item, now, pins, online, relationship }: { item: RankedFriend; now: number; pins: Pins; online?: OnlineFriend; relationship?: RelationshipChip }) {
   const { routes } = useRegistry();
   const choice = choiceOf(item.mode?.mode, item.mode);
   const name = item.friend.displayName;
@@ -43,7 +49,7 @@ export function FeaturedFriend({ item, now, pins, online }: { item: RankedFriend
       <Link to={chatTo} {...warmHandlers(routes, chatTo)} aria-label={t("Nhắn tin cho {0}", name)} className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1">
         <MemberAvatar name={name} src={item.friend.avatarUrl} choice={choice} online={online?.state} />
         <span className="min-w-0">
-          <b className="block truncate text-lg">{name}</b>
+          <b className="block truncate text-lg">{name}<Chip relationship={relationship} /></b>
           <span className="block truncate text-sm text-[var(--muted)]">{modeLine(item, now, online)}</span>
         </span>
         <MessageCircle size={18} className="ml-auto shrink-0 text-[var(--muted)]" />
@@ -62,7 +68,7 @@ export function FeaturedFriend({ item, now, pins, online }: { item: RankedFriend
 }
 
 /** Everyone else, one compact row each. */
-export function FriendRow({ item, now, pins, online }: { item: RankedFriend; now: number; pins: Pins; online?: OnlineFriend }) {
+export function FriendRow({ item, now, pins, online, relationship }: { item: RankedFriend; now: number; pins: Pins; online?: OnlineFriend; relationship?: RelationshipChip }) {
   const { routes } = useRegistry();
   const name = item.friend.displayName;
   const chatTo = `/chat/with/${item.friend.userId}`;
@@ -70,7 +76,7 @@ export function FriendRow({ item, now, pins, online }: { item: RankedFriend; now
     <Link to={chatTo} {...warmHandlers(routes, chatTo)} aria-label={t("Nhắn tin cho {0}", name)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1">
         <MemberAvatar name={name} src={item.friend.avatarUrl} choice={choiceOf(item.mode?.mode, item.mode)} size="sm" online={online?.state} />
       <span className="min-w-0">
-        <b className="block truncate">{name}</b>
+        <b className="block truncate">{name}<Chip relationship={relationship} /></b>
         <span className="block truncate text-xs text-[var(--muted)]">{modeLine(item, now, online)}</span>
       </span>
     </Link>

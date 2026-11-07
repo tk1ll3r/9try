@@ -1,7 +1,8 @@
 -- Disposable local database only; all fixtures roll back.
+-- The first relationship map (0060) was removed in 0073; this file now covers the feedback inbox.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(13);
 
 insert into auth.users(id, instance_id, aud, role, email)
 values
@@ -24,20 +25,9 @@ create function pg_temp.as(p_user text) returns void language sql as $$ select s
 set local role authenticated;
 select pg_temp.as('00000000-0000-4000-8000-00000000a001');
 select is(public.is_feedback_recipient(), true, 'the holder of app_admin is the feedback recipient');
-select is((select count(*) from public.list_friend_relationships()), 0::bigint, 'the relationship map starts empty');
-select lives_ok($$select public.set_friend_relationship('00000000-0000-4000-8000-00000000a002','00000000-0000-4000-8000-00000000a003','Tình yêu')$$, 'two accepted friends can be linked with a custom relationship');
-select is((select user_a_id::text || ' ' || user_b_id::text || ' ' || relationship from public.list_friend_relationships()),
- '00000000-0000-4000-8000-00000000a002 00000000-0000-4000-8000-00000000a003 Tình yêu', 'the owner can read the canonical pair and label');
-select lives_ok($$select public.set_friend_relationship('00000000-0000-4000-8000-00000000a003','00000000-0000-4000-8000-00000000a002','Bạn thân')$$, 'saving the same pair in reverse updates it');
-select is((select count(*) || ' ' || max(relationship) from public.list_friend_relationships()), '1 Bạn thân', 'reverse order never creates a duplicate edge');
-select throws_ok($$select public.set_friend_relationship('00000000-0000-4000-8000-00000000a002','00000000-0000-4000-8000-00000000a004','Bạn bè')$$, 'P0001', 'both people must be your friends', 'a stranger cannot be added to the map');
-select throws_ok($$select public.set_friend_relationship('00000000-0000-4000-8000-00000000a002','00000000-0000-4000-8000-00000000a002','Bạn bè')$$, 'P0001', 'choose two different friends', 'a person cannot be linked to themself');
-select throws_ok($$select public.set_friend_relationship('00000000-0000-4000-8000-00000000a002','00000000-0000-4000-8000-00000000a003','  ')$$, 'P0001', 'relationship label must be 1 to 40 characters', 'an empty relationship label is rejected');
-select throws_ok($$select * from public.friend_relationship_edges$$, '42501', null, 'the backing table cannot be read through the API');
 
 select pg_temp.as('00000000-0000-4000-8000-00000000a004');
 select is(public.is_feedback_recipient(), false, 'other accounts do not have the feedback inbox');
-select is((select count(*) from public.list_friend_relationships()), 0::bigint, 'friend links are private to their owner');
 select lives_ok($$select public.submit_admin_feedback('The mobile calendar is hard to use')$$, 'a signed-in account can send feedback');
 select throws_ok($$select public.submit_admin_feedback('  ')$$, 'P0001', 'feedback must be 1 to 3000 characters', 'empty feedback is rejected');
 select throws_ok($$select * from public.list_admin_feedback()$$, 'P0001', 'admin required', 'a sender cannot open the admin inbox');

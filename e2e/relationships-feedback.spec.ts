@@ -8,7 +8,7 @@ const row = (id: string, name: string) => ({ user_id: id, display_name: name, us
 test("the relationship map only invites a friend to a relationship with the signed-in person", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  const invitations: { id: string; other_user_id: string; other_name: string; other_avatar_url: null; direction: "outgoing"; relationship: string; created_at: string }[] = [];
+  const invitations: Record<string, unknown>[] = [];
   const sent: { friendId: string; relationship: string }[] = [];
   await page.route("**/rest/v1/**", route => {
     const request = route.request();
@@ -16,10 +16,10 @@ test("the relationship map only invites a friend to a relationship with the sign
     if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [row(friendA, "Kha"), row(friendB, "Lan")] });
     if (path === "/rpc/list_friend_relationship_invites") return route.fulfill({ json: invitations });
     if (path === "/rpc/list_my_friend_relationships") return route.fulfill({ json: [] });
-    if (path === "/rpc/send_friend_relationship_invite") {
-      const body = request.postDataJSON() as { p_friend_id: string; p_relationship: string };
-      sent.push({ friendId: body.p_friend_id, relationship: body.p_relationship });
-      invitations.push({ id: "relationship-new", other_user_id: body.p_friend_id, other_name: "Kha", other_avatar_url: null, direction: "outgoing", relationship: body.p_relationship, created_at: new Date().toISOString() });
+    if (path === "/rpc/propose_relationship") {
+      const body = request.postDataJSON() as { p_friend_id: string; p_kind: string; p_custom_label: string | null };
+      sent.push({ friendId: body.p_friend_id, relationship: body.p_custom_label ?? body.p_kind });
+      invitations.push({ id: "relationship-new", other_user_id: body.p_friend_id, other_name: "Kha", other_avatar_url: null, direction: "outgoing", relationship: "Mập", kind: body.p_kind, custom_label: body.p_custom_label, purpose: "create", created_at: new Date().toISOString() });
       return route.fulfill({ json: "relationship-new" });
     }
     return route.fulfill({ json: [] });
@@ -29,10 +29,10 @@ test("the relationship map only invites a friend to a relationship with the sign
   await expect(page.getByRole("heading", { name: "Quan hệ", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Gửi lời mời quan hệ cho Kha" }).click();
   const invitation = page.getByRole("dialog", { name: "Đề nghị quan hệ" });
-  await invitation.getByLabel("Hoặc tự đặt tên").fill("Mập");
+  await invitation.getByRole("button", { name: "Mập", exact: true }).click();
   await invitation.getByRole("button", { name: "Gửi lời mời quan hệ" }).click();
   await expect(invitation).toBeHidden();
-  expect(sent).toEqual([{ friendId: friendA, relationship: "Mập" }]);
+  expect(sent).toEqual([{ friendId: friendA, relationship: "babe" }]);
   await expect(page.getByRole("heading", { name: "Lời mời bạn đã gửi · 1" })).toBeVisible();
   for (const width of [320, 360, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: width < 400 ? 740 : 900 });
@@ -40,7 +40,7 @@ test("the relationship map only invites a friend to a relationship with the sign
   }
 });
 
-test("a friend's profile sends a custom relationship invitation", async ({ page }) => {
+test("a friend's profile sends a relationship of their own naming", async ({ page }) => {
   await signIn(page);
   const sent: { friendId: string; relationship: string }[] = [];
   await page.route("**/rest/v1/**", route => {
@@ -48,9 +48,9 @@ test("a friend's profile sends a custom relationship invitation", async ({ page 
     const path = new URL(request.url()).pathname.replace(/^.*\/rest\/v1/, "");
     if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [row(friendA, "Kha")] });
     if (path === "/rpc/get_profile_card") return route.fulfill({ json: [{ user_id: friendA, display_name: "Kha", username: "kha", avatar_url: null, bio: "", birthday: null }] });
-    if (path === "/rpc/send_friend_relationship_invite") {
-      const body = request.postDataJSON() as { p_friend_id: string; p_relationship: string };
-      sent.push({ friendId: body.p_friend_id, relationship: body.p_relationship });
+    if (path === "/rpc/propose_relationship") {
+      const body = request.postDataJSON() as { p_friend_id: string; p_kind: string; p_custom_label: string | null };
+      sent.push({ friendId: body.p_friend_id, relationship: body.p_custom_label ?? body.p_kind });
       return route.fulfill({ json: "44444444-4444-4444-8444-444444444444" });
     }
     return route.fulfill({ json: [] });
@@ -60,10 +60,11 @@ test("a friend's profile sends a custom relationship invitation", async ({ page 
   await page.getByRole("button", { name: "Xem hồ sơ của Kha" }).click();
   await page.getByRole("dialog", { name: "Kha" }).getByRole("button", { name: "Đề nghị quan hệ" }).click();
   const invitation = page.getByRole("dialog", { name: "Đề nghị quan hệ" });
-  await invitation.getByLabel("Hoặc tự đặt tên").fill("Mập");
+  await invitation.getByRole("button", { name: "Khác", exact: true }).click();
+  await invitation.getByLabel("Tên quan hệ").fill("Bạn cùng phòng");
   await invitation.getByRole("button", { name: "Gửi lời mời quan hệ" }).click();
   await expect(invitation).toBeHidden();
-  expect(sent).toEqual([{ friendId: friendA, relationship: "Mập" }]);
+  expect(sent).toEqual([{ friendId: friendA, relationship: "Bạn cùng phòng" }]);
 });
 
 test("accepting a relationship invitation adds it to the shared relationship list", async ({ page }) => {
@@ -109,9 +110,9 @@ test("a direct chat can propose a relationship and posts a link to its invitatio
     if (path === "/rpc/open_direct_conversation") return route.fulfill({ json: "relationship-chat" });
     if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [row(friendA, "Kha")] });
     if (path === "/rpc/list_conversations") return route.fulfill({ json: [{ id: "relationship-chat", kind: "direct", title: "Kha", other_user_id: friendA, last_message_at: null, last_message_body: null, unread_count: 0, closed: false, group_id: null, owner_id: null, muted: false, muted_until: null }] });
-    if (path === "/rpc/send_friend_relationship_invite") {
-      const body = request.postDataJSON() as { p_friend_id: string; p_relationship: string };
-      sent.push({ friendId: body.p_friend_id, relationship: body.p_relationship });
+    if (path === "/rpc/propose_relationship") {
+      const body = request.postDataJSON() as { p_friend_id: string; p_kind: string; p_custom_label: string | null };
+      sent.push({ friendId: body.p_friend_id, relationship: body.p_custom_label ?? body.p_kind });
       return route.fulfill({ json: "55555555-5555-4555-8555-555555555555" });
     }
     if (path === "/rpc/post_message") { messages.push(request.postDataJSON() as Record<string, unknown>); return route.fulfill({ json: null }); }
@@ -125,7 +126,7 @@ test("a direct chat can propose a relationship and posts a link to its invitatio
   await invitation.getByRole("button", { name: "Gửi lời mời quan hệ" }).click();
   await expect(invitation).toBeHidden();
   await expect.poll(() => messages.length).toBe(1);
-  expect(sent).toEqual([{ friendId: friendA, relationship: "Tình yêu" }]);
+  expect(sent).toEqual([{ friendId: friendA, relationship: "love" }]);
   expect(messages[0]).toMatchObject({
     p_conversation_id: "relationship-chat",
     p_body: "Mình gửi bạn lời mời quan hệ: Tình yêu.",
@@ -186,4 +187,41 @@ test("feedback is delivered to tk1ll3r, and the recipient can read it in the pri
   await expect(page.getByText("Thêm album ảnh theo người nhé")).toBeVisible();
   await page.getByRole("button", { name: "Đánh dấu góp ý của Vy đã đọc" }).click();
   await expect(page.getByRole("button", { name: "Đánh dấu góp ý của Vy đã đọc" })).toHaveCount(0);
+});
+
+test("a shared relationship is changed with the friend's consent, ended without it, and keeps a history", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const calls: { name: string; body: Record<string, unknown> }[] = [];
+  let ended = false;
+  await page.route("**/rest/v1/**", route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^.*\/rest\/v1/, "");
+    const name = path.replace("/rpc/", "");
+    if (path.startsWith("/rpc/")) calls.push({ name, body: (request.postDataJSON() ?? {}) as Record<string, unknown> });
+    if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [row(friendA, "Kha")] });
+    if (path === "/rpc/list_my_friend_relationships") return route.fulfill({ json: ended ? [] : [{ friend_id: friendA, friend_name: "Kha", friend_avatar_url: null, relationship: "Bạn thân", kind: "close_friend", custom_label: null, kind_since: "2026-10-01T00:00:00Z", created_at: "2026-09-01T00:00:00Z", current_streak: 4, last_message_at: null }] });
+    if (path === "/rpc/list_relationship_history") return route.fulfill({ json: [{ event: "started", kind: "friend", custom_label: null, label: "Tình bạn", by_me: false, reason: null, created_at: "2026-09-01T00:00:00Z" }, { event: "changed", kind: "close_friend", custom_label: null, label: "Bạn thân", by_me: true, reason: null, created_at: "2026-10-01T00:00:00Z" }] });
+    if (path === "/rpc/propose_relationship") return route.fulfill({ json: "66666666-6666-4666-8666-666666666666" });
+    if (path === "/rpc/end_relationship") { ended = true; return route.fulfill({ json: null }); }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/me/relationships");
+  const item = page.locator(`#relationship-${friendA}`);
+  await expect(item).toContainText("Bạn thân");
+  await item.getByText("Lịch sử quan hệ").click();
+  await expect(item.getByRole("listitem")).toHaveText([/Bắt đầu: Tình bạn/, /Đổi thành: Bạn thân.*bởi bạn/]);
+
+  await item.getByRole("button", { name: "Đổi" }).click();
+  const change = page.getByRole("dialog", { name: "Đổi quan hệ" });
+  await change.getByRole("button", { name: "Tình yêu", exact: true }).click();
+  await change.getByRole("button", { name: "Gửi đề nghị đổi" }).click();
+  await expect(change).toBeHidden();
+  expect(calls.find(call => call.name === "propose_relationship")?.body).toMatchObject({ p_friend_id: friendA, p_kind: "love" });
+
+  await item.getByRole("button", { name: "Kết thúc" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Kết thúc" }).click();
+  await expect.poll(() => calls.some(call => call.name === "end_relationship")).toBe(true);
+  await expect(page.getByText("Đã kết thúc quan hệ.")).toBeVisible();
 });

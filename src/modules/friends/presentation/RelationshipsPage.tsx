@@ -1,4 +1,5 @@
-import { Check, Clock3, Flame, HeartHandshake, MessageCircle, Network, UserPlus, UserRoundPlus } from "lucide-react";
+import { Check, Clock3, Flame, HeartHandshake, History, MessageCircle, Network, Repeat2, Unlink, UserPlus, UserRoundPlus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
@@ -8,6 +9,9 @@ import { useAction } from "../../../kernel/useAction";
 import { Avatar } from "../../../kernel/ui/Avatar";
 import { Button } from "../../../kernel/ui/Button";
 import { Card } from "../../../kernel/ui/Card";
+import { useConfirm } from "../../../kernel/ui/Confirm";
+import { daysSince, relationshipEmoji } from "../domain/relationshipKinds";
+import type { SharedRelationship } from "../domain/Friend";
 import { friendsModule } from "../friends.module";
 import { layoutRelationshipGraph, relationshipColor, relationshipCurve, type RelationshipMapFriend, type RelationshipMapStatus } from "../domain/relationshipGraph";
 import { friendsKey, useFriendConnections, useRelationshipInvites, useSharedRelationships } from "./useFriends";
@@ -25,7 +29,12 @@ export function RelationshipsPage() {
   const { run, pending, error } = useAction(friendsKey);
   const [searchParams, setSearchParams] = useSearchParams();
   const [notice, setNotice] = useState("");
-  const [inviteTarget, setInviteTarget] = useState<{ userId: string; displayName: string } | null>(null);
+  const [inviteTarget, setInviteTarget] = useState<{ userId: string; displayName: string; current?: { kind: string; customLabel: string | null } } | null>(null);
+  const confirm = useConfirm();
+  async function end(item: SharedRelationship) {
+    if (!await confirm({ title: t("Kết thúc quan hệ với {0}?", item.friendName), body: t("Hai bạn vẫn là bạn bè. {0} sẽ thấy quan hệ đã kết thúc trong lịch sử; muốn có lại thì gửi lời mời mới.", item.friendName), action: t("Kết thúc") })) return;
+    run(() => repository.endRelationship(item.friendId), () => setNotice(t("Đã kết thúc quan hệ.")));
+  }
   const graphHost = useRef<HTMLDivElement>(null);
   const [graphWidth, setGraphWidth] = useState(358);
 
@@ -182,7 +191,7 @@ export function RelationshipsPage() {
         {incomingInvites.map(invite => <li id={`relationship-invite-${invite.id}`} key={invite.id} tabIndex={-1} className="scroll-mt-28 rounded-2xl border border-[var(--border)] bg-[var(--soft)]/55 p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">
           <div className="flex flex-wrap items-center gap-3">
             <Avatar name={invite.otherName} src={invite.otherAvatarUrl} className="size-11 shrink-0 bg-[var(--surface)] text-sm font-black" />
-            <span className="min-w-0 flex-1 text-sm"><b className="block truncate">{invite.otherName}</b><span className="text-[var(--muted)]">{t("Mời bạn: {0}", invite.relationship)}</span></span>
+            <span className="min-w-0 flex-1 text-sm"><b className="block truncate">{invite.otherName}</b><span className="text-[var(--muted)]">{invite.purpose === "change" ? t("Muốn đổi thành: {0}", invite.relationship) : t("Mời bạn: {0}", invite.relationship)}</span></span>
             <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--relationship-pending)]"><HeartHandshake size={14} aria-hidden="true" />{t("Cần bạn phản hồi")}</span>
             <div className="flex w-full gap-2 sm:w-auto">
               <Button className="flex-1 sm:flex-none" disabled={pending} onClick={() => run(() => repository.respondRelationshipInvite(invite.id, true), () => setNotice(t("Đã chấp nhận lời mời quan hệ.")))}>{t("Chấp nhận")}</Button>
@@ -200,8 +209,9 @@ export function RelationshipsPage() {
           <span className="min-w-0 flex-1">
             <b className="block truncate">{item.friendName}</b>
             <span className="mt-1 inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-[var(--soft)] px-2.5 py-1 text-xs font-bold" style={{ color: relationshipColor(item.relationship) }}>
-              <HeartHandshake size={13} aria-hidden="true" />{item.relationship}
+              <span aria-hidden="true">{relationshipEmoji(item.kind)}</span>{item.relationship}
             </span>
+            <span className="ml-2 text-xs font-semibold text-[var(--muted)]">{t("{0} ngày", daysSince(item.kindSince))}</span>
             <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
               {item.currentStreak > 0
                 ? <span aria-label={t("Chuỗi nhắn tin: {0} ngày", item.currentStreak)} className="inline-flex items-center gap-1 font-bold text-[var(--ink)]"><Flame size={14} aria-hidden="true" className="text-orange-500" />{t("Chuỗi {0} ngày", item.currentStreak)}</span>
@@ -209,7 +219,14 @@ export function RelationshipsPage() {
               <span aria-hidden="true">·</span><span>{t("Từ")} {new Date(item.createdAt).toLocaleDateString(locale)}</span>
             </span>
           </span>
-          <Link to={`/chat/with/${item.friendId}`} className="relationship-chat-link inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--soft)] px-3 text-sm font-bold sm:ml-auto sm:w-auto"><MessageCircle size={16} aria-hidden="true" />{t("Nhắn tin")}</Link>
+          <div className="grid w-full grid-cols-3 gap-2">
+            <Link to={`/chat/with/${item.friendId}`} className="relationship-chat-link inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--soft)] px-2 text-sm font-bold"><MessageCircle size={16} aria-hidden="true" />{t("Nhắn tin")}</Link>
+            <button type="button" disabled={pending} onClick={() => setInviteTarget({ userId: item.friendId, displayName: item.friendName, current: { kind: item.kind, customLabel: item.customLabel } })}
+              className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--soft)] px-2 text-sm font-bold"><Repeat2 size={16} aria-hidden="true" />{t("Đổi")}</button>
+            <button type="button" disabled={pending} onClick={() => void end(item)}
+              className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--soft)] px-2 text-sm font-bold text-[var(--danger)]"><Unlink size={16} aria-hidden="true" />{t("Kết thúc")}</button>
+          </div>
+          <RelationshipHistory friendId={item.friendId} />
         </li>)}
       </ul> : <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm leading-6 text-[var(--muted)]">{t("Chưa có quan hệ nào được cả hai xác nhận. Chọn một bạn trên bản đồ để gửi lời mời.")}</p>}
     </Card>
@@ -217,7 +234,7 @@ export function RelationshipsPage() {
     {outgoingInvites.length > 0 && <Card title={t("Lời mời bạn đã gửi · {0}", outgoingInvites.length)}>
       <ul className="space-y-2">{outgoingInvites.map(invite => <li id={`relationship-sent-${invite.id}`} key={invite.id} tabIndex={-1} className="scroll-mt-28 flex min-w-0 flex-wrap items-center gap-3 rounded-2xl bg-[var(--soft)] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">
         <Avatar name={invite.otherName} src={invite.otherAvatarUrl} className="size-10 shrink-0 bg-[var(--surface)] text-xs font-black" />
-        <span className="min-w-0 flex-1 text-sm"><b className="block truncate">{invite.otherName}</b><span className="block truncate text-[var(--muted)]">{t("Đề nghị: {0} · Đang chờ", invite.relationship)}</span></span>
+        <span className="min-w-0 flex-1 text-sm"><b className="block truncate">{invite.otherName}</b><span className="block truncate text-[var(--muted)]">{invite.purpose === "change" ? t("Đề nghị đổi: {0} · Đang chờ", invite.relationship) : t("Đề nghị: {0} · Đang chờ", invite.relationship)}</span></span>
         <Button className="w-full sm:w-auto" variant="ghost" disabled={pending} onClick={() => run(() => repository.cancelRelationshipInvite(invite.id), () => setNotice(t("Đã hủy lời mời.")))}>{t("Hủy lời mời")}</Button>
       </li>)}</ul>
     </Card>}
@@ -241,6 +258,22 @@ export function RelationshipsPage() {
     </Card>}
 
     {notice && <p role="status" className="rounded-2xl bg-[var(--soft)] p-3 text-sm text-[var(--success)]">{notice}</p>}
-    {inviteTarget && <RelationshipInviteDialog friendId={inviteTarget.userId} friendName={inviteTarget.displayName} open onOpenChange={open => { if (!open) setInviteTarget(null); }} />}
+    {inviteTarget && <RelationshipInviteDialog friendId={inviteTarget.userId} friendName={inviteTarget.displayName} current={inviteTarget.current} open onOpenChange={open => { if (!open) setInviteTarget(null); }} />}
   </div>;
+}
+
+/** What happened between the two, read when it is opened. */
+function RelationshipHistory({ friendId }: { friendId: string }) {
+  const repository = useModule(friendsModule);
+  const [open, setOpen] = useState(false);
+  const history = useQuery({ queryKey: [...friendsKey, "relationship-history", friendId], queryFn: () => repository.relationshipHistory(friendId), enabled: open });
+  return <details className="w-full" onToggle={event => setOpen((event.currentTarget as HTMLDetailsElement).open)}>
+    <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-xs font-semibold text-[var(--muted)]"><History size={14} aria-hidden="true" />{t("Lịch sử quan hệ")}</summary>
+    {history.isPending && open ? <div className="skeleton h-12" /> : <ol className="mt-1 space-y-1 border-l-2 border-[var(--border)] pl-3 text-xs">
+      {(history.data ?? []).map((line, index) => <li key={index}>
+        <b>{line.event === "started" ? t("Bắt đầu: {0}", line.label) : line.event === "changed" ? t("Đổi thành: {0}", line.label) : t("Kết thúc: {0}", line.label)}</b>
+        <span className="text-[var(--muted)]"> · {new Date(line.createdAt).toLocaleDateString(locale)}{line.event === "ended" && line.reason === "unfriended" ? ` · ${t("khi hủy kết bạn")}` : line.byMe ? ` · ${t("bởi bạn")}` : ""}</span>
+      </li>)}
+    </ol>}
+  </details>;
 }
