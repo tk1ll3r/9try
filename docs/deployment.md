@@ -1,5 +1,14 @@
 # Deploy Gnouht Together
 
+## Release of plan 3 (prepared 2026-11-07)
+
+Cloud read on 2026-11-07 14:20 +07: migrations 0001–0068 applied, 0069–0074 pending; functions `delete-account` v3, `calendar-feed` v3, `process-reminders` v3, `send-test-push` v2. In this order, with Node 22 on the PATH (`export PATH=~/.local/share/pi-node/node-v22.23.3-linux-x64/bin:$PATH`):
+
+1. `npx supabase@2.119.0 db push --linked` — applies 0069 tournaments, 0070 coin game (admin by grant), 0071 map retired, 0072 meditation, 0073 relationships v2, 0074 faster reads. 0071 stops every running location share; 0073 ends relationships kept between people who are no longer friends and drops the unused 0060 map.
+2. `npx supabase@2.119.0 functions deploy process-reminders send-test-push --use-api` — the push texts know "Đang thiền", the hall of fame and the coin notifications in English.
+3. `npm run deploy` — builds with the linked project's key and uploads the site.
+4. Read-only checks: `migration list --linked` ends at 0074; the live `index.html` names the same assets as `dist/index.html`; `/`, `/meditate`, `/crypto` answer 200; an anonymous call to `/rest/v1/rpc/list_meditation_board` is refused.
+
 ## Latest update (checked 2026-10-24)
 
 - The CryptoTrust workspace switch is clearer in the authenticated app: the desktop header shows “CryptoTrust · Admin” and “Topic 09 workspace”; the compact mobile header shows “Admin Crypto”. The desktop sidebar and account menu retain their labeled entry.
