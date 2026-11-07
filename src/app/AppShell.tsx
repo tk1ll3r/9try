@@ -227,12 +227,22 @@ export function AppShell() {
 
       <nav aria-label={t("Điều hướng chính")} style={{ gridTemplateColumns: `repeat(${primary.length}, minmax(0, 1fr))` }}
         data-hidden={keyboardOpen || undefined}
-        className="app-mobile-nav z-40 grid rounded-[26px] border border-black/8 bg-[var(--surface)] p-1.5 shadow-2xl lg:hidden dark:border-white/10 touch-none overscroll-contain">
+        className="app-mobile-nav glass-bar z-40 grid rounded-[28px] p-1.5 lg:hidden touch-none overscroll-contain">
         {/* One dark pill slides under the current tab. */}
         <span aria-hidden className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-2xl bg-[var(--ink)] shadow-lg transition-[transform,opacity] duration-200 ease-[var(--ease-out)] will-change-transform"
-          style={{ width: `calc((100% - 0.75rem) / ${primary.length})`, transform: `translateX(${Math.max(litIndex, 0) * 100}%)`, opacity: litIndex < 0 ? 0 : 1 }} />
+          style={{ width: `calc((100% - 0.75rem) / ${primary.length})`, transform: `translateX(${Math.max(litIndex, 0) * 100}%)`, opacity: litIndex < 0 || lit?.tab === "meditation" ? 0 : 1 }} />
         {primary.map((item, index) => {
           const active = item === lit;
+          // Thiền sits in the middle as a raised round button, the one big action of the bar.
+          if (item.tab === "meditation") return (
+            <Link key={item.to} to={item.to} {...warmHandlers(routes, item.to)} onClick={event => goTab(event, index, item.to)} aria-current={item === current ? "page" : active ? "true" : undefined}
+              className="relative flex min-h-14 min-w-0 flex-col items-center justify-end gap-1 text-[11px] font-semibold text-[var(--muted)]">
+              <span className={`absolute -top-6 grid size-14 place-items-center rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-white shadow-[0_10px_30px_-8px_#e11d48] ring-4 ring-[var(--paper)] transition-transform duration-300 ease-[var(--spring-snappy)] active:scale-95 ${active ? "scale-110" : ""}`}>
+                <item.icon size={24} />{item.badge && <item.badge />}
+              </span>
+              <span className={active ? "text-[var(--ink)]" : ""}>{item.label}</span>
+            </Link>
+          );
           return (
             <Link key={item.to} to={item.to} {...warmHandlers(routes, item.to)} onClick={event => goTab(event, index, item.to)} aria-current={item === current ? "page" : active ? "true" : undefined}
               className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-2xl text-[11px] font-semibold transition-colors duration-200 active:scale-95 max-[359px]:text-[10px] max-[359px]:tracking-tight ${active ? "text-[var(--paper)]" : "text-[var(--muted)]"}`}>

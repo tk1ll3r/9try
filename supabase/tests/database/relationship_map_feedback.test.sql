@@ -9,7 +9,9 @@ values
  ('00000000-0000-4000-8000-00000000a002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','map-friend-a@example.invalid'),
  ('00000000-0000-4000-8000-00000000a003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','map-friend-b@example.invalid'),
  ('00000000-0000-4000-8000-00000000a004','00000000-0000-0000-0000-000000000000','authenticated','authenticated','map-outsider@example.invalid');
-update public.profiles set username='tk1ll3r', display_name='Admin' where id='00000000-0000-4000-8000-00000000a001';
+update public.profiles set username='fb_admin', display_name='Admin' where id='00000000-0000-4000-8000-00000000a001';
+-- Admin rights are a grant, not a username; any holder in this database steps aside for the test.
+update public.feature_grants set revoked_at = now() where feature = 'app_admin' and revoked_at is null;
 insert into public.feature_grants(user_id, feature) values ('00000000-0000-4000-8000-00000000a001', 'app_admin') on conflict do nothing;
 update public.profiles set display_name='Friend A' where id='00000000-0000-4000-8000-00000000a002';
 update public.profiles set display_name='Friend B' where id='00000000-0000-4000-8000-00000000a003';
@@ -42,7 +44,7 @@ select throws_ok($$select * from public.list_admin_feedback()$$, 'P0001', 'admin
 select throws_ok($$select public.mark_admin_feedback_read(gen_random_uuid())$$, 'P0001', 'admin required', 'a sender cannot mark admin feedback as read');
 reset role;
 
-select is((select count(*) from public.admin_feedback where recipient_id='00000000-0000-4000-8000-00000000a001' and message='The mobile calendar is hard to use'), 1::bigint, 'feedback is routed to the tk1ll3r account');
+select is((select count(*) from public.admin_feedback where recipient_id='00000000-0000-4000-8000-00000000a001' and message='The mobile calendar is hard to use'), 1::bigint, 'feedback is routed to the admin account');
 select is((select count(*) from public.notifications where user_id='00000000-0000-4000-8000-00000000a001' and category='admin_feedback' and action_path='/feedback'), 1::bigint, 'the recipient gets an inbox notification that opens feedback');
 set local role authenticated;
 select pg_temp.as('00000000-0000-4000-8000-00000000a001');

@@ -5,7 +5,7 @@ import { requireSupabase, restApi } from "../../kernel/supabase";
 import { OnlineHeartbeat } from "./application/OnlineHeartbeat";
 import type { PresenceRepository } from "./domain/ActivityMode";
 import type { OnlineRepository } from "./domain/Online";
-import { browserPage } from "./infrastructure/browserPage";
+import { browserPage } from "../../kernel/page";
 import { SupabaseOnlineRepository } from "./infrastructure/SupabaseOnlineRepository";
 import { SupabasePresenceRepository } from "./infrastructure/SupabasePresenceRepository";
 import { PresenceBeacon } from "./presentation/PresenceBeacon";

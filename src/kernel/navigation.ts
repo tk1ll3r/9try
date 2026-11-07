@@ -3,7 +3,7 @@ import type { NavContribution, NavTab } from "./module";
 
 /** The Menu's screens, grouped by part of the app. */
 const sections: readonly { label: string; tabs: readonly NavTab[] }[] = [
-  { label: t("Hằng ngày"), tabs: ["mode", "today"] },
+  { label: t("Hằng ngày"), tabs: ["mode", "meditation", "today"] },
   { label: t("Kế hoạch"), tabs: ["plan"] },
   { label: t("Cùng nhau"), tabs: ["chat", "together"] },
   { label: t("Của bạn"), tabs: ["stats"] },

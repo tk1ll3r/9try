@@ -1,4 +1,8 @@
-import type { PageWatch } from "../application/OnlineHeartbeat";
+/** Whether the page is on screen, and a way to hear when that changes. */
+export interface PageWatch {
+  visible(): boolean;
+  onChange(listener: () => void): () => void;
+}
 
 /**
  * The page in a browser. It is on screen while the tab is in front and the window not minimised.

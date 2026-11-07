@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "./supabase";
 
-const realtimeRoots = new Set(["calendar", "chat", "expenses", "features", "friends", "groups", "moments", "notes", "notifications", "presence", "relationship-streaks"]);
+const realtimeRoots = new Set(["calendar", "chat", "expenses", "features", "friends", "groups", "meditation", "moments", "notes", "notifications", "presence", "relationship-streaks"]);
 
 /** How often a screen asks again after realtime missed an event. A change still arrives at once. */
 export const missedEventMs = 900_000;

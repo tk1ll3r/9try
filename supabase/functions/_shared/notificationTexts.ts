@@ -37,6 +37,7 @@ export const fixedTexts: Readonly<Record<string, string>> = {
   "Đã cộng xu": "Coins added",
   "Yêu cầu xu đã đóng": "Coin request closed",
   "Admin đã từ chối yêu cầu nhận xu.": "The admin declined your coin request.",
+  "Bảng vinh danh thiền": "Meditation hall of fame",
   // The one line the database writes for a message without words of its own, in the list of conversations and in a quoted reply.
   "Tin nhắn đã thu hồi": "This message was unsent",
   "Đã gửi ảnh": "Sent a photo",
@@ -64,6 +65,8 @@ const patterned: readonly [vietnamese: RegExp, english: string][] = [
   [/^(.+) đã đổi một sự kiện$/s, "$1 changed an event"],
   [/^Sắp diễn ra: (.+)$/s, "Coming up: $1"],
   [/^(.+) muốn nhận (\d+) xu$/s, "$1 asks for $2 coins"],
+  [/^Hạng (\d) tuần qua với (\d+) phút thiền$/s, "Number $1 last week with $2 minutes of meditation"],
+  [/^Hạng (\d) tháng qua với (\d+) phút thiền$/s, "Number $1 last month with $2 minutes of meditation"],
   [/^Admin đã cộng (\d+) xu vào ví hội thao\.$/s, "The admin added $1 coins to your tournament wallet."],
   [/^Bắt đầu lúc (\d{2}:\d{2})$/, "Starts at $1"],
 ];
@@ -93,6 +96,7 @@ export const activityNames: Readonly<Record<string, readonly [vietnamese: string
   sport: ["Chơi thể thao", "Playing sport"],
   moving: ["Đang di chuyển", "On the way"],
   sleeping: ["Ngủ", "Sleeping"],
+  meditating: ["Đang thiền", "Meditating"],
 };
 const otherActivity = ["Đang làm việc khác", "Doing something else"] as const;
 

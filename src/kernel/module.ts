@@ -41,7 +41,7 @@ export function warmHandlers(routes: readonly RouteContribution[], to: string) {
  * The part of the app a screen belongs to. "inbox" and "me" are the bell and the account menu in the top
  * right corner. The others only group the screens in the Menu; see `menuSections`.
  */
-export type NavTab = "today" | "mode" | "plan" | "chat" | "together" | "stats" | "inbox" | "me" | "menu";
+export type NavTab = "today" | "mode" | "meditation" | "plan" | "chat" | "together" | "stats" | "inbox" | "me" | "menu";
 
 /** One screen in the navigation. */
 export interface NavContribution {

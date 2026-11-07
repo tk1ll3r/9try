@@ -16,7 +16,7 @@ export const friendsModule: FeatureModule<FriendRepository> = {
   searchItems: async friends => (await friends.list()).filter(friend => friend.status === "accepted")
     .map(friend => ({ title: friend.displayName, kind: t("Bạn bè"), to: "/me/friends", keywords: friend.username ?? "" })),
   navigation: [
-    { tab: "together", to: "/me/relationships", label: t("Quan hệ"), icon: Network, order: 10, primary: 4 },
+    { tab: "together", to: "/me/relationships", label: t("Quan hệ"), icon: Network, order: 10 },
     { tab: "together", to: "/me/friends", label: t("Bạn bè"), icon: Users, order: 11, parent: "/me/relationships" },
   ],
   routes: [

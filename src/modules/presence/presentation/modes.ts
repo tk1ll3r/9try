@@ -52,7 +52,9 @@ export const activityGroups: { title: string; items: ModeChoice[] }[] = [
   ] },
 ];
 
-export const choices: ModeChoice[] = activityGroups.flatMap(group => group.items);
+/** Set by a sit in Thiền, never from the picker, so it is not in a group above. */
+export const meditating: ModeChoice = { id: "meditating", label: t("Đang thiền"), Icon: Flower2, color: "#14b8a6" };
+export const choices: ModeChoice[] = [...activityGroups.flatMap(group => group.items), meditating];
 /** Shown for a key this version of the app does not know, such as one added by a newer version. */
 const other: ModeChoice = { id: "other", label: t("Đang làm việc khác"), Icon: Sparkles, color: "#6b7280" };
 export const customModeColors = ["#22c55e", "#3b82f6", "#8b5cf6", "#a16207", "#ec4899", "#ef4444", "#06b6d4", "#d97706"] as const;

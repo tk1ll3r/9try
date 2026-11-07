@@ -8,6 +8,7 @@ import { friendsModule } from "../modules/friends/friends.module";
 import { groupsModule } from "../modules/groups/groups.module";
 import { habitsModule } from "../modules/habits/habits.module";
 import { identityModule } from "../modules/identity/identity.module";
+import { meditationModule } from "../modules/meditation/meditation.module";
 import { meetupsModule } from "../modules/meetups/meetups.module";
 import { menuModule } from "../modules/menu/menu.module";
 import { momentsModule } from "../modules/moments/moments.module";
@@ -20,7 +21,7 @@ import { todayModule } from "../modules/today/today.module";
 import { tournamentsModule } from "../modules/tournaments/tournaments.module";
 
 /** Every feature of the app. Adding a feature means adding its module to this list. */
-const modules = [todayModule, calendarModule, tasksModule, habitsModule, notesModule, notificationsModule, chatModule, friendsModule, groupsModule, meetupsModule, tournamentsModule, presenceModule, momentsModule, statsModule, expensesModule, feedbackModule, cryptoModule, identityModule, menuModule];
+const modules = [todayModule, calendarModule, tasksModule, habitsModule, notesModule, notificationsModule, chatModule, friendsModule, groupsModule, meetupsModule, tournamentsModule, presenceModule, meditationModule, momentsModule, statsModule, expensesModule, feedbackModule, cryptoModule, identityModule, menuModule];
 
 // Keep existing routes and data available for notifications and old links, while removing these
 // screens from the Menu/navigation and global-search entry points.

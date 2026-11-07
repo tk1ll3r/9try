@@ -328,6 +328,33 @@
   details[open] > .message-actions-trigger { opacity: 1; }
 }
 
+/* The lotus of the meditation screens. Petals fan out with --open and the lotus glows with --bloom; only
+   transform and opacity change, so it can follow a breath every frame. */
+.lotus { overflow: visible; }
+.lotus-petal { transform-origin: 100px 140px; transform: rotate(calc(var(--open, .5) * var(--k) * 26deg)) scaleY(calc(.92 + var(--open, .5) * .08));
+  stroke: color-mix(in srgb, var(--lotus-base, #f9a8d4) 60%, #be185d); stroke-width: .6; transition: transform .9s var(--spring-soft), opacity .6s ease; }
+.lotus-inner { transform: rotate(calc(var(--open, .5) * var(--k) * 18deg)) scaleY(calc(.9 + var(--open, .5) * .1)); }
+.lotus-glow { transform-origin: 100px 118px; opacity: calc(.25 + var(--bloom, 0) * .75); transform: scale(calc(.75 + var(--open, .5) * .2 + var(--bloom, 0) * .15)); transition: opacity 1s ease, transform .9s var(--spring-soft); }
+.lotus-water { stroke: color-mix(in srgb, var(--lotus-base, #f9a8d4) 45%, transparent); }
+.lotus-heart { fill: #fde68a; opacity: calc(.4 + var(--bloom, 0) * .6); }
+.lotus-folded { filter: saturate(.25); opacity: .65; }
+.lotus-live .lotus-petal, .lotus-live .lotus-glow { transition: none; }
+
+/* The sit itself: a dark pond whatever the theme, so the screen gives off little light. */
+.sit-screen { --lotus-base: #f9a8d4; --lotus-tip: #fff1f7; --lotus-glow: #f472b6; background: radial-gradient(120% 80% at 50% 110%, #3b1230 0%, #170b1d 45%, #07050c 100%); color: #fdf2f8; }
+.sit-screen .aurora i { opacity: .28; animation-duration: 40s; }
+.sit-fade { transition: opacity .6s ease; }
+.sit-hidden { opacity: 0; pointer-events: none; }
+@keyframes hold-fill { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.hold-ring { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.holding .hold-ring { animation: hold-fill 1.2s linear forwards; }
+@keyframes float-up { from { opacity: 0; transform: translateY(8px) scale(.9); } 20% { opacity: 1; } to { opacity: 0; transform: translateY(-46px) scale(1.1); } }
+
+/* The live pill: a sit going on, at the top of every screen. */
+.live-pill { position: fixed; left: 50%; top: max(.5rem, env(safe-area-inset-top)); z-index: 45; translate: -50% 0; animation: sheet-up var(--dur-2) var(--spring-snappy) both; }
+.live-dot { width: .55rem; height: .55rem; border-radius: 9999px; background: #34d399; box-shadow: 0 0 0 0 rgb(52 211 153 / .6); animation: live-beat 2s ease-out infinite; }
+@keyframes live-beat { to { box-shadow: 0 0 0 .55rem rgb(52 211 153 / 0); } }
+
 /* Moving between screens (React's <ViewTransition> around the page): a bottom-bar tab further right slides in
    from the right, one further left from the left, anything else cross-fades. Only opacity and transform move. */
 @keyframes vt-in-right { from { opacity: 0; transform: translateX(28px); } }
@@ -347,6 +374,8 @@
   .aurora i, .mode-ring::after, .skeleton::after { animation: none !important; }
   .animate-float { animation: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .lotus-petal, .lotus-glow { transition: none !important; }
+  .live-dot { animation: none !important; }
   .reveal { opacity: 1; transform: none; }
   .reveal .draw path { stroke-dashoffset: 0; }
 }

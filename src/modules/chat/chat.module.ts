@@ -16,7 +16,7 @@ export const chatModule: FeatureModule<ChatRepository> = {
   create: ({ userId }) => new SupabaseChatRepository(requireSupabase(), userId),
   // The home screen reads these through useConversations and useRooms, so opening Mode does not ask again.
   searchItems: async chat => (await chat.conversations()).map(conversation => ({ title: conversation.title, kind: t("Trò chuyện"), to: `/chat/${conversation.id}` })),
-  navigation: [{ tab: "chat", to: "/chat", label: t("Trò chuyện"), icon: MessageCircle, order: 10, badge: ChatUnreadBadge, primary: 3 }],
+  navigation: [{ tab: "chat", to: "/chat", label: t("Trò chuyện"), icon: MessageCircle, order: 10, badge: ChatUnreadBadge, primary: 4 }],
   stats: { order: 70, card: ChatStatsCard },
   routes: [
     { path: "chat", ...chatPage },

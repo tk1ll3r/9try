@@ -12,7 +12,9 @@ values
   ('00000000-0000-4000-8000-00000000a005','00000000-0000-0000-0000-000000000000','authenticated','authenticated','coin-e@example.invalid'),
   ('00000000-0000-4000-8000-000000000a06','00000000-0000-0000-0000-000000000000','authenticated','authenticated','coin-f@example.invalid'),
   ('00000000-0000-4000-8000-00000000a007','00000000-0000-0000-0000-000000000000','authenticated','authenticated','coin-admin@example.invalid');
-update public.profiles set username='tk1ll3r', display_name='Admin' where id='00000000-0000-4000-8000-00000000a007';
+update public.profiles set username='coin_admin', display_name='Admin' where id='00000000-0000-4000-8000-00000000a007';
+-- Admin rights are a grant, not a username; any holder in this database steps aside for the test.
+update public.feature_grants set revoked_at = now() where feature = 'app_admin' and revoked_at is null;
 insert into public.feature_grants(user_id, feature) values ('00000000-0000-4000-8000-00000000a007', 'app_admin') on conflict do nothing;
 update public.profiles set username='coin_a', display_name='An' where id='00000000-0000-4000-8000-00000000a001';
 update public.profiles set username='coin_b', display_name='Binh' where id='00000000-0000-4000-8000-00000000a002';
@@ -113,7 +115,7 @@ select is(public.get_tournament_game_state()->>'balance', '610', 'an approved re
 
 reset role;
 update public.profiles set username='old_admin' where id='00000000-0000-4000-8000-00000000a007';
-update public.profiles set username='tk1ll3r' where id='00000000-0000-4000-8000-00000000a002';
+update public.profiles set username='coin_admin' where id='00000000-0000-4000-8000-00000000a002';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a002',true);
 select is(public.is_feedback_recipient(), false, 'taking the old admin username gives no admin rights');
