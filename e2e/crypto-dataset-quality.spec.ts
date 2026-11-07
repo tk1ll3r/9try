@@ -58,6 +58,6 @@ test("CryptoTrust renders GAN pairwise fidelity and held-out TSTR/TRTR analysis"
   await expect(page.getByRole("heading", { name: "Synthetic data quality" })).toBeVisible();
   await expect(page.getByText("Pairwise category JSD ↓")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Downstream detection utility" })).toBeVisible();
-  await expect(page.getByText("78%", { exact: true })).toBeVisible();
+  await expect(page.getByText("78%", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("img", { name: "Per-class recall comparing synthetic-trained and reference-trained classifiers" })).toBeVisible();
 });

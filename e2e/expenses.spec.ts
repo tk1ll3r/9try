@@ -186,11 +186,9 @@ test("expenses: the numbers, the partner's name, the file and the history", asyn
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/expenses");
-  // The ledger's own screens are tabs of it.
-  const tabs = page.getByRole("navigation", { name: "Trong màn này" });
-  await expect(tabs.getByRole("link")).toHaveText(["Chi tiêu", "Thống kê chi tiêu", "Sổ và lịch sử"]);
+  // The ledger left the navigation (2026-10-12); its screens open by their addresses.
 
-  await tabs.getByRole("link", { name: "Thống kê chi tiêu" }).click();
+  await page.goto("/expenses/stats");
   const spent = page.locator("section").filter({ has: page.getByRole("heading", { name: "Đã chi" }) });
   // This month: the two expenses of October. The one from August is outside.
   await expect(spent).toContainText(/800\.000\s₫/);
@@ -203,7 +201,7 @@ test("expenses: the numbers, the partner's name, the file and the history", asyn
   await expect(page.getByRole("list", { name: "Chi tiêu theo tháng" }).getByRole("listitem")).toHaveCount(12);
   await fits(page);
 
-  await tabs.getByRole("link", { name: "Sổ và lịch sử" }).click();
+  await page.goto("/expenses/settings");
   // The partner is a name; renaming them changes that name and nothing else.
   await page.getByLabel("Tên người ấy").fill("Linh");
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
@@ -236,13 +234,13 @@ test("expenses: an account without the capability finds no trace of the ledger",
   await page.goto("/");
   // Not in the sidebar, not in the Menu, not in the shortcuts to choose from, not in the search.
   const sidebar = page.getByRole("complementary").getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(sidebar.getByRole("link", { name: "Thống kê" })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Thiền" })).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Chi tiêu" })).toHaveCount(0);
   await page.goto("/menu");
-  await expect(page.getByRole("region", { name: "Của bạn" }).getByRole("link")).toHaveText(["Thống kê"]);
+  await expect(page.getByRole("region", { name: "Của bạn" })).toHaveCount(0);
   await page.goto("/today");
   await page.locator("section").filter({ has: page.getByRole("heading", { name: "Lối tắt" }) }).getByRole("button", { name: "Sửa" }).click();
-  await expect(page.getByRole("button", { name: "Thống kê", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thiền", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Chi tiêu|Sổ và lịch sử/ })).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await page.getByLabel("Từ khóa").fill("chi tieu");
@@ -264,7 +262,7 @@ test("expenses stay out of product navigation even for an account with the dorma
   const book = await ledgerServer(page, true);
   await page.goto("/");
   const sidebar = page.getByRole("complementary").getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Quan hệ", "Thói quen", "Ghi chú", "Nhóm", "Góp ý admin", "Menu"]);
+  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Thói quen", "Ghi chú", "Quan hệ", "Nhóm", "Hội thao", "Góp ý admin", "Menu"]);
   await page.goto("/menu");
   await expect(page.getByRole("region", { name: "Của bạn" })).toHaveCount(0);
   await expect(page.getByText("Chi tiêu", { exact: true })).toHaveCount(0);
@@ -316,7 +314,7 @@ test("expenses, as an editor of someone's book: adds an entry to that book, chan
   await expect(page.getByRole("button", { name: /Siêu thị/ })).toHaveCount(0);
   await fits(page);
 
-  await page.getByRole("navigation", { name: "Trong màn này" }).getByRole("link", { name: "Sổ và lịch sử" }).click();
+  await page.goto("/expenses/settings");
   const people = page.locator("section").filter({ has: page.getByRole("heading", { name: "Người dùng chung sổ · 2" }) });
   await expect(people.getByRole("listitem")).toHaveText([/Linh.*chủ sổ/, /Bạn.*được nhập/]);
   await expect(people.getByText("Mời một người bạn vào sổ")).toHaveCount(0);
@@ -363,13 +361,12 @@ test("expenses, as a viewer of a group's book: every number is there to read, an
   await expect(page.getByRole("button", { name: /Liên hoan/ })).toHaveCount(0);
   await fits(page);
 
-  const tabs = page.getByRole("navigation", { name: "Trong màn này" });
-  await tabs.getByRole("link", { name: "Thống kê chi tiêu" }).click();
+  await page.goto("/expenses/stats");
   await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Đã chi" }) })).toContainText(/300\.000\s₫/);
   await expect(page.getByRole("heading", { name: "Ai nợ ai" })).toBeVisible();
   await fits(page);
 
-  await tabs.getByRole("link", { name: "Sổ và lịch sử" }).click();
+  await page.goto("/expenses/settings");
   await expect(page.getByText("Đây là sổ của nhóm Lớp 12A. Thành viên của nhóm tự có mặt trong sổ; ai rời nhóm thì rời sổ.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thêm hạng mục" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Xóa hạng mục/ })).toHaveCount(0);

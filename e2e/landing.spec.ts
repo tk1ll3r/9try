@@ -116,10 +116,15 @@ test("with motion on, a part rises into place when it is scrolled to", async ({ 
 test("a link into the app shows this page first and sign-in remembers where the link led; the installed app goes straight to sign-in", async ({ page }) => {
   await visitor(page);
   let asked: Record<string, unknown> = {};
-  await page.route("**/auth/v1/otp**", async route => { asked = { ...route.request().postDataJSON(), to: new URL(route.request().url()).searchParams.get("redirect_to") }; await route.fulfill({ json: {} }); });
+  await page.route("**/auth/v1/authorize**", async route => { asked = { to: new URL(route.request().url()).searchParams.get("redirect_to") }; await route.fulfill({ contentType: "text/html", body: "<p>Google</p>" }); });
+  // A browser that cannot keep Google's nonce goes through the Supabase address, where the test can read it.
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) { if (key === "gnouht-google-nonce") throw new Error("storage refused"); set.call(this, key, value); };
+  });
   await page.goto("/invite/group/sample-token");
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  await expect(page.getByLabel("Email của bạn")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toHaveCount(0);
   await page.getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Chào bạn." })).toBeVisible();
@@ -128,11 +133,8 @@ test("a link into the app shows this page first and sign-in remembers where the 
   await page.getByRole("link", { name: "Ứng dụng này làm gì?" }).click();
   await expect(page).toHaveURL(/\/invite\/group\/sample-token$/);
   await page.getByRole("link", { name: "Đăng nhập để bắt đầu" }).last().click();
-  await page.getByLabel("Email của bạn").fill("an@example.test");
-  await page.getByRole("button", { name: "Gửi liên kết", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Đã gửi thư tới");
-  expect(await page.evaluate(() => sessionStorage.getItem("gnouht-login-return-path"))).toBe("/invite/group/sample-token");
-  expect(String(asked.to)).toMatch(/\/invite\/group\/sample-token$/);
+  await page.getByRole("button", { name: "Tiếp tục với Google" }).click();
+  await expect.poll(() => String(asked.to)).toMatch(/\/invite\/group\/sample-token$/);
 
   // Opened from the home screen: the browser reports the standalone display mode.
   await page.addInitScript(() => {

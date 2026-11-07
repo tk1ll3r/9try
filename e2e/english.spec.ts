@@ -21,8 +21,7 @@ test("the language is chosen on the sign-in screen and in the account menu, and 
   await page.getByRole("group", { name: "Ngôn ngữ" }).getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { name: "Hello." })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("button", { name: "Send the link" })).toBeVisible();
-  await expect(page.getByLabel("Your email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   expect((await texts(page)).filter(text => vietnamese.test(text))).toEqual(["Tiếng Việt"]);
 
   // Signed in, the choice is still there, and the menu in the corner changes it back.
@@ -32,7 +31,7 @@ test("the language is chosen on the sign-in screen and in the account menu, and 
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "What is on today?" })).toBeVisible();
   await expect(page.getByRole("complementary").getByRole("navigation").getByRole("link"))
-    .toHaveText(["Mode", "Calendar", "Chat", "Map", "Today", "Tasks", "Friends", "Groups", "Meetups", "Stats", "Menu"]);
+    .toHaveText(["Mode", "Calendar", "Meditate", "Chat", "Habits", "Notes", "Relationships", "Groups", "Sports day", "Feedback for admin", "Menu"]);
   await page.getByLabel("Account and settings").click();
   await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link")).toHaveText(["Profile", "Privacy", "Settings"]);
   await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "Tiếng Việt" }).click();

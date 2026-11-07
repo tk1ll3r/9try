@@ -27,9 +27,8 @@ test("statistics: each part of the app counts the last days, and the period can 
       { id: "c2", kind: "group", title: "Nhóm đồ án", other_user_id: null, recent_messages: 10, last_message_at: at(7, 9), last_message_body: "Ok", unread_count: 0 }] });
     return route.fulfill({ json: [] });
   });
-  await page.goto("/");
-  // Reached from the menu, like every screen of the app.
-  await page.getByRole("complementary").getByRole("link", { name: "Thống kê" }).click();
+  // The screen left the navigation (2026-10-12); its address still opens it.
+  await page.goto("/stats");
   await expect(page.getByRole("heading", { name: "Thống kê", level: 1 })).toBeVisible();
 
   const card = (title: string | RegExp) => page.locator("section").filter({ has: page.getByRole("heading", { name: title, level: 2 }) });

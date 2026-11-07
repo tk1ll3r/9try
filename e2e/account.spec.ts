@@ -54,7 +54,7 @@ test("the account menu in the top right corner: who is signed in, their screens,
   // Signed out in a browser, a person is back at the page that says what the app is, one press from sign-in.
   await expect(page.getByRole("heading", { level: 1, name: "Biết bạn bè đang làm gì. Hẹn nhau trong vài chạm." })).toBeVisible();
   await page.getByRole("link", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByLabel("Email của bạn")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toBeVisible();
 });
 
 test("settings: push says why it cannot be turned on here; deleting the account asks twice and says why the server refused", async ({ page }) => {

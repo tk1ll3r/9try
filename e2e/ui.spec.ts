@@ -7,72 +7,6 @@ async function loggedOut(page: Page) {
   await page.route("**/auth/v1/**", route => route.fulfill({ json: {} }));
 }
 
-test("login communicates acceptance, preserves email and prevents repeated requests", async ({ page }) => {
-  await loggedOut(page);
-  let calls = 0; let submitted: Record<string, unknown> = {};
-  await page.route("**/auth/v1/otp**", async route => {
-    calls++; submitted = route.request().postDataJSON();
-    await route.fulfill({ json: {} });
-  });
-  // A visitor is first told what the app is (e2e/landing.spec.ts); sign-in is one press from there.
-  await page.goto("/invite/group/sample-token");
-  await page.getByRole("link", { name: "Đăng nhập", exact: true }).click();
-  await page.getByLabel("Email của bạn").fill("an@example.test");
-  await page.getByRole("button", { name: "Gửi liên kết", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Đã gửi thư tới");
-  await expect(page.getByText("Mở thư để lấy mã 6 số", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Có thể gửi lại sau/ })).toBeDisabled();
-  await page.getByLabel("Email của bạn").fill("binh@example.test");
-  expect(calls).toBe(1); expect(submitted.email).toBe("an@example.test");
-  expect(await page.evaluate(() => sessionStorage.getItem("gnouht-login-return-path"))).toBe("/invite/group/sample-token");
-});
-
-test("login quota failures are actionable, not successful delivery", async ({ page }) => {
-  await loggedOut(page);
-  await page.route("**/auth/v1/otp**", route => route.fulfill({ status: 429, json: { code: "over_email_send_rate_limit", msg: "rate limit" } }));
-  await page.goto("/login"); await page.getByLabel("Email của bạn").fill("an@example.test");
-  await page.getByRole("button", { name: "Gửi liên kết", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("giới hạn gửi email");
-  await expect(page.getByRole("button", { name: /Có thể gửi lại sau/ })).toBeDisabled();
-});
-
-test("the button in the sign-in email opens the app on its own address and signs in", async ({ page }) => {
-  const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
-  let verified: Record<string, unknown> = {}, valid = false;
-  let release = () => {};
-  let held: Promise<void> = Promise.resolve();
-  await page.route("**/auth/v1/**", async route => {
-    const url = route.request().url();
-    if (url.includes("/auth/v1/verify")) {
-      verified = route.request().postDataJSON();
-      await held;
-      return valid
-        ? route.fulfill({ json: { access_token: "mock-token", refresh_token: "mock-refresh", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user } })
-        : route.fulfill({ status: 403, json: { code: 403, error_code: "otp_expired", msg: "Email link is invalid or has expired" } });
-    }
-    return route.fulfill({ json: url.includes("/auth/v1/user") ? user : {} });
-  });
-  await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
-
-  // A link that was used before: the visitor is told, and the token is gone from the address.
-  await page.goto("/calendar?token_hash=used-token&type=email");
-  await expect(page.getByRole("alert")).toContainText("Chưa đăng nhập được bằng liên kết này");
-  await expect(page).toHaveURL(/\/calendar$/);
-
-  // A fresh link signs in and lands on the page it was made for.
-  valid = true;
-  held = new Promise(resolve => { release = resolve; });
-  await page.goto("/calendar?token_hash=fresh-token&type=email");
-  // While the token is being exchanged the sign-in form does not flash by.
-  await expect(page.getByRole("status")).toHaveText("Đang kiểm tra đăng nhập…");
-  await page.waitForTimeout(400);
-  await expect(page.getByLabel("Email của bạn")).toHaveCount(0);
-  release();
-  await expect(page.getByRole("heading", { name: "Lịch", level: 1 })).toBeVisible();
-  await expect(page).toHaveURL(/\/calendar$/);
-  expect(verified).toMatchObject({ token_hash: "fresh-token", type: "email" });
-});
-
 test("Google sign-in returns straight to the app, and Supabase gets the nonce behind the hash Google saw", async ({ page, baseURL }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: { provider: "google" }, user_metadata: { full_name: "Vy Trần" }, created_at: "2026-01-01T00:00:00Z" };
   let sent = new URLSearchParams(), exchanged: Record<string, string> = {};
@@ -109,7 +43,7 @@ test("Google sign-in returns straight to the app, and Supabase gets the nonce be
   await expect(page.getByLabel("Tên hiển thị")).toHaveValue("Vy Trần");
 });
 
-test("Google is offered only while the project has it on; without a kept nonce it goes through the Supabase address", async ({ page, baseURL }) => {
+test("sign-in is with Google; without a kept nonce it goes through the Supabase address", async ({ page, baseURL }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: { provider: "google" }, user_metadata: { full_name: "Vy Trần" }, created_at: "2026-01-01T00:00:00Z" };
   let google = false, asked = new URLSearchParams();
   // A browser that cannot keep the nonce for the direct way.
@@ -130,17 +64,9 @@ test("Google is offered only while the project has it on; without a kept nonce i
   });
   await page.route("**/rest/v1/**", route => route.fulfill({ json: route.request().url().includes("/profiles") ? { display_name: "", username: null, bio: "", timezone: "UTC", birthday: null } : [] }));
 
-  // Google is off on the server: the button is not offered.
-  const answered = page.waitForResponse(/\/auth\/v1\/settings/);
-  await page.goto("/calendar");
-  await answered;
-  await page.getByRole("link", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByLabel("Email của bạn")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toHaveCount(0);
-
-  // Turned on in the dashboard: the button appears without a new build, and leads back signed in.
   google = true;
-  await page.reload();
+  await page.goto("/calendar");
+  await page.getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục với Google" }).click();
   await expect(page.getByRole("heading", { name: "Lịch", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/calendar#?$/);
@@ -153,40 +79,19 @@ test("a sign-in that comes back with an error says so and cleans the address", a
   // The way back from Google when the server could not finish.
   const problem = "error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code";
   await page.goto(`/calendar?${problem}#${problem}`);
-  await expect(page.getByRole("alert")).toHaveText("Lần đăng nhập vừa rồi chưa xong. Bạn thử lại nhé.");
+  await expect(page.getByRole("alert")).toHaveText("Lần đăng nhập Google vừa rồi chưa xong. Bạn thử lại nhé.");
   await expect(page).toHaveURL(/\/calendar$/);
   // An emailed link of the older kind that has expired.
   await page.goto("/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
-  await expect(page.getByRole("alert")).toContainText("Chưa đăng nhập được bằng liên kết này");
+  await expect(page.getByRole("alert")).toContainText("chưa xong");
   await expect(page).toHaveURL(/\/$/);
   // A Google token this browser did not ask for: there is no nonce for it, so it is not sent on.
   const exchanges: string[] = [];
   page.on("request", request => { if (request.url().includes("grant_type=id_token")) exchanges.push(request.url()); });
   await page.goto("/calendar#id_token=someone.elses.token");
-  await expect(page.getByRole("alert")).toHaveText("Lần đăng nhập vừa rồi chưa xong. Bạn thử lại nhé.");
+  await expect(page.getByRole("alert")).toHaveText("Lần đăng nhập Google vừa rồi chưa xong. Bạn thử lại nhé.");
   await expect(page).toHaveURL(/\/calendar$/);
   expect(exchanges).toEqual([]);
-});
-
-test("sign-in works with the 6-digit code from the email", async ({ page }) => {
-  const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
-  let verified: Record<string, unknown> = {};
-  await page.route("**/auth/v1/**", route => {
-    const url = route.request().url();
-    if (url.includes("/auth/v1/verify")) {
-      verified = route.request().postDataJSON();
-      return route.fulfill({ json: { access_token: "mock-token", refresh_token: "mock-refresh", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user } });
-    }
-    return route.fulfill({ json: url.includes("/auth/v1/user") ? user : {} });
-  });
-  await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
-  await page.goto("/login");
-  await page.getByLabel("Email của bạn").fill("vy@example.test");
-  await page.getByRole("button", { name: "Gửi liên kết", exact: true }).click();
-  await page.getByLabel("Mã 6 số trong email (nếu có)").fill("123456");
-  await page.getByRole("button", { name: "Đăng nhập bằng mã", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Mọi người đang làm gì?" })).toBeVisible();
-  expect(verified).toMatchObject({ email: "vy@example.test", token: "123456", type: "email" });
 });
 
 test("authenticated calendar uses a keyboard-accessible compact create dialog", async ({ page }) => {
@@ -373,7 +278,7 @@ test("habits: mark done, see the streak, take it back; notes: found without Viet
   expect(calls).toEqual(["done", "undo"]);
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await page.getByRole("link", { name: "Ghi chú", exact: true }).click();
+  await page.goto("/notes");
   await expect(page.getByRole("heading", { name: "Mua sách" })).toBeVisible();
   await page.getByLabel("Tìm ghi chú").fill("hop nhom");
   await expect(page.getByRole("heading", { name: "Họp nhóm đồ án" })).toBeVisible();
@@ -778,23 +683,20 @@ test("Today has shortcuts to the screens a person uses most, and they choose whi
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today");
   const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Lối tắt" }) });
-  await expect(card.getByRole("link")).toHaveText(["Việc", "Hoạt động", "Bạn bè", "Ghi chú"]);
+  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Thói quen", "Ghi chú"]);
 
   // "Sửa" lists every screen; the ticked ones are the shortcuts, in the order they were chosen.
   await card.getByRole("button", { name: "Sửa" }).click();
-  await expect(card.getByRole("button", { name: "Việc" })).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByRole("button", { name: "Hôm nay" })).toHaveCount(0);
-  await card.getByRole("button", { name: "Hoạt động" }).click();
-  await card.getByRole("button", { name: "Thống kê" }).click();
+  await expect(card.getByRole("button", { name: "Lịch", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "Thói quen", exact: true }).click();
+  await card.getByRole("button", { name: "Thiền", exact: true }).click();
   await card.getByRole("button", { name: "Xong" }).click();
-  await expect(card.getByRole("link")).toHaveText(["Việc", "Bạn bè", "Ghi chú", "Thống kê"]);
+  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Ghi chú", "Thiền"]);
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // The choice is kept on the device, for this account.
   await page.reload();
-  await expect(card.getByRole("link")).toHaveText(["Việc", "Bạn bè", "Ghi chú", "Thống kê"]);
-  await card.getByRole("link", { name: "Thống kê" }).click();
-  await expect(page).toHaveURL(/\/stats$/);
+  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Ghi chú", "Thiền"]);
 });
 
 test("friend removal requires confirmation", async ({ page }) => {

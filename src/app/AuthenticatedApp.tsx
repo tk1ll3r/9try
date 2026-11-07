@@ -11,8 +11,9 @@ import { t } from "../kernel/i18n";
 // session is still being checked, instead of after that answer.
 const loadSignedInApp = () => import("./SignedInApp");
 const keptSession = (() => { try { return Object.keys(localStorage).some(key => key.startsWith("sb-") && key.endsWith("-auth-token")); } catch { return false; } })();
-if (keptSession) void loadSignedInApp();
-const SignedInApp = lazy(loadSignedInApp);
+// A download started early that fails (a navigation, a dropped connection) is simply asked again when needed.
+const early = keptSession ? loadSignedInApp().catch(() => null) : null;
+const SignedInApp = lazy(() => early ? early.then(module => module ?? loadSignedInApp()) : loadSignedInApp());
 // The page that says what the app is. Someone who comes back signed in never downloads it.
 const LandingPage = lazy(() => import("./landing/LandingPage"));
 

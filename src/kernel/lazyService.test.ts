@@ -10,4 +10,9 @@ describe("lazyService", () => {
     await expect(service.double(4)).resolves.toBe(8);
     expect(load).toHaveBeenCalledTimes(1);
   });
+  it("is not taken for a promise, and has no dispose of its own", async () => {
+    const service = lazyService(async () => ({ ping: async () => "pong" }));
+    await expect(Promise.resolve(service)).resolves.toBe(service);
+    expect((service as { dispose?: unknown }).dispose).toBeUndefined();
+  });
 });
