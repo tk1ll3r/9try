@@ -23,6 +23,8 @@ update public.profiles set username='coin_d', display_name='Dung' where id='0000
 update public.profiles set username='coin_e', display_name='Em' where id='00000000-0000-4000-8000-00000000a005';
 update public.profiles set username='coin_f', display_name='Phuc' where id='00000000-0000-4000-8000-000000000a06';
 
+-- Since 0075 only the admin opens a market; these are the ones the admin opened.
+insert into public.tournament_bet_markets(match_id, status) values ('bd-ms-1','open'),('bd-ms-3','open'),('bd-ms-4','open'),('bd-ms-6','open');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a001',true);
 select is(public.get_tournament_game_state()->>'balance', '100', 'a new account gets 100 play coins');
@@ -57,7 +59,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a001'
 select is(public.get_tournament_game_state()->>'balance', '110', 'a winning 10-coin bet returns 20 coins in total');
 select is(public.get_tournament_game_state()->'markets'->'bd-ms-1'->>'participants', '6', 'the market records six distinct bettors');
 select is(public.get_tournament_game_state()->'markets'->'bd-ms-1'->>'mySide', 'a', 'a player can see their own pick');
-select throws_ok($$select public.place_tournament_bet('bd-ms-1', 'a', 1)$$, 'P0001', 'match has a result', 'a settled match accepts no new bet');
+select throws_ok($$select public.place_tournament_bet('bd-ms-1', 'a', 1)$$, 'P0001', 'betting is closed', 'a settled match accepts no new bet');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000a007',true);
 select throws_ok($$select public.save_tournament_result('bd-ms-1', '21-18', 'b')$$, 'P0001', 'bet market already settled', 'a paid result cannot be edited to reverse payouts');
 select lives_ok($$select public.save_tournament_result('bd-ms-1', '21-19', 'a')$$, 'the score of a paid match can be corrected while the winner stays');
