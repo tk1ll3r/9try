@@ -18,7 +18,7 @@ const routePatterns = [
   "me/organizer", "habits", "notes", "chat", "chat/:conversationId", "chat/with/:userId", "chat/group/:groupId",
   "notifications", "me/friends", "me/relationships", "invite/friend/:token", "groups", "groups/:groupId", "invite/group/:token",
   "meetups", "meetups/:meetupId", "tournaments", "moments", "moments/archive", "moments/:userId", "moments/:userId/:momentId",
-  "stats", "feedback", "me", "me/privacy", "me/settings", "menu",
+  "stats", "tournaments", "tournaments/coins", "tournaments/admin", "meditate", "meditate/board", "meditate/hall", "feedback", "me", "me/privacy", "me/settings", "menu",
 ];
 const registeredRoutes = routePatterns.map(path => path
   ? `/${path.replace(/:([^/]+)/g, (_, name: string) => routeValues[name] ?? "audit-id")}`

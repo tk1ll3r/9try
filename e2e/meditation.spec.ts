@@ -41,7 +41,7 @@ test("a sit: start, leave the app, come back, end with a summary, then the board
   // The centre of the bottom bar is Thiền.
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Menu"]);
 
-  await page.getByRole("button", { name: "5 phút" }).click();
+  await page.getByRole("button", { name: "5 phút", exact: true }).click();
   await page.getByRole("button", { name: "Bắt đầu thiền" }).click();
   await expect(page).toHaveURL(/\/meditate\/session$/);
   await expect(page.getByRole("img", { name: "Hoa sen" })).toBeVisible();

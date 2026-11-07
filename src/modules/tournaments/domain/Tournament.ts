@@ -5,6 +5,9 @@ export type Entrant =
   | { kind: "winner" | "loser"; match: number }
   | { kind: "pool"; pool: string; place: number };
 
+export type MatchState = "scheduled" | "live" | "finished";
+export type CategoryStatus = "coming_soon" | "scheduled" | "live" | "finished" | "hidden";
+
 export interface TournamentMatch {
   number: number;
   round: string;
@@ -12,6 +15,11 @@ export interface TournamentMatch {
   a: Entrant;
   b: Entrant;
   pool?: string;
+  /** Set by the admin: when and where; the state of play and the score while it is played. */
+  scheduledAt?: string | null;
+  court?: string | null;
+  state?: MatchState;
+  liveScore?: string;
 }
 
 export interface TournamentPool {
@@ -22,6 +30,10 @@ export interface TournamentPool {
 export interface TournamentCategory {
   id: string;
   name: string;
+  sport?: string;
+  status?: CategoryStatus;
+  /** The day it is played, "2026-11-08". */
+  playDate?: string | null;
   format: string;
   matches: TournamentMatch[];
   pools?: TournamentPool[];
@@ -74,7 +86,27 @@ export interface TournamentRepository {
   gameState(): Promise<TournamentGameState>;
   setResult(matchId: string, score: string, winner: "a" | "b" | null, invalidatedMatchIds: string[]): Promise<void>;
   vote(matchId: string, pick: "a" | "b"): Promise<void>;
-  placeBet(matchId: string, side: BetSide | null, stake: number): Promise<void>;
+  /** The contents, their pools and matches, from the database. */
+  structure(): Promise<TournamentCategory[]>;
+  /** Once per match; it cannot be changed or taken back. */
+  placeBet(matchId: string, side: BetSide, stake: number): Promise<void>;
+  startMatch(matchId: string): Promise<void>;
+  unstartMatch(matchId: string): Promise<void>;
+  setLiveScore(matchId: string, score: string): Promise<void>;
+  coinBoard(): Promise<CoinBoardRow[]>;
+  transfers(): Promise<CoinTransfer[]>;
+  sendCoins(to: string, amount: number, note: string): Promise<void>;
+  askCoins(from: string, amount: number, note: string): Promise<void>;
+  answerAsk(id: string, accept: boolean): Promise<void>;
+  cancelAsk(id: string): Promise<void>;
+  adminWallets(): Promise<AdminWallet[]>;
+  adminLedger(userId: string): Promise<LedgerLine[]>;
+  adjustCoins(userId: string, delta: number, note: string): Promise<void>;
+  updateCategory(id: string, name: string, status: CategoryStatus, playDate: string | null, sort: number): Promise<void>;
+  addCategory(id: string, name: string, sport: string): Promise<void>;
+  deleteCategory(id: string): Promise<void>;
+  renameEntrant(categoryId: string, oldName: string, newName: string): Promise<void>;
+  setMatch(matchId: string, scheduledAt: string | null, court: string, sideA: string, sideB: string): Promise<void>;
   lockMarket(matchId: string): Promise<void>;
   openMarket(matchId: string): Promise<void>;
   cancelMarket(matchId: string): Promise<void>;
@@ -82,6 +114,17 @@ export interface TournamentRepository {
   decideTopup(requestId: string, approve: boolean): Promise<void>;
   subscribe(onUpdate: () => void): () => void;
 }
+
+export interface CoinBoardRow { rank: number; userId: string; name: string; avatarUrl: string | null; balance: number; inPlay: number; isMe: boolean }
+export interface CoinTransfer {
+  id: string; kind: "gift" | "ask"; status: "pending" | "done" | "declined" | "cancelled"; amount: number; note: string | null;
+  createdAt: string;
+  /** For a gift: the coins came to me. For an ask: I asked (the coins would come to me). */
+  incoming: boolean;
+  otherId: string; otherName: string;
+}
+export interface AdminWallet { userId: string; name: string; username: string | null; balance: number; hasWallet: boolean; inPlay: number; lastActivity: string | null }
+export interface LedgerLine { delta: number; reason: string; matchId: string | null; note: string | null; createdAt: string }
 
 export function matchId(categoryId: string, number: number): string {
   return `${categoryId}-${number}`;

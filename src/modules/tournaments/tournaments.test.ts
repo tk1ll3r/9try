@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tournamentCategories } from "./domain/brackets";
+import { bracketLayout } from "./domain/bracketLayout";
 import { downstreamMatchIds, entrantsReady, houseLiability, matchId, poolStandings, qualifiesForBetPayout, resolveEntrant, type TournamentResult } from "./domain/Tournament";
 
 describe("Hội thao 2026 brackets", () => {
@@ -73,5 +74,24 @@ describe("Hội thao 2026 brackets", () => {
     expect(poolStandings(category, "A", results).map(item => item.wins)).toEqual([1, 1, 1]);
     expect(resolveEntrant(firstSemi.a, category, results)).toBe("Nguyễn Ngọc Thanh Tuyền");
     expect(entrantsReady(firstSemi, category, results)).toBe(false);
+  });
+
+  it("lays a knockout out as a tree: each match between the two it takes winners from", () => {
+    const singles = tournamentCategories.find(item => item.id === "bd-xd")!;
+    const layout = bracketLayout(singles);
+    expect(layout.rounds.map(round => round.name)).toEqual(["Vòng 1/8", "Tứ kết", "Bán kết", "Chung kết"]);
+    const at = (n: number) => layout.placed.find(item => item.match.number === n)!;
+    expect(at(8).row).toBe((at(2).row + at(3).row) / 2);
+    expect(at(13).column).toBe(3);
+    expect(layout.links).toContainEqual({ from: 11, to: 13, loser: false });
+    // No two matches of a round share a row.
+    for (const round of layout.rounds) {
+      const rows = layout.placed.filter(item => item.column === round.column).map(item => item.row);
+      expect(new Set(rows).size).toBe(rows.length);
+    }
+  });
+  it("leaves pool matches out of the tree", () => {
+    const men = tournamentCategories.find(item => item.id === "tt-men")!;
+    expect(bracketLayout(men).rounds.map(round => round.name)).toEqual(["Tứ kết", "Bán kết", "Chung kết"]);
   });
 });

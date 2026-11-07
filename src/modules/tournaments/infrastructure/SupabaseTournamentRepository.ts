@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BetSide, TournamentBetMarket, TournamentCoinRequest, TournamentGameState, TournamentRepository, TournamentResult } from "../domain/Tournament";
+import type { AdminWallet, BetSide, CategoryStatus, CoinBoardRow, CoinTransfer, LedgerLine, TournamentBetMarket, TournamentCategory, TournamentCoinRequest, TournamentGameState, TournamentRepository, TournamentResult } from "../domain/Tournament";
 
 export class SupabaseTournamentRepository implements TournamentRepository {
   constructor(private readonly db: SupabaseClient) {}
@@ -65,9 +65,68 @@ export class SupabaseTournamentRepository implements TournamentRepository {
     if (error) throw error;
   }
 
-  async placeBet(matchId: string, side: BetSide | null, stake: number): Promise<void> {
-    const { error } = await this.db.rpc("place_tournament_bet", { p_match_id: matchId, p_side: side, p_stake: stake });
+  async placeBet(matchId: string, side: BetSide, stake: number): Promise<void> {
+    await this.call("place_tournament_bet", { p_match_id: matchId, p_side: side, p_stake: stake });
+  }
+
+  async structure(): Promise<TournamentCategory[]> {
+    const rows = await this.call<any[] | null>("get_tournament_structure");
+    return (rows ?? []).map(row => ({
+      id: row.id, name: row.name, sport: row.sport ?? "", status: row.status, playDate: row.playDate ?? null, format: row.format ?? "",
+      pools: (row.pools ?? []).length ? row.pools : undefined,
+      matches: (row.matches ?? []).map((match: any) => ({
+        number: match.number, round: match.round, roundOrder: match.roundOrder, a: match.a, b: match.b, ...(match.pool ? { pool: match.pool } : {}),
+        scheduledAt: match.scheduledAt ?? null, court: match.court ?? null, state: match.state ?? "scheduled", liveScore: match.liveScore ?? "",
+      })),
+    }));
+  }
+
+  startMatch(matchId: string) { return this.call<void>("admin_start_tournament_match", { p_match_id: matchId }); }
+  unstartMatch(matchId: string) { return this.call<void>("admin_unstart_tournament_match", { p_match_id: matchId }); }
+  setLiveScore(matchId: string, score: string) { return this.call<void>("admin_set_tournament_live_score", { p_match_id: matchId, p_score: score }); }
+
+  async coinBoard(): Promise<CoinBoardRow[]> {
+    const rows = await this.call<any[] | null>("list_tournament_coin_board");
+    return (rows ?? []).map(row => ({ rank: Number(row.rank), userId: row.userId, name: row.name, avatarUrl: row.avatarUrl ?? null, balance: Number(row.balance), inPlay: Number(row.inPlay ?? 0), isMe: row.isMe === true }));
+  }
+
+  async transfers(): Promise<CoinTransfer[]> {
+    const rows = await this.call<any[] | null>("list_tournament_coin_transfers");
+    return (rows ?? []).map(row => ({ id: row.id, kind: row.kind, status: row.status, amount: Number(row.amount), note: row.note ?? null, createdAt: row.createdAt,
+      incoming: row.incoming === true, otherId: row.otherId, otherName: row.otherName }));
+  }
+
+  sendCoins(to: string, amount: number, note: string) { return this.call<void>("send_tournament_coins", { p_to: to, p_amount: amount, p_note: note || null }); }
+  async askCoins(from: string, amount: number, note: string) { await this.call("ask_tournament_coins", { p_from: from, p_amount: amount, p_note: note || null }); }
+  answerAsk(id: string, accept: boolean) { return this.call<void>("answer_tournament_coin_ask", { p_id: id, p_accept: accept }); }
+  cancelAsk(id: string) { return this.call<void>("cancel_tournament_coin_ask", { p_id: id }); }
+
+  async adminWallets(): Promise<AdminWallet[]> {
+    const rows = await this.call<any[] | null>("admin_list_tournament_wallets");
+    return (rows ?? []).map(row => ({ userId: row.userId, name: row.name, username: row.username ?? null, balance: Number(row.balance), hasWallet: row.hasWallet === true,
+      inPlay: Number(row.inPlay ?? 0), lastActivity: row.lastActivity ?? null }));
+  }
+
+  async adminLedger(userId: string): Promise<LedgerLine[]> {
+    const rows = await this.call<any[] | null>("admin_tournament_ledger", { p_user: userId });
+    return (rows ?? []).map(row => ({ delta: Number(row.delta), reason: row.reason, matchId: row.matchId ?? null, note: row.note ?? null, createdAt: row.createdAt }));
+  }
+
+  async adjustCoins(userId: string, delta: number, note: string) { await this.call("admin_adjust_tournament_coins", { p_user: userId, p_delta: delta, p_note: note || null }); }
+  updateCategory(id: string, name: string, status: CategoryStatus, playDate: string | null, sort: number) {
+    return this.call<void>("admin_update_tournament_category", { p_id: id, p_name: name, p_status: status, p_play_date: playDate, p_sort: sort });
+  }
+  addCategory(id: string, name: string, sport: string) { return this.call<void>("admin_add_tournament_category", { p_id: id, p_name: name, p_sport: sport }); }
+  deleteCategory(id: string) { return this.call<void>("admin_delete_tournament_category", { p_id: id }); }
+  async renameEntrant(categoryId: string, oldName: string, newName: string) { await this.call("admin_rename_tournament_entrant", { p_category_id: categoryId, p_old: oldName, p_new: newName }); }
+  setMatch(matchId: string, scheduledAt: string | null, court: string, sideA: string, sideB: string) {
+    return this.call<void>("admin_set_tournament_match", { p_match_id: matchId, p_scheduled_at: scheduledAt, p_court: court, p_side_a_name: sideA || null, p_side_b_name: sideB || null });
+  }
+
+  private async call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+    const { data, error } = await this.db.rpc(name, args);
     if (error) throw error;
+    return data as T;
   }
 
   async lockMarket(matchId: string): Promise<void> {

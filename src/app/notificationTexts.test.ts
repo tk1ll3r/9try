@@ -31,6 +31,8 @@ describe("notification texts", () => {
     expect(localize("Ăn tối cuối tuần", "en")).toBe("Ăn tối cuối tuần");
     expect(localize("An $2 muốn nhận 500 xu", "en")).toBe("An $2 asks for 500 coins");
     expect(localize("Admin đã cộng 500 xu vào ví hội thao.", "en")).toBe("The admin added 500 coins to your tournament wallet.");
+    expect(localize("Lan xin bạn 20 xu", "en")).toBe("Lan asks you for 20 coins");
+    expect(localize("Lan đã gửi bạn 20 xu", "en")).toBe("Lan sent you 20 coins");
   });
   it("hides who and what on the lock screen when the person asked for that", () => {
     const item = { title: "Tin nhắn mới · Kha", body: "", private: true };
