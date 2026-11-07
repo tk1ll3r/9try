@@ -1,5 +1,10 @@
 # Deploy Gnouht Together
 
+## Releases of 2026-11-07
+
+- Plan 3 (about 15:30): migrations 0069–0074, `process-reminders` and `send-test-push`, site `7888c6fe`.
+- Plan 4 (about 23:50): migration 0075, the same two functions, site `ae0f607a-26f0-411b-bf95-e53833153a72`. Checked: live assets = `dist/`, `/tournaments` 200, anonymous structure read refused.
+
 ## Release of plan 3 (prepared 2026-11-07)
 
 Cloud read on 2026-11-07 14:20 +07: migrations 0001–0068 applied, 0069–0074 pending; functions `delete-account` v3, `calendar-feed` v3, `process-reminders` v3, `send-test-push` v2. In this order, with Node 22 on the PATH (`export PATH=~/.local/share/pi-node/node-v22.23.3-linux-x64/bin:$PATH`):

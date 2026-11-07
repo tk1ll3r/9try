@@ -2,6 +2,14 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-11-07 23:55 +07: plan 4 — Hội thao 2.0, deployed
+
+Plan: [`feature-plan-4.md`](feature-plan-4.md). Migration 0075 moves contents and matches into the database (seeded from the old `brackets.ts`, which stays only as test data); Đơn nam, Đơn nữ and Đôi nam nữ are scheduled for 2026-11-08, the others are "Sắp diễn ra". Only the admin opens betting; starting a match locks it; the admin posts live scores and the result or a walkover; a bet is placed once. Coin board of every wallet; members send coins or ask for some (the person asked agrees); the admin adjusts wallets, reads ledgers, edits/adds/deletes contents, renames athletes, sets time, court and names. Screens: a chip per content, the bracket as a tree or the schedule, a match sheet, Bảng xu, Quản trị (`/tournaments/admin`, `app_admin` only). The early download of the signed-in app (plan 3) was taken out again.
+
+Checks: typecheck; 271 unit tests; embedded database all files pass (tournaments v2 37/37, coin game 55/55); local stack at 0075; `check-rpcs` 161 calls, 0 problems; tournaments, meditation browser tests pass on the dev server and on the production preview. `ui-audit` fails on the dev server only (a dynamic import that Vite's dev server sometimes fails under rapid navigation; it targets the dev port, so it does not run on the preview).
+
+Deployed 2026-11-07 ~23:50: `db push` (0075), `process-reminders` and `send-test-push` redeployed (transfer notification texts), site version `ae0f607a-26f0-411b-bf95-e53833153a72`; live assets = `dist/`; `/tournaments`, `/tournaments/coins` 200; anonymous `get_tournament_structure` refused (42501). Match times and courts are not in the PDFs: the admin sets them in the match sheet. The Đơn nam sheet marks Nguyễn Như Thuật (match 18) as withdrawn: the admin records it as a W.O.
+
 ## 2026-11-07 15:20 +07: plan 3 — Thiền, Quan hệ 2.0, no map, a new look, faster reads
 
 The owner asked (2026-11-07) for a meditation room whose time counts while the phone is left alone, a realtime leaderboard and a hall of fame, relationships that can be changed, the map removed, a UI/UX breakthrough, and a faster system; then audit and deploy. Plan: [`feature-plan-3.md`](feature-plan-3.md). Commits on `refactor/foundation` since the checkpoint `a25c9c2` (CryptoTrust + Hội thao, the work that was in the tree):
