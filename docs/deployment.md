@@ -1,20 +1,22 @@
 # Deploy Gnouht Together
 
-## Prepared 2026-11-30 (not released): one-tap push, pre-public safety, Kênh chung alerts, focus & weekly recap, `/admin` and the 7-day challenge (0119–0122)
+## Released 2026-11-30 about 20:30 +07 (prepared the same day): one-tap push, pre-public safety, Kênh chung alerts, focus & weekly recap, `/admin` and the 7-day challenge (0119–0122)
 
-The cloud is at 0118. Release in this order (database before site):
+Released by Claude at the owner's request: `db push` applied 0119–0122 (the dry run listed only those, nothing set aside); `process-reminders` and `send-test-push` deployed; `npm run deploy` → worker version `f45babb2-812f-4a9e-985b-e2ee3549fd71`, live entry `index-CT2Ryq2f.js` = `dist/index.html`. Read back: `/`, `/privacy`, `/terms`, `/admin`, `/meditate` 200; HSTS and CSP Report-Only present; `/api/csp-report` 204; anon `get_public_site_metrics` returns `hourly_activity`; anon `admin_health` 401. Steps 4, 5, 7 and 8 below are still the owner's.
+
+The cloud was at 0118. Release order (database before site):
 
 1. `npx --no-install supabase@2.119.0 db push --dry-run`: it must list **0119, 0120, 0121, 0122 only**. If it also lists 0097/0099/0105 (Ma sói), move those three out of `supabase/migrations/` first, then push, then put them back. Then `db push`.
 2. Redeploy the Edge Functions `process-reminders` and `send-test-push` (new notification kinds `admin_report`, `public_chat`, `weekly_recap`, `challenge` and their English texts in `_shared/notificationTexts.ts`; `public_chat` is not urgent).
 3. `npm run deploy`. This changes `run_worker_first` to `/api/*`, `/media/*`, `/crypto/api/*` and runs wrangler migration `v3`, which deletes the `PublicRequestCounter` Durable Object (the request total on the landing page is gone; the hourly-activity chart replaces it).
 4. Supabase dashboard → Authentication: turn on Leaked Password Protection.
-5. Cloudflare Email Routing: route `privacy@gnouht.space` to a mailbox you read. Google Cloud OAuth consent screen: privacy policy `https://gnouht.space/privacy`, terms `https://gnouht.space/terms`.
+5. Cloudflare Email Routing: route `privacy@gnouht.space` to a mailbox you read. Google Cloud OAuth consent screen: privacy policy `https://9try.gnouht.space/privacy`, terms `https://9try.gnouht.space/terms`.
 6. Read back:
    - `/privacy` and `/terms` signed out; the landing page shows "hoạt động theo giờ".
    - `/admin` as the app admin.
    - On a phone that never allowed notifications, the push card shows once, about 2.5 s after Mode loads.
-   - `curl -sI https://gnouht.space/` has `strict-transport-security` and `content-security-policy-report-only`.
-   - `curl -s -o /dev/null -w '%{http_code}' -X POST https://gnouht.space/api/csp-report -H 'content-type: application/csp-report' -d '{}'` answers 204.
+   - `curl -sI https://9try.gnouht.space/` has `strict-transport-security` and `content-security-policy-report-only`.
+   - `curl -s -o /dev/null -w '%{http_code}' -X POST https://9try.gnouht.space/api/csp-report -H 'content-type: application/csp-report' -d '{}'` answers 204.
 7. After 3–5 days with no `csp` entries under "Lỗi trên thiết bị" in `/admin`, rename the header `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in `public/_headers` and deploy the site again.
 8. Launch day: `/admin` → "Mở mùa thử thách" (see `docs/launch-plan.md`).
 
@@ -538,7 +540,7 @@ Create the production Supabase project in the preferred region.
 Apply all SQL migrations in `supabase/migrations/` **in filename order**.
 
 Configure Auth:
-- Site URL: `https://gnouht.space`
+- Site URL: `https://9try.gnouht.space`
 - Development redirect(s): only the local origins actually used.
 - Email template "Magic Link": include the 6-digit code `{{ .Token }}` next to the link, as in `supabase/templates/magic_link.html`. An installed app on iOS cannot finish sign-in from the link alone.
 
@@ -551,7 +553,7 @@ Frontend-safe environment values:
 ```
 VITE_SUPABASE_URL=https://<project>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
-VITE_APP_ORIGIN=https://gnouht.space
+VITE_APP_ORIGIN=https://9try.gnouht.space
 VITE_WEB_PUSH_VAPID_PUBLIC_KEY=<public VAPID key>
 ```
 
