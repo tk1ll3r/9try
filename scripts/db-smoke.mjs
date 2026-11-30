@@ -41,7 +41,9 @@ await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth; create schema extensions; create schema cron;
   create extension pgcrypto with schema extensions;
-  create table auth.users(id uuid primary key, instance_id uuid, aud text, role text, email text, raw_user_meta_data jsonb default '{}');
+  create table auth.users(id uuid primary key, instance_id uuid, aud text, role text, email text, raw_user_meta_data jsonb default '{}',
+    raw_app_meta_data jsonb default '{}', created_at timestamptz default now(), last_sign_in_at timestamptz, banned_until timestamptz);
+  create table auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth, extensions to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

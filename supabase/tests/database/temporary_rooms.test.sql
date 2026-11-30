@@ -47,10 +47,10 @@ select throws_ok($$select * from public.room_members$$, '42501', null, 'the tabl
 select lives_ok($$select public.join_room(pg_temp.room('dinner'))$$, 'the guest joins');
 select is((select body from public.list_messages(pg_temp.room('dinner'))), 'Mấy giờ mọi người tới?', 'and reads the opening message');
 select public.send_message('00000000-0000-4000-8000-000000000fe1', pg_temp.room('dinner'), '7 giờ nhé');
-select is((select kind || ' ' || title || ' ' || closed from public.list_conversations()), 'room Ăn tối false', 'the room is among the guest''s conversations, under the meetup''s name');
+select is((select kind || ' ' || title || ' ' || closed from public.list_conversations() where kind <> 'public'), 'room Ăn tối false', 'the room is among the guest''s conversations, under the meetup''s name');
 select is((select string_agg(display_name, ', ' order by is_owner desc) from public.list_room_members(pg_temp.room('dinner'))), 'An, Bình', 'everyone in the room sees who is in it');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000f01',true);
-select is((select unread_count from public.list_conversations()), 1, 'the organizer has one unread message');
+select is((select unread_count from public.list_conversations() where kind <> 'public'), 1, 'the organizer has one unread message');
 reset role;
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-000000000f01' and dedupe_key like 'chat:%'), 1::bigint, 'and a notification about it');
 
@@ -66,6 +66,7 @@ select throws_ok($$select public.join_room(pg_temp.room('dinner'))$$, 'P0001', '
 -- Muted: the messages still count as unread, and nothing is announced.
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000f01',true);
 select public.mark_conversation_read(pg_temp.room('dinner'));
+update public.conversation_reads set last_read_at = last_read_at - interval '1 second' where conversation_id = pg_temp.room('dinner');
 select public.mute_room(pg_temp.room('dinner'), true);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000f02',true);
 select public.send_message('00000000-0000-4000-8000-000000000fe2', pg_temp.room('dinner'), 'Mình tới rồi');
@@ -73,7 +74,7 @@ reset role;
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-000000000f01' and dedupe_key like 'chat:%'), 0::bigint, 'a muted room announces nothing');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000f01',true);
-select is((select unread_count || ' ' || muted from public.list_conversations()), '1 true', 'but the unread count still shows');
+select is((select unread_count || ' ' || muted from public.list_conversations() where kind <> 'public'), '1 true', 'but the unread count still shows');
 
 -- Losing the invitation ends the access, without anyone touching the room.
 reset role;
@@ -86,7 +87,7 @@ reset role;
 delete from public.meetup_invitees where meetup_id = '00000000-0000-4000-8000-000000000fa1' and user_id = '00000000-0000-4000-8000-000000000f03';
 set local role authenticated;
 select throws_ok($$select * from public.list_messages(pg_temp.room('dinner'))$$, 'P0001', 'not a participant', 'taken off the invitation, they read nothing more');
-select is((select count(*) from public.list_conversations()), 0::bigint, 'and the room is gone from their conversations');
+select is((select count(*) from public.list_conversations() where kind <> 'public'), 0::bigint, 'and the room is gone from their conversations');
 
 -- The owner removes someone: out, and not back in.
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000f02',true);
@@ -103,7 +104,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000f01'
 select public.close_room(pg_temp.room('dinner'));
 select throws_ok($$select public.send_message(gen_random_uuid(), pg_temp.room('dinner'), 'Còn ai không?')$$, 'P0001', 'conversation closed', 'a closed room takes no message, even from its owner');
 select is((select count(*) from public.list_messages(pg_temp.room('dinner'))), 3::bigint, 'its messages can still be read');
-select is((select closed from public.list_conversations()), true, 'and it is listed as closed');
+select is((select closed from public.list_conversations() where kind <> 'public'), true, 'and it is listed as closed');
 
 -- The clock closes a room too, and seven days later it is deleted with its messages.
 reset role;

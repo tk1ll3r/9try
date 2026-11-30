@@ -155,7 +155,7 @@ test("an accepted relationship's message streak appears in its direct chat", asy
   await expect(page.getByRole("button", { name: "Đề nghị quan hệ với Kha" })).toHaveCount(0);
 });
 
-test("feedback is delivered to tk1ll3r, and the recipient can read it in the private inbox", async ({ page }) => {
+test("feedback is delivered to the team's admin, and the recipient can read it in the private inbox", async ({ page }) => {
   await signIn(page);
   const state = { messages: [{ id: "feedback-1", sender_id: user.id, sender_name: "Vy", sender_username: "vy", sender_avatar_url: null, message: "Thêm album ảnh theo người nhé", created_at: "2026-10-20T10:00:00Z", read_at: null }], sent: [] as string[], recipient: false };
   await page.route("**/rest/v1/**", route => {
@@ -175,10 +175,10 @@ test("feedback is delivered to tk1ll3r, and the recipient can read it in the pri
   });
 
   await page.goto("/feedback");
-  await expect(page.getByText("Góp ý sẽ được gửi riêng đến tài khoản @tk1ll3r. Chỉ admin mới đọc được nội dung.")).toBeVisible();
+  await expect(page.getByText("Góp ý được gửi riêng đến đội ngũ Gnouht Together. Chỉ quản trị viên đọc được nội dung.")).toBeVisible();
   await page.getByLabel("Nội dung góp ý").fill("Album ảnh cần lọc được từng người");
-  await page.getByRole("button", { name: "Gửi đến tk1ll3r" }).click();
-  await expect(page.getByText("Đã gửi góp ý đến admin tk1ll3r.")).toBeVisible();
+  await page.getByRole("button", { name: "Gửi góp ý" }).click();
+  await expect(page.getByText("Đã gửi góp ý đến đội ngũ Gnouht Together.")).toBeVisible();
   expect(state.sent).toEqual(["Album ảnh cần lọc được từng người"]);
 
   state.recipient = true;

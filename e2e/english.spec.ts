@@ -31,7 +31,7 @@ test("the language is chosen on the sign-in screen and in the account menu, and 
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "What is on today?" })).toBeVisible();
   await expect(page.getByRole("complementary").getByRole("navigation").getByRole("link"))
-    .toHaveText(["Mode", "Calendar", "Meditate", "Chat", "Habits", "Notes", "Relationships", "Groups", "Sports day", "Feedback for admin", "Menu"]);
+    .toHaveText(["Mode", "Calendar", "Chat", "Meditate", "Relationships", "Groups", "Tien Len", "Feedback for admin", "Menu"]);
   await page.getByLabel("Account and settings").click();
   await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link")).toHaveText(["Profile", "Privacy", "Settings"]);
   await page.getByRole("group", { name: "Language" }).getByRole("button", { name: "Tiếng Việt" }).click();
@@ -49,7 +49,7 @@ test("in English no screen keeps Vietnamese text of its own, and dates are writt
     ? { id: user.id, display_name: "Vy", username: "vy", bio: "", timezone: "Asia/Ho_Chi_Minh", birthday: null } : [] }));
 
   const left: string[] = [];
-  for (const path of ["/", "/today", "/calendar", "/timetable", "/calendar/requests", "/free-time", "/me/organizer", "/habits", "/notes", "/chat", "/me/friends", "/groups", "/meetups", "/stats", "/notifications", "/me", "/me/privacy", "/me/settings", "/menu"]) {
+  for (const path of ["/", "/mode", "/today", "/calendar", "/timetable", "/calendar/requests", "/free-time", "/me/organizer", "/chat", "/me/friends", "/groups", "/meetups", "/stats", "/notifications", "/me", "/me/privacy", "/me/settings", "/menu"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // Until its data is there a screen says so; wait for that to end.
@@ -71,6 +71,8 @@ test("in English no screen keeps Vietnamese text of its own, and dates are writt
   expect((await texts(page)).filter(text => vietnamese.test(text))).toEqual(["Tiếng Việt"]);
 });
 
+const face = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 test("in English a notification that the database wrote is read in English, and a typed timetable may use English days", async ({ page }) => {
   await english(page);
   await signIn(page);
@@ -80,7 +82,10 @@ test("in English a notification that the database wrote is read in English, and 
     if (url.pathname.endsWith("/notifications") && request.method() === "GET") return route.fulfill({ json: [
       { id: "n1", category: "friend_request", title: "Lời mời kết bạn", body: "Có người muốn kết nối với bạn.", action_path: "/me/friends", read_at: null, created_at: "2026-10-08T03:00:00Z" },
       { id: "n2", category: "meetup_invite", title: "Lời mời hoạt động", body: "Ăn tối cuối tuần", action_path: "/meetups", read_at: null, created_at: "2026-10-08T02:00:00Z" },
-      { id: "n3", category: "chat_message", title: "Tin nhắn mới · Kha", body: "", action_path: "/chat/c1", read_at: null, created_at: "2026-10-08T01:00:00Z" }] });
+      { id: "n3", category: "chat_message", title: "Tin nhắn mới · Kha", body: "", action_path: "/chat/c1", read_at: null, created_at: "2026-10-08T01:00:00Z" },
+      // 0107: a message's notification is who wrote what, with their face; what they typed is never translated.
+      { id: "n4", category: "chat_message", title: "Lớp KTPM", body: "Kha: Đã gửi ảnh", icon: face, action_path: "/chat/c2", read_at: null, created_at: "2026-10-08T00:30:00Z" },
+      { id: "n5", category: "chat_mention", title: "Kha nhắc đến bạn trong Lớp KTPM", body: "Bạn đang gần trường chưa?", icon: face, action_path: "/chat/c2", read_at: null, created_at: "2026-10-08T00:20:00Z" }] });
     if (url.pathname.endsWith("/calendar_events")) {
       if (request.method() === "POST") { stored.push(request.postDataJSON()); return route.fulfill({ status: 201, json: { id: `class-${stored.length}` } }); }
       return route.fulfill({ json: [] });
@@ -92,6 +97,10 @@ test("in English a notification that the database wrote is read in English, and 
   await expect(page.getByRole("button", { name: /^Friend requests\./ })).toContainText("Someone wants to connect with you.");
   await expect(page.getByRole("button", { name: /^Meetup invites\./ })).toContainText("Ăn tối cuối tuần");
   await expect(page.getByRole("button", { name: /^New message · Kha\./ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Lớp KTPM\./ })).toContainText("Kha: Sent a photo");
+  const mention = page.getByRole("button", { name: /^Kha mentioned you in Lớp KTPM\./ });
+  await expect(mention).toContainText("Bạn đang gần trường chưa?");
+  await expect(mention.locator(".inbox-face img")).toHaveAttribute("src", face);
 
   await page.goto("/timetable");
   await page.getByLabel("One class on each line").fill("Mon 07:30-09:45 Data structures @ B1.02\nThursday 13:00-15:15 Discrete maths");

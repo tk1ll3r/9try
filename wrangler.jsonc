@@ -1,5 +1,5 @@
 {
-  // Cloudflare serves the static app and counts requests; the app backend remains Supabase.
+  // Cloudflare serves the static app; the Worker answers /api, /media and the console API. The backend is Supabase.
   // Deploy with `npm run deploy` after `npx wrangler login`.
   "name": "gnouht-together",
   "compatibility_date": "2026-09-01",
@@ -7,25 +7,32 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // Run the small request counter before serving assets. Its durable write is scheduled in the background.
-    "run_worker_first": true,
+    // Only these paths run the Worker. Every static file (scripts, styles, icons, index.html for an app route)
+    // is served by Cloudflare directly, which is free and unmetered, so it never counts against the Worker's
+    // daily request limit.
+    "run_worker_first": ["/api/*", "/media/*", "/crypto/api/*"],
     // The app routes in the browser, so an address such as /calendar is answered with index.html.
     "not_found_handling": "single-page-application"
   },
-  // Photos will be cached in R2 once R2 is enabled in Cloudflare Dashboard.
-  // "r2_buckets": [
-  //   { "binding": "MEDIA", "bucket_name": "gnouht-media" }
-  // ],
+  // Direct Cloudflare R2 media storage (moments, chat, feed, avatars) with $0 egress.
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "gnouht-media" }
+  ],
+  // Hourly sweep of unreferenced R2 media objects reported by public.orphan_r2_media_files().
+  "triggers": {
+    "crons": ["15 * * * *"]
+  },
   "durable_objects": {
     "bindings": [
-      { "name": "PUBLIC_REQUESTS", "class_name": "PublicRequestCounter" },
       { "name": "CRYPTO_GUARD", "class_name": "CryptoGuard" },
       { "name": "CRYPTO_TELEMETRY", "class_name": "CryptoTelemetry" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PublicRequestCounter"] },
-    { "tag": "v2", "new_sqlite_classes": ["CryptoGuard", "CryptoTelemetry"] }
+    { "tag": "v2", "new_sqlite_classes": ["CryptoGuard", "CryptoTelemetry"] },
+    // The request counter of the landing page is gone with static files no longer passing through the Worker.
+    { "tag": "v3", "deleted_classes": ["PublicRequestCounter"] }
   ],
   // Reachable at its own host only, not at a workers.dev address.
   "workers_dev": false,

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, Clock3, Plus, UsersRound, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, memo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
 import { useModule, useUserId } from "../../../kernel/session";
@@ -50,12 +50,14 @@ export function MeetupsPage() {
           {groupId && <p className="text-xs text-[var(--muted)] md:col-span-2">{t("Mọi thành viên của nhóm sẽ được mời.")}</p>}
           <label className="grid gap-1 text-sm font-semibold md:col-span-2">{t("Mô tả (tùy chọn)")}<textarea className="field min-h-24" value={description} onChange={event => setDescription(event.target.value)} placeholder={t("Mô tả ngắn…")} /></label>
           <label className="grid gap-1 text-sm font-semibold">{t("Sức chứa (tùy chọn)")}<input className="field" type="number" min="1" value={capacity} onChange={event => setCapacity(event.target.value)} /></label>
-          <Button type="submit" disabled={pending}><Plus size={17} /> {pending ? t("Đang tạo…") : t("Tạo đề xuất")}</Button>
+          <Button type="submit" className="self-end justify-self-start" disabled={pending}><Plus size={17} /> {pending ? t("Đang tạo…") : t("Tạo đề xuất")}</Button>
         </form>}
       </Card>
 
-      {problem && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{problem} <Button variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>{t("Thử tải lại")}</Button></div>}
-      {list.isPending && <p role="status">{t("Đang tải hoạt động…")}</p>}
+      {problem && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{problem}</span> <Button variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>{t("Thử tải lại")}</Button></div>}
+      {list.isPending && <div role="status" aria-label={t("Đang tải hoạt động…")} className="space-y-4">
+        {[0, 1].map(index => <div key={index} className="skeleton h-32 rounded-[var(--r-lg)] border border-[var(--border)]" />)}
+      </div>}
       <div className="space-y-4">
         {list.isSuccess && !list.data.length && <Card><p className="py-10 text-center text-[var(--muted)]">{t("Chưa có hoạt động nào. Tạo đề xuất để bắt đầu.")}</p></Card>}
         {list.data?.map(item => <MeetupRow key={item.id} item={item} />)}
@@ -65,18 +67,18 @@ export function MeetupsPage() {
 }
 
 /** One meetup in the list: what, when, the user's answer, and the way to its page. */
-function MeetupRow({ item }: { item: MeetupSummary }) {
+const MeetupRow = memo(function MeetupRow({ item }: { item: MeetupSummary }) {
   const meetups = useModule(meetupsModule);
   const userId = useUserId();
   const policy = new MeetupPolicy(item, userId);
   const { run, pending, error } = useAction(meetupsKey);
 
-  return <Card>
-    <Link to={`/meetups/${item.id}`} className="flex items-start gap-3 hover:underline">
+  return <Card className="[content-visibility:auto] [contain-intrinsic-size:auto_156px]">
+    <Link to={`/meetups/${item.id}`} className="flex min-h-11 items-start gap-3 hover:underline">
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           <b className="break-words text-lg">{item.title}</b>
-          <span className="rounded-full bg-[var(--soft)] px-2.5 py-1 text-xs font-bold">{statusLabel[item.status]}</span>
+          <span className="rounded-full border border-[var(--border)] bg-[var(--soft)] px-2.5 py-0.5 text-xs font-bold">{statusLabel[item.status]}</span>
         </span>
         <span className="mt-2 flex flex-wrap gap-3 text-xs font-semibold text-[var(--muted)]">
           <span className="inline-flex items-center gap-1"><Clock3 size={14} /> {item.startAt ? formatTime(item.startAt) : t("Chưa chốt giờ")}</span>
@@ -87,10 +89,10 @@ function MeetupRow({ item }: { item: MeetupSummary }) {
       <ChevronRight size={20} className="mt-1 shrink-0 text-[var(--muted)]" />
     </Link>
     {policy.canRespond && <div className="mt-3 flex flex-wrap gap-2">
-      <Button disabled={pending} aria-pressed={item.rsvp === "going"} variant={item.rsvp === "going" ? "secondary" : "ghost"} aria-label={t("Đi: {0}", item.title)} onClick={() => run(() => meetups.respond(item.id, "going"))}><Check size={16} /> {t("Đi")}</Button>
+      <Button disabled={pending} aria-pressed={item.rsvp === "going"} variant="secondary" aria-label={t("Đi: {0}", item.title)} onClick={() => run(() => meetups.respond(item.id, "going"))}><Check size={16} /> {t("Đi")}</Button>
       <Button disabled={pending} aria-pressed={item.rsvp === "maybe"} variant={item.rsvp === "maybe" ? "secondary" : "ghost"} aria-label={t("Có thể: {0}", item.title)} onClick={() => run(() => meetups.respond(item.id, "maybe"))}>{t("Có thể")}</Button>
       <Button disabled={pending} aria-pressed={item.rsvp === "declined"} variant={item.rsvp === "declined" ? "secondary" : "ghost"} aria-label={t("Không đi: {0}", item.title)} onClick={() => run(() => meetups.respond(item.id, "declined"))}><X size={16} /> {t("Không")}</Button>
     </div>}
-    {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
+    {error && <p role="alert" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
   </Card>;
-}
+});

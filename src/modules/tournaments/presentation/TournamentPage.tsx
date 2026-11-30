@@ -20,18 +20,18 @@ export function TournamentPage() {
   const game = useGame();
   // The admin sees hidden contents only on the desk: here everyone sees the same Hội thao.
   const categories = useMemo(() => (structure.data ?? []).filter(category => category.status !== "hidden"), [structure.data]);
-  const playable = categories.filter(category => category.status !== "coming_soon");
+  const playable = useMemo(() => categories.filter(category => category.status !== "coming_soon"), [categories]);
   const [chosen, setChosen] = useState<string | null>(null);
-  const category = categories.find(item => item.id === chosen) ?? playable[0] ?? categories[0];
+  const category = useMemo(() => categories.find(item => item.id === chosen) ?? playable[0] ?? categories[0], [categories, playable, chosen]);
   const [view, setView] = useState<"bracket" | "schedule">("bracket");
   const [open, setOpen] = useState<number | null>(null);
   const openMatch = category?.matches.find(match => match.number === open) ?? null;
   const gameState = game.data ?? emptyGame;
-  const now = categories.filter(item => item.status !== "coming_soon").flatMap(item => item.matches.flatMap(match => {
+  const now = useMemo(() => playable.flatMap(item => item.matches.flatMap(match => {
     const id = matchId(item.id, match.number);
     const phase = matchPhase(match.state, gameState.markets[id], !!results.map.get(id)?.winner);
     return phase === "live" || phase === "betting" ? [{ category: item, match, phase, mine: !!gameState.markets[id]?.myStake }] : [];
-  })).sort((a, b) => (a.phase === "live" ? 0 : 1) - (b.phase === "live" ? 0 : 1));
+  })).sort((a, b) => (a.phase === "live" ? 0 : 1) - (b.phase === "live" ? 0 : 1)), [playable, gameState.markets, results.map]);
 
   return <div className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -57,16 +57,16 @@ export function TournamentPage() {
 
     <div role="group" aria-label={t("Nội dung")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
       {categories.map(item => <Chip key={item.id} pressed={item.id === category?.id} onClick={() => { setChosen(item.id); setOpen(null); }}
-        className={item.status === "coming_soon" ? "opacity-60" : ""}>
-        {item.name}{item.sport ? <span className="text-[11px] font-medium opacity-70"> · {item.sport}</span> : null}
-        {item.status === "coming_soon" && <span className="rounded-full bg-[var(--surface)] px-1.5 text-[10px] text-[var(--muted)]">{t("Sắp diễn ra")}</span>}
-        {item.status !== "coming_soon" && item.playDate && <span className="text-[10px] opacity-70">{dayLabel(item.playDate)}</span>}
+        className={item.status === "coming_soon" ? "border-dashed" : ""}>
+        {item.name}{item.sport ? <span className="text-xs font-medium text-[var(--muted)]"> · {item.sport}</span> : null}
+        {item.status === "coming_soon" && <span className="rounded-full bg-[var(--surface)] px-1.5 text-xs text-[var(--muted)]">{t("Sắp diễn ra")}</span>}
+        {item.status !== "coming_soon" && item.playDate && <span className="text-xs text-[var(--muted)]">{dayLabel(item.playDate)}</span>}
       </Chip>)}
     </div>
 
     {category && (category.status === "coming_soon"
       ? <section aria-label={category.name} className="grid place-items-center gap-2 rounded-[var(--r-lg)] border border-dashed border-[var(--border)] p-8 text-center">
-        <Hourglass size={28} className="text-[var(--muted)]" />
+        <Hourglass size={28} aria-hidden className="text-[var(--muted)]" />
         <h2 className="font-bold">{t("{0} · Sắp diễn ra", category.name)}</h2>
         <p className="max-w-sm text-sm text-[var(--muted)]">{t("Lịch đấu và cược sẽ mở khi ban tổ chức chốt ngày thi đấu.")}</p>
       </section>
@@ -92,13 +92,13 @@ function NowCard({ category, match, phase, mine, results, onOpen }: {
   category: TournamentCategory; match: TournamentMatch; phase: MatchPhase; mine: boolean; results: ReturnType<typeof useResults>["map"]; onOpen(): void;
 }) {
   return <button type="button" onClick={onOpen}
-    className={`pressable grid w-full gap-1 rounded-[var(--r-md)] border bg-[var(--surface)] p-3 text-left ${phase === "live" ? "border-rose-400" : "border-emerald-400"}`}>
-    <span className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--muted)]">
+    className={`pressable grid w-full gap-1 rounded-[var(--r-md)] border-2 bg-[var(--surface)] p-3 text-left ${phase === "live" ? "border-[var(--danger)]" : "border-[var(--ok)]"}`}>
+    <span className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--muted)]">
       <span className="truncate">{category.name} · {t("Trận {0}", match.number)}</span><PhaseBadge phase={phase} />
     </span>
     <b className="truncate text-sm">{resolveEntrant(match.a, category, results)}</b>
     <b className="truncate text-sm">{resolveEntrant(match.b, category, results)}</b>
-    {phase === "betting" && <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{mine ? t("Bạn đã cược") : t("Chạm để cược")}</span>}
+    {phase === "betting" && <span className="text-xs font-bold text-[var(--ok)]">{mine ? t("Bạn đã cược") : t("Chạm để cược")}</span>}
   </button>;
 }
 
@@ -106,8 +106,8 @@ function NowCard({ category, match, phase, mine, results, onOpen }: {
 function Schedule({ category, results, game, onOpen }: {
   category: TournamentCategory; results: ReturnType<typeof useResults>["map"]; game: typeof emptyGame; onOpen(match: TournamentMatch): void;
 }) {
-  const live = category.matches.filter(match => match.state === "live");
-  const rounds = [...new Map(category.matches.map(match => [match.roundOrder, match.round])).entries()].sort((a, b) => a[0] - b[0]);
+  const live = useMemo(() => category.matches.filter(match => match.state === "live"), [category.matches]);
+  const rounds = useMemo(() => [...new Map(category.matches.map(match => [match.roundOrder, match.round])).entries()].sort((a, b) => a[0] - b[0]), [category.matches]);
   const row = (match: TournamentMatch) => {
     const id = matchId(category.id, match.number);
     const result = results.get(id);
@@ -115,7 +115,7 @@ function Schedule({ category, results, game, onOpen }: {
     const when = match.scheduledAt ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(match.scheduledAt)) : null;
     return <li key={match.number}>
       <button type="button" onClick={() => onOpen(match)} className="pressable grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-3 text-left">
-        <span className="w-10 text-center text-xs font-bold text-[var(--muted)]">{when ?? `#${match.number}`}{match.court ? <span className="block text-[10px]">{match.court}</span> : null}</span>
+        <span className="min-w-10 text-center text-xs font-bold text-[var(--muted)]">{when ?? `#${match.number}`}{match.court ? <span className="block text-xs">{match.court}</span> : null}</span>
         <span className="min-w-0">
           <b className={`block truncate text-sm ${result?.winner === "a" ? "text-[var(--accent)]" : ""}`}>{resolveEntrant(match.a, category, results)}</b>
           <b className={`block truncate text-sm ${result?.winner === "b" ? "text-[var(--accent)]" : ""}`}>{resolveEntrant(match.b, category, results)}</b>
@@ -125,18 +125,19 @@ function Schedule({ category, results, game, onOpen }: {
     </li>;
   };
   return <div className="space-y-4">
-    {live.length > 0 && <section aria-label={t("Đang đấu")}><h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-600"><span className="live-dot" />{t("Đang đấu")}</h3><ul className="space-y-2">{live.map(row)}</ul></section>}
+    {live.length > 0 && <section aria-label={t("Đang đấu")}><h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--danger)]"><span className="live-dot" aria-hidden />{t("Đang đấu")}</h3><ul className="space-y-2">{live.map(row)}</ul></section>}
     {rounds.map(([order, name]) => <section key={order} aria-label={name}>
-      <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]"><CalendarClock size={14} />{name}</h3>
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]"><CalendarClock size={14} aria-hidden />{name}</h3>
       <ul className="space-y-2">{category.matches.filter(match => match.roundOrder === order).map(row)}</ul>
     </section>)}
   </div>;
 }
 
 function Pool({ category, poolId, results }: { category: TournamentCategory; poolId: string; results: ReturnType<typeof useResults>["map"] }) {
+  const standings = useMemo(() => poolStandings(category, poolId, results), [category, poolId, results]);
   return <section aria-label={t("Bảng {0}", poolId)} className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-3">
     <h3 className="mb-2 text-sm font-bold">{t("Bảng {0}", poolId)}</h3>
-    <ol className="space-y-1 text-sm">{poolStandings(category, poolId, results).map((row, index) => <li key={row.name} className="flex justify-between gap-2">
+    <ol className="space-y-1 text-sm">{standings.map((row, index) => <li key={row.name} className="flex justify-between gap-2">
       <span className="truncate"><span className="mr-2 font-bold text-[var(--muted)]">{index + 1}</span>{row.name}</span>
       <span className="tabular-nums text-[var(--muted)]">{t("{0} thắng · {1} trận", row.wins, row.played)}</span>
     </li>)}</ol>

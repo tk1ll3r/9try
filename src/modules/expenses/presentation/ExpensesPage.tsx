@@ -56,25 +56,40 @@ function Entries({ ledger }: { ledger: Ledger }) {
     run(() => repository.deleteExpense(expense.id), () => setNotice(t("Đã xóa khoản chi.")));
   }
 
-  const shown = useMemo(() => filterExpenses(ledger.expenses, filter), [ledger.expenses, filter]);
+  const { shown, byDay, ids, categoryById, outingById } = useMemo(() => {
+    const filteredList = filterExpenses(ledger.expenses, filter);
+    const grouped = new Map<string, Expense[]>();
+    for (const expense of filteredList) {
+      let list = grouped.get(expense.spentOn);
+      if (!list) {
+        list = [];
+        grouped.set(expense.spentOn, list);
+      }
+      list.push(expense);
+    }
+    return {
+      shown: filteredList,
+      byDay: grouped,
+      ids: book.participants.map(person => person.id),
+      categoryById: new Map(book.categories.map(item => [item.id, item])),
+      outingById: new Map(book.outings.map(item => [item.id, item])),
+    };
+  }, [ledger.expenses, filter, book.participants, book.categories, book.outings]);
   const filtered = Object.values(filter).some(Boolean);
-  const byDay = new Map<string, Expense[]>();
-  for (const expense of shown) byDay.set(expense.spentOn, [...(byDay.get(expense.spentOn) ?? []), expense]);
-  const ids = book.participants.map(person => person.id);
   const pick = (key: keyof ExpenseFilter) => (event: { target: { value: string } }) => setFilter({ ...filter, [key]: event.target.value || undefined });
 
   return <>
-    {notice && <div role="status" className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{notice}</div>}
+    {notice && <div role="status" className="rounded-2xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-bg)] p-4 text-sm font-semibold text-[var(--ok)]">{notice}</div>}
     <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         {writer ? <Card title={t("Thêm khoản chi")}>
           <ExpenseForm key={added} book={book} today={today} pending={pending} error={editOpen ? "" : error} onSave={save} />
-        </Card> : <p className="flex items-center gap-2 rounded-2xl bg-[var(--soft)] p-4 text-sm leading-6"><Eye size={17} className="shrink-0 text-[var(--muted)]" /> {t("Bạn xem được sổ này. Việc nhập khoản chi là của chủ sổ và những người được nhập.")}</p>}
+        </Card> : <p className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 text-sm leading-6"><Eye size={17} className="shrink-0 text-[var(--muted)]" /> {t("Bạn xem được sổ này. Việc nhập khoản chi là của chủ sổ và những người được nhập.")}</p>}
         <BalanceCard ledger={ledger} />
       </div>
 
       <Card title={filtered ? t("Đang lọc · {0} khoản · {1}", shown.length, money(totals(shown).total)) : t("Mọi khoản chi · {0}", ledger.expenses.length)}
-        action={filtered ? <Button variant="ghost" className="min-h-9 px-3 py-1.5" onClick={() => setFilter({})}>{t("Bỏ lọc")}</Button> : undefined}>
+        action={filtered ? <Button variant="ghost" className="min-h-11 px-3 py-1.5" onClick={() => setFilter({})}>{t("Bỏ lọc")}</Button> : undefined}>
         <div role="group" aria-label={t("Lọc khoản chi")} className="grid grid-cols-2 gap-2 lg:grid-cols-5">
           <label className="grid gap-1 text-xs font-semibold text-[var(--muted)]">{t("Từ ngày")}<input className="field min-w-0 text-sm" type="date" value={filter.from ?? ""} onChange={pick("from")} /></label>
           <label className="grid gap-1 text-xs font-semibold text-[var(--muted)]">{t("Đến ngày")}<input className="field min-w-0 text-sm" type="date" value={filter.to ?? ""} onChange={pick("to")} /></label>
@@ -91,13 +106,13 @@ function Entries({ ledger }: { ledger: Ledger }) {
           {[...byDay].map(([day, expenses]) => <section key={day} aria-label={dayTitle(day)}>
             <h3 className="mb-1.5 flex items-baseline justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]"><span>{day === today ? t("Hôm nay") : dayTitle(day)}</span><span className="tabular-nums">{money(expenses.reduce((sum, expense) => sum + expense.amount, 0))}</span></h3>
             <ul className="space-y-1.5">{expenses.map(expense => {
-              const category = book.categories.find(item => item.id === expense.categoryId);
-              const outing = book.outings.find(item => item.id === expense.outingId);
+              const category = expense.categoryId ? categoryById.get(expense.categoryId) : undefined;
+              const outing = expense.outingId ? outingById.get(expense.outingId) : undefined;
               const Icon = categoryIcon(category?.icon);
               const { mode, sharers } = divisionOf(expense, ids);
               const title = expense.note || category?.name || t("Khoản chi");
               const line = <>
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--surface)]"><Icon size={18} /></span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)]"><Icon size={18} /></span>
                 <span className="min-w-0 flex-1">
                   <b className="block truncate">{title}</b>
                   <span className="block truncate text-xs text-[var(--muted)]">{[t("{0} trả", name(expense.payerId)), mode === "payer" ? t("của riêng {0}", name(expense.payerId)) : mode === "custom" ? t("tự chia") : sharers.length < ids.length ? t("chia cho {0}", sharers.map(name).join(", ")) : "", outing?.title, expense.note && category?.name].filter(Boolean).join(" · ")}</span>
@@ -105,14 +120,14 @@ function Entries({ ledger }: { ledger: Ledger }) {
                 <b className="shrink-0 tabular-nums">{money(expense.amount)}</b>
               </>;
               // An entry the reader may not change is read, not pressed.
-              return <li key={expense.id} className="flex items-center gap-2 rounded-2xl bg-[var(--soft)] p-2">
+              return <li key={expense.id} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-2">
                 {mayChange(expense) ? <>
-                  <button type="button" aria-label={t("Sửa khoản chi: {0}, {1}", title, money(expense.amount))} onClick={() => { setEditing(expense); setEditOpen(true); }} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left">{line}</button>
+                  <button type="button" aria-label={t("Sửa khoản chi: {0}, {1}", title, money(expense.amount))} onClick={() => { setEditing(expense); setEditOpen(true); }} className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left">{line}</button>
                   <MoreMenu label={t("Thao tác với khoản chi: {0}", title)}>
                     <button type="button" onClick={() => { setEditing(expense); setEditOpen(true); }}><Pencil size={16} /> {t("Sửa")}</button>
                     <button type="button" className="text-[var(--danger)]" disabled={pending} onClick={() => void remove(expense)}><Trash2 size={16} /> {t("Xóa")}</button>
                   </MoreMenu>
-                </> : <div className="flex min-w-0 flex-1 items-center gap-3 p-1 pr-3">{line}</div>}
+                </> : <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3 p-1 pr-3">{line}</div>}
               </li>;
             })}</ul>
           </section>)}

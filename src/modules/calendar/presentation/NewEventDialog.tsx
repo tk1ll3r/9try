@@ -17,7 +17,7 @@ import { locale, t } from "../../../kernel/i18n";
 
 /** How long a repeating event runs when nothing else is said, in months. */
 const usualRun: Record<RecurrenceRule, number> = { daily: 1, weekly: 4, monthly: 12 };
-const chip = (on: boolean) => `min-h-11 shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors duration-200 ${on ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--soft)] text-[var(--muted)]"}`;
+const chip = (on: boolean) => `pressable min-h-11 shrink-0 rounded-full border-2 px-3.5 text-sm font-semibold transition-colors duration-200 ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"}`;
 
 // The friends and places of the last events, kept on this device. They are offered first and never
 // chosen for the person: a new event is private until they say otherwise.
@@ -149,7 +149,7 @@ export function NewEventDialog({ open, onOpenChange, at, onCreated }: {
           <input className="field" type="datetime-local" required value={start} onChange={event => moveStart(event.target.value)} />
         </label>}
         {!allDay && <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={t("Kéo dài")} className="flex gap-2">
+          <div role="group" aria-label={t("Kéo dài")} className="flex flex-wrap gap-2">
             {quickDurations.map(([value, label]) => <button key={value} type="button" aria-pressed={minutes === value} onClick={() => start && setEnd(shiftMinutes(start, value))} className={chip(minutes === value)}>{label}</button>)}
           </div>
           {endTime && <p className="text-sm text-[var(--muted)]">{t("đến {0}", endTime)}</p>}
@@ -159,12 +159,12 @@ export function NewEventDialog({ open, onOpenChange, at, onCreated }: {
       {(audience.visibility === "only_me" || audience.visibility === "selected_friends") && friends.length > 0
         && <PeoplePicker legend={t("Với ai? (tùy chọn)")} value={audience.userIds} onChange={pickPeople} first={used.people} />}
 
-      <div className="rounded-2xl bg-[var(--soft)]">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--soft)]">
         <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-sm font-semibold">
           {t("Tùy chọn khác")} <ChevronDown size={17} className={`transition-transform duration-200 ${more ? "rotate-180" : ""}`} />
         </button>
         {more && <div className="grid gap-3 px-3 pb-3 md:grid-cols-2">
-          <label className="flex min-h-11 items-center gap-3 rounded-2xl bg-[var(--surface)] px-3 text-sm font-semibold md:col-span-2">
+          <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold md:col-span-2">
             <input type="checkbox" className="size-4" checked={allDay} onChange={event => switchAllDay(event.target.checked)} /> {t("Cả ngày")}
           </label>
           {allDay && <label className="grid gap-1 text-sm font-semibold">{t("Ngày bắt đầu")}
@@ -193,7 +193,7 @@ export function NewEventDialog({ open, onOpenChange, at, onCreated }: {
         </div>}
       </div>
 
-      {(problem || error) && <p role="alert" className="text-sm leading-6 text-[var(--danger)]">{problem || error}</p>}
+      {(problem || error) && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold leading-6 text-[var(--danger)]">{problem || error}</p>}
       <div className="grid gap-2">
         <p role="status" aria-label={t("Ai thấy sự kiện này")} className="text-sm leading-6 text-[var(--muted)]">{seenBy}</p>
         <Button type="submit" className="w-full" disabled={pending}><CalendarPlus size={17} /> {pending ? t("Đang lưu…") : t("Thêm vào lịch")}</Button>

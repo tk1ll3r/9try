@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, Download, FileUp, Link2 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { localDateKey } from "../../../kernel/dates";
 import { errorMessage } from "../../../kernel/errors";
@@ -99,6 +99,8 @@ export function CalendarPage() {
     } catch (cause) { setProblem(errorMessage(cause, t("Chưa xuất được lịch. Hãy thử lại."))); }
   }
 
+  const handleRange = useCallback((from: string, until: string) => setRange([from, until]), []);
+  const handleAdd = useCallback((onDay: string, time?: string) => add({ day: onDay, time }), []);
   const failed = problem || (shown.isError ? errorMessage(shown.error, t("Chưa tải được lịch.")) : "");
   return <div className="space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -106,7 +108,7 @@ export function CalendarPage() {
         <p className="text-sm font-semibold text-[var(--muted)]">{dayTitle(today)}</p>
         <h1 className="mt-1 text-4xl font-black tracking-[-.045em]">{t("Lịch")}</h1>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-2">
         <Button id="create-event-trigger" onClick={() => add({ day })}><CalendarPlus size={17} /> {t("Thêm sự kiện")}</Button>
         <MoreMenu label={t("Nhập, xuất và liên kết lịch")}>
           <button type="button" onClick={() => setExtra(extra === "import" ? "" : "import")}><FileUp size={17} /> {extra === "import" ? t("Ẩn nhập lịch .ics") : t("Nhập lịch .ics")}</button>
@@ -116,13 +118,13 @@ export function CalendarPage() {
       </div>
     </header>
 
-    {failed && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{failed}{shown.isError && <> <Button variant="ghost" disabled={shown.isFetching} onClick={() => void shown.refetch()}>{t("Thử tải lại")}</Button></>}</div>}
-    {notice && <div role="status" className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{notice}</div>}
+    {failed && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{failed}</span>{shown.isError && <Button variant="ghost" disabled={shown.isFetching} onClick={() => void shown.refetch()}>{t("Thử tải lại")}</Button>}</div>}
+    {notice && <div role="status" className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 text-sm font-semibold">{notice}</div>}
 
-    {extra === "import" && <Suspense fallback={<p role="status">{t("Đang tải công cụ nhập lịch…")}</p>}><IcsImportCard onImported={() => queries.invalidateQueries({ queryKey: calendarKey })} /></Suspense>}
+    {extra === "import" && <Suspense fallback={<div role="status" aria-label={t("Đang tải công cụ nhập lịch…")} className="skeleton h-40 rounded-[var(--r-lg)] border border-[var(--border)]" />}><IcsImportCard onImported={() => queries.invalidateQueries({ queryKey: calendarKey })} /></Suspense>}
     {extra === "feed" && <CalendarFeedCard />}
 
-    <CalendarBoard entries={shown.data?.entries ?? []} day={day} onDay={setDay} onRange={(from, until) => setRange([from, until])} onOpen={open} onAdd={(onDay, time) => add({ day: onDay, time })} />
+    <CalendarBoard entries={shown.data?.entries ?? []} day={day} onDay={setDay} onRange={handleRange} onOpen={open} onAdd={handleAdd} />
 
     <NewEventDialog open={addOpen} onOpenChange={setAddOpen} at={adding} onCreated={setDay} />
     {selected && <EventDialog key={opened} occurrence={selected} open={editOpen} onOpenChange={setEditOpen} onDone={setNotice} onDuplicate={() => duplicate(selected)} />}

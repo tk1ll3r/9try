@@ -1,16 +1,17 @@
 import { Network, Users } from "lucide-react";
+import { t } from "../../kernel/i18n";
 import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
+import { lazyService } from "../../kernel/lazyService";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import type { FriendRepository } from "./domain/Friend";
-import { SupabaseFriendRepository } from "./infrastructure/SupabaseFriendRepository";
-import { t } from "../../kernel/i18n";
+
 const FriendRequestsCard = lazyPart(() => import("./presentation/FriendRequestsCard").then(m => m.FriendRequestsCard));
 const FriendsPrivacy = lazyPart(() => import("./presentation/FriendsPrivacy").then(m => m.FriendsPrivacy));
 
 export const friendsModule: FeatureModule<FriendRepository> = {
   id: "friends",
-  create: () => new SupabaseFriendRepository(requireSupabase()),
+  create: () => lazyService(() => import("./infrastructure/SupabaseFriendRepository").then(m => new m.SupabaseFriendRepository(requireSupabase()))),
   privacy: FriendsPrivacy,
   today: { order: 5, card: FriendRequestsCard },
   searchItems: async friends => (await friends.list()).filter(friend => friend.status === "accepted")

@@ -16,6 +16,6 @@ export function SettingsPage() {
       <div className="max-w-md"><ThemeSwitch /></div>
       <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{t("“Tự động” đổi sáng, tối theo điện thoại hoặc máy tính của bạn. Lựa chọn được nhớ trên thiết bị này.")}</p>
     </Card>
-    {modules.map(({ id, settings: Section }) => Section && <Suspense key={id} fallback={<div className="skeleton h-24" />}><Section /></Suspense>)}
+    {modules.map(({ id, settings: Section }) => Section && <Suspense key={id} fallback={<div role="status" aria-label={t("Đang tải…")} className="skeleton h-24 rounded-[var(--r-lg)] border border-[var(--border)]" />}><Section /></Suspense>)}
   </div>;
 }

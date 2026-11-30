@@ -1,13 +1,14 @@
 import { Bell } from "lucide-react";
+import { t } from "../../kernel/i18n";
 import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
+import { lazyService } from "../../kernel/lazyService";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import type { NotificationRepository } from "./domain/Notification";
-import { PushData } from "./infrastructure/PushData";
-import { SupabaseNotificationRepository } from "./infrastructure/SupabaseNotificationRepository";
+import type { PushData } from "./infrastructure/PushData";
 import { PushSync } from "./presentation/PushSync";
 import { UnreadBadge } from "./presentation/UnreadBadge";
-import { t } from "../../kernel/i18n";
+
 const NotificationSettings = lazyPart(() => import("./presentation/NotificationSettings").then(m => m.NotificationSettings));
 
 export interface NotificationServices {
@@ -17,10 +18,23 @@ export interface NotificationServices {
 
 export const notificationsModule: FeatureModule<NotificationServices> = {
   id: "notifications",
-  create: ({ userId }) => ({
-    inbox: new SupabaseNotificationRepository(requireSupabase(), userId),
-    push: new PushData(requireSupabase(), userId),
-  }),
+  create: ({ userId }) => {
+    const inbox = lazyService<NotificationRepository>(() =>
+      import("./infrastructure/SupabaseNotificationRepository").then(m => new m.SupabaseNotificationRepository(requireSupabase(), userId)),
+    );
+    const pushAsync = lazyService<PushData>(() =>
+      import("./infrastructure/PushData").then(m => new m.PushData(requireSupabase(), userId)),
+    );
+    // Keep the two synchronous browser/build checks inline so PushData itself loads only when needed.
+    const push = new Proxy(pushAsync, {
+      get(target, key, receiver) {
+        if (key === "supported") return () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+        if (key === "configured") return () => Boolean(import.meta.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY);
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    return { inbox, push };
+  },
   navigation: [{ tab: "inbox", to: "/notifications", label: t("Thông báo"), icon: Bell, order: 10, badge: UnreadBadge }],
   settings: NotificationSettings,
   indicator: PushSync,

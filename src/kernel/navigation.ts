@@ -9,7 +9,7 @@ const sections: readonly { label: string; tabs: readonly NavTab[] }[] = [
   { label: t("Của bạn"), tabs: ["stats"] },
 ];
 
-/** The five screens of a phone's bottom bar, in order. */
+/** The screens of a phone's bottom bar, in order. The photo control in the middle is not one of them. */
 export const primaryScreens = (navigation: readonly NavContribution[]) =>
   navigation.filter(item => item.primary !== undefined).sort((a, b) => a.primary! - b.primary!);
 

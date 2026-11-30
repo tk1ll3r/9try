@@ -4,7 +4,7 @@ Watch Supabase database compute/storage, Realtime connections/messages, Storage/
 
 Record actual production plan quotas in the runbook before launch; service limits change over time.
 
-The public request total runs the Cloudflare Worker before each app-host request and schedules one SQLite Durable Object increment in the background. The recorded app-host baseline averages about 5,500 requests/day since first deploy; this is below Cloudflare's published 100,000/day Free limits for Workers and Durable Objects. Watch these quotas if traffic grows, because worker-first static requests invoke the Worker and can be limited like other Worker requests. See [Workers asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) and [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+Since 0119 (prepared 2026-11-30) the Worker runs first only for `/api/*`, `/media/*` and `/crypto/api/*` (`run_worker_first` in `wrangler.jsonc`). Static files and SPA routes are served by Cloudflare's asset layer without invoking the Worker. The public request total and its Durable Object are gone (wrangler migration `v3` deletes `PublicRequestCounter`); the landing page shows activity by hour from the database instead. Media (`/media/*`), music search (`/api/music`) and CSP reports (`/api/csp-report`) still count against the Workers Free limit of 100,000 requests a day. See [Workers asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). When to move to paid plans: `docs/launch-plan.md`.
 
 ## Stored files
 

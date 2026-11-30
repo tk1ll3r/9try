@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn, user } from "./signedIn";
 
+// Hội thao is hidden from the app since 2026-11-19 (src/app/modules.ts). These tests come back with it.
+test.skip(true, "Hội thao is hidden (src/app/modules.ts)");
+
 const lan = "33333333-3333-4333-8333-333333333333";
 const P = (name: string) => ({ kind: "player", name });
 const structure = [

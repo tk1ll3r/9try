@@ -1,16 +1,17 @@
 import { CalendarSearch, PartyPopper } from "lucide-react";
+import { t } from "../../kernel/i18n";
 import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
+import { lazyService } from "../../kernel/lazyService";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
 import { type MeetupRepository } from "./domain/Meetup";
-import { SupabaseMeetupRepository } from "./infrastructure/SupabaseMeetupRepository";
-import { t } from "../../kernel/i18n";
+
 const MeetupStatsCard = lazyPart(() => import("./presentation/MeetupStatsCard").then(m => m.MeetupStatsCard));
 const MeetupInvitesCard = lazyPart(() => import("./presentation/MeetupInvitesCard").then(m => m.MeetupInvitesCard));
 
 export const meetupsModule: FeatureModule<MeetupRepository> = {
   id: "meetups",
-  create: ({ userId }) => new SupabaseMeetupRepository(requireSupabase(), userId),
+  create: ({ userId }) => lazyService(() => import("./infrastructure/SupabaseMeetupRepository").then(m => new m.SupabaseMeetupRepository(requireSupabase(), userId))),
   today: { order: 6, card: MeetupInvitesCard },
   stats: { order: 60, card: MeetupStatsCard },
   navigation: [

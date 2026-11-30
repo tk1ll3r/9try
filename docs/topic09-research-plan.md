@@ -6,6 +6,73 @@ Working title: **Cloud Gateway SIEM and Cryptographic Trust Architecture**
 
 This plan expands the Topic 09 proposal in `Topic_09_Cloud_Gateway_SIEM_Cryptographic_Trust_Architecture_Revised.docx`. It records the research questions, the current repository baseline, the implementation delivered in this workspace, and a staged path to a defensible evaluation.
 
+The Vietnamese NT219 report follows one admin request through all ten course stages. The console presents the same document under Report at `/crypto/workflow`, where each requirement ID opens its evidence. [NT219 course report](nt219-workflow.md)
+
+## 0. Status on 2026-11-18
+
+What exists now, and the answers the measurements give. Every number below comes from a recorded run; the
+full tables, settings and limits of each run are in [`evidence/topic09-lab-results.md`](evidence/topic09-lab-results.md)
+(generated from the run files), and the operating procedures in [`topic09-runbook.md`](topic09-runbook.md).
+
+**Delivered.** The CryptoTrust gateway as a policy enforcement point with six named steps (guard → token →
+proof → quota → policy → backend), a flood guard that refuses before any signature check, a key store with
+rotation (ES256/EdDSA) and a published JWKS, a policy decision function with three modes, a sandbox for
+experiments, and account administration for the admin role. The console gains Request Studio (24 request
+variants), DDoS Shield (bounded flood), Keys, Guard, Accounts and Experiments (runs, CSV/JSON export, an
+evidence bundle with the traceability matrix and the brief's checklist). Nine lab experiments run from one
+command (`npm run lab:topic09:experiment -- all --reps=30`) and record runs in the same shape as the console.
+
+**Added on 2026-11-18 (product side of F5/F6).** What the console showed before was partly seeded; now each
+part runs on the product:
+- *Runtime detection* — rules H1–H13 over the gateway's own log, swept every minute while a console is open,
+  recorded once per fingerprint, each detection mapped to ATT&CK/OWASP and actionable (block the caller, close
+  with a note). The local gateway check misuses the gateway and requires one sweep to match H1, H3, H4, H5,
+  H11, H12, H13 and a second to record nothing again (35/35 checks); console experiment F6 does the same
+  for H11/H13 and passes 4/4.
+- *Signed audit batches* — the E7 result (a hash chain alone can be rewritten end to end) applied: runs of
+  chained events are sealed under an RFC 6962 Merkle root signed by an audit key held in the gateway's key
+  store, never in the database. Replacing one stored event hash makes the batch fail on its root and raises
+  H6; restoring it passes again (gateway check `audit.changed_hash_detected`). The Merkle code matches the
+  Certificate Transparency test vectors.
+- *No path around the gateway* — with attestation on, a direct database call with a live admin session is
+  refused (403) and the same call through the gateway passes (`attestation.no_bypass`); every chained event
+  carries the gateway request id, and rule H10 compares the two logs.
+- *Key lifecycle* — retire a key before its overlap ends (its token is refused at once with `unknown_kid`),
+  end every other admin session, and record an evidence bundle's SHA-256 in the chain.
+
+**RQ1 — sender constraint.** A stolen token was accepted in 120 of 120 attempts under bearer and in 0 of 120
+under DPoP, certificate-bound (RFC 8705) and both (E2-cert; four kinds of theft, 30 repetitions). At a TLS 1.3
+resource server with a reused connection, the median round trip was 0.39 ms bearer, 0.44 ms certificate-bound,
+0.82 ms DPoP and 0.88 ms both, over 10,200 requests per mode: the proof costs the client a signature and the
+server a verification and a replay lookup per request, while the certificate binding is checked once per
+connection. A new mutual-TLS connection cost 8.0 ms against 1.3 ms on a reused one (E5).
+
+**RQ2 — fine-grained authorization.** For three people, five objects and three policy modes, a role-only
+gateway let through every request for another person's object; the resource server refused all of them, so the
+final answer was right in every mode (E8, console). The attribute rule stopped requests from another zone; the
+relationship rule moved every refusal to the gateway. Gateway allow does not replace the backend's object check.
+OPA and the in-process rules gave the intended answer in 8 of 8 policy cases (E3).
+
+**RQ3 — detection.** On the development corpus the ten hunts reached macro precision 0.90, recall 1.00, F1 0.92
+(240 events). On five held-out CTGAN corpora (500 events) recall stayed 1.00 but precision fell to 0.62
+(F1 0.72): single-field hunts flag generated rows whose fields resemble another attack, and H03/H10 overlap by
+design. Telemetry integrity (E7): a sequence counter detects deletion, reordering and insertion but not a
+changed field; an unkeyed hash chain detects every local change but not a consistent rewrite; a keyed chain and
+Ed25519-signed batches detect all seven tamperings, for about 2–3 µs and 85 bytes per event.
+
+**RQ4 — where the time goes.** In Node's OpenSSL, verification took a median of 1.5 µs (HS256), 16 µs (RS256),
+56 µs (ES256) and 74 µs (EdDSA); RSA signing 432 µs (E1-cycles). A policy decision took about 1 µs in process
+and 1.0 ms from OPA over loopback HTTP (E3); a Vault Transit signature 0.93 ms against 27 µs with a software key
+(E6). For RFC 9421 the signature dominates small bodies (Ed25519 verify 107 µs at 256 B) and the SHA-256 digest
+large ones (862 µs at 1 MiB, E4). Hardware cycle counts were not readable on this host
+(`perf_event_paranoid = 4`); the runs record them as unavailable.
+
+**Fail-closed.** With the policy service, the authorization bridge or the workload stopped, the lab path refused
+(403/503) and served again within about half a second of the restart; an unreachable or late PDP is a refusal
+(E3, E11). Two availability trade-offs are recorded rather than hidden: a token issued before the identity
+provider went down keeps working on cached keys, and a stopped telemetry sink drops events without holding
+requests.
+
 ## 1. Research goal
 
 Build and evaluate a cloud gateway that combines user identity, sender-constrained access, workload identity, fine-grained authorization, key management, and SIEM detection. The graduate contribution should be a reproducible comparison of the trust controls and their operational cost across multiple request profiles and attack scenarios.
@@ -39,12 +106,12 @@ The revised topic defines six implementation tracks. The local work is a startin
 
 | Topic track | Current repository/lab evidence | Graduate reinforcement and exit evidence |
 | --- | --- | --- |
-| A — North–south API access | Keycloak RS256 tokens pass through Envoy and JWT/OPA authorization. `topic09-pkce` is a public client with S256 required and direct grants disabled; Alice is allowed and Bob is denied through the same policy. Redirect, state, and verifier negatives are recorded. The direct-access-grant client remains a separate automation baseline. | Compare bearer, DPoP, certificate-bound token, and combined modes using the same issuer/resource/policy. Add replay and binding-mismatch evidence. |
-| B — East–west workload trust | The default Envoy profile uses a static certificate. The optional SPIRE profile uses a join-token-attested local agent, Unix UID/path selectors, SDS, and an automatically renewed SVID; both fixtures accepted the SPIRE-issued SPIFFE identity over mTLS. | Repeat randomized static/dynamic runs with confidence intervals; add a second trust domain, cloud node attestation, and dynamically issued fixture server certificates. |
-| C — Fine-grained authorization | OPA combines role, owner, zone, and relationship inputs before the mock service route is allowed. | Add policy tests and a real resource-server object/property check. Demonstrate that gateway allow does not replace application business authorization. Compare RBAC, RBAC+ABAC, and RBAC+ABAC+relationship policies. |
-| D — End-to-end request integrity | No HTTP Message Signature or Content-Digest profile is implemented. | Add RFC 9421/RFC 9530 only if the threat model needs integrity across intermediaries; otherwise document why TLS and the selected sender constraint cover the tested path. Do not invent a custom canonicalization format. |
-| E — SIEM cryptographic evidence | Sanitized local events flow through Vector to OpenSearch. The local intake uses a disposable bearer token over an internal Docker HTTP network; it does not demonstrate authenticated TLS/mTLS or cryptographic event origin. The app's database hash chain is separate from the research index. | Add authenticated TLS/mTLS ingestion, producer/source provenance, bounded lag and loss measurements, and tamper/gap checks. Evaluate batch signatures or a chain for critical events; keep secrets and raw tokens out of telemetry. |
-| F — Crypto-agility | The local IdP fixture uses RS256; CryptoTrust's admin proof/key path is separately ES256. | Version algorithm/key policy, exercise overlap and rotation, and compare supported algorithms under one protocol. Treat post-quantum algorithms as a separately labeled exploratory profile, not an implemented feature. |
+| A — North–south API access | E2-cert compares bearer, DPoP, certificate-bound and both at one TLS 1.3 resource server (0 of 120 thefts accepted under any binding). Keycloak RS256 tokens pass through Envoy and JWT/OPA authorization. `topic09-pkce` is a public client with S256 required and direct grants disabled; Alice is allowed and Bob is denied through the same policy. Redirect, state, and verifier negatives are recorded. The direct-access-grant client remains a separate automation baseline. | Compare bearer, DPoP, certificate-bound token, and combined modes using the same issuer/resource/policy. Add replay and binding-mismatch evidence. |
+| B — East–west workload trust | E5: the workload accepts only the gateway SPIFFE id from the lab CA, a SPIRE-minted SVID until it expires, and refuses other CAs, other ids and expired certificates. The default Envoy profile uses a static certificate. The optional SPIRE profile uses a join-token-attested local agent, Unix UID/path selectors, SDS, and an automatically renewed SVID; both fixtures accepted the SPIRE-issued SPIFFE identity over mTLS. | Repeat randomized static/dynamic runs with confidence intervals; add a second trust domain, cloud node attestation, and dynamically issued fixture server certificates. |
+| C — Fine-grained authorization | E3 and E8 compare in-process and OPA decisions and the three policy modes against the backend check. OPA combines role, owner, zone, and relationship inputs before the mock service route is allowed. | Add policy tests and a real resource-server object/property check. Demonstrate that gateway allow does not replace application business authorization. Compare RBAC, RBAC+ABAC, and RBAC+ABAC+relationship policies. |
+| D — End-to-end request integrity | RFC 9421 signatures over method, target, content type and an RFC 9530 Content-Digest; reproduces the RFC 9421 B.2.6 Ed25519 vector and the RFC 9530 example (E4). Twelve tampering cases behave as expected. | Enforce it at a gateway that terminates TLS between hops; it is measured, not enforced, on the product Worker. |
+| E — SIEM cryptographic evidence | E7 compares sequence numbers, an unkeyed chain, a keyed chain and Ed25519-signed batches against seven tamperings; E12 scores the ten hunts on development and held-out corpora. Sanitized local events flow through Vector to OpenSearch. The local intake uses a disposable bearer token over an internal Docker HTTP network; it does not demonstrate authenticated TLS/mTLS or cryptographic event origin. The app's database hash chain is separate from the research index. | Add authenticated TLS/mTLS ingestion, producer/source provenance, bounded lag and loss measurements, and tamper/gap checks. Evaluate batch signatures or a chain for critical events; keep secrets and raw tokens out of telemetry. |
+| F — Crypto-agility | The gateway key store holds ES256 and EdDSA keys; the algorithm belongs to the key id; rotation with overlap is measured in the console (E9) and the gateway check. E1/E1-cycles compare HS256, ES256, EdDSA and RS256. | A post-quantum profile needs a runtime that exposes ML-DSA (Node 22 does not). |
 
 The source topic's R1–R20 references are mapped to implementation decisions in Sections 4, 6, 8, and 9. External security datasets are optional context for detection methods; they do not replace a cloud-gateway corpus with matching identity, policy, and request semantics.
 
@@ -180,6 +247,41 @@ The implemented seed is designed to exercise these ten independent query conditi
 | LAB-H10 | Burst of invalid token signatures | Authentication abuse and rate control |
 
 These seed rules provide a starter catalog, not final detection coverage. For the final study, each rule needs a hypothesis, field provenance, threshold rationale, expected false-positive sources, ATT&CK/OWASP mapping when supportable, and held-out evaluation results.
+
+### Threat mapping (OWASP API Security 2023, MITRE ATT&CK)
+
+A mapping is listed only where the recorded fields support it: the hunt or test names the observable that
+carries the evidence.
+
+| Hunt / test | Observable evidence | OWASP API 2023 | ATT&CK (Enterprise, cloud) |
+| --- | --- | --- | --- |
+| LAB-H01, `proof.replay`, E2/E2-cert thefts | reused proof `jti`; token presented without its key or certificate | API2 Broken Authentication | T1528 Steal Application Access Token → T1550.001 Use Alternate Authentication Material: Application Access Token |
+| LAB-H02, `proof.wrong_key` | `cnf` binding mismatch | API2 | T1550.001 |
+| LAB-H03, token variants (`alg` none/HS256, unknown `kid`, bad signature) | `alg`, `kid`, `signature_status` | API2, API8 Security Misconfiguration | — (a forgery attempt; no technique is claimed) |
+| LAB-H04 | `credential_change = role_escalation` | API5 Broken Function Level Authorization | T1098 Account Manipulation |
+| LAB-H05, `policy.bola_*`, E8 | repeated object-level denials across distinct `object_ref_hash` | API1 Broken Object Level Authorization | — |
+| `policy.function` | role refused for a write | API5 | — |
+| LAB-H06, E5 | `mtls_peer_rejected`, unknown workload identity | API8 | — |
+| LAB-H07, E6 | KMS operation denied by policy | API8 | — |
+| LAB-H08 | role assumed outside the allowlist | — | T1078.004 Valid Accounts: Cloud Accounts; T1098.001 Additional Cloud Credentials when a credential is added |
+| LAB-H09, E7 | chain mismatch or sequence gap | — | T1562.008 Impair Defenses: Disable or Modify Cloud Logs |
+| LAB-H10, DDoS Shield, `guard` | burst of signature failures; 429 and blocks | API4 Unrestricted Resource Consumption | T1499 Endpoint Denial of Service |
+
+The product's runtime rules (H1–H13, `worker/crypto/detect.js`) carry their mapping in the rule's `config`,
+and every detection they raise copies it:
+
+| Product rule | Observable in the gateway log | OWASP API 2023 | ATT&CK |
+| --- | --- | --- | --- |
+| H1 token with another key, H11 replayed proof, H2 bad proof | `dpop_key_mismatch`, `dpop_replayed`, `dpop_invalid:*` | API2 | T1550.001 |
+| H4 ended session used again | `not_authorized:session_ended` from the database | API2 | T1550.001 |
+| H3 normal account asks for an admin token | `admin_role_required:non_admin_token_request` | API5 | — |
+| H5 token endpoint burst, H12 caller blocked | 429 on the token route; `auto_block_created` | API4 | T1499.003, T1499 |
+| H13 forged or downgraded tokens | `admin_token_invalid:` algorithm, key id, signature, type | API2, API8 | — (no technique claimed) |
+| H8 unknown routes | `crypto_route_not_found` | API9 | T1595.003 |
+| H6 chain or batch mismatch, H10 logs disagree | recomputed chain, signed batch check, request ids missing on either side | — | T1562.008 |
+
+The synthetic and generated corpora say these observables can be detected; they do not say how often the
+techniques occur. ATT&CK ids should be checked against the current ATT&CK release when the report is written.
 
 ## 8. UI plan based on existing system patterns
 

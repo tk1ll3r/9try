@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { deleteOldR2Avatar, uploadAvatarToR2 } from "../../../kernel/avatarUpload";
 import { Profile, type ProfileCard, type ProfileRepository } from "../domain/Profile";
 
 export class SupabaseProfileRepository implements ProfileRepository {
@@ -15,19 +16,58 @@ export class SupabaseProfileRepository implements ProfileRepository {
   }
 
   async save(profile: Profile): Promise<void> {
-    const { data: current, error: readError } = await this.db.from("profiles").select("profile_visibility").eq("id", this.userId).single();
+    const { data: current, error: readError } = await this.db.from("profiles").select("profile_visibility,avatar_url").eq("id", this.userId).single();
     if (readError) throw readError;
-    const { error } = await this.db.from("profiles").update({
+
+    // Make the tiny push-notification thumbnail while any freshly cropped picture is still inline,
+    // then offload the full avatar to Cloudflare R2 so Postgres only stores a ~75-byte URL.
+    let thumb: string | null = null;
+    if (profile.avatarUrl && profile.avatarUrl !== current.avatar_url) {
+      const { avatarThumb } = await import("../../../kernel/avatarThumb");
+      thumb = await avatarThumb(profile.avatarUrl).catch(() => null);
+    }
+    const storedAvatar = profile.avatarUrl
+      ? await uploadAvatarToR2(this.db, "users", this.userId, profile.avatarUrl)
+      : null;
+
+    const patch: Record<string, unknown> = {
       display_name: profile.displayName,
       username: profile.username || null,
       bio: profile.bio,
       timezone: profile.timezone,
       birthday: profile.birthday || null,
-      avatar_url: profile.avatarUrl || null,
+      avatar_url: storedAvatar,
       // The stored choices this form does not show are kept as they are.
       profile_visibility: { ...(current.profile_visibility as object | null), bio: profile.bioAudience, birthday: profile.birthdayAudience },
-    }).eq("id", this.userId);
+    };
+    if (thumb) patch.avatar_thumb = thumb;
+
+    const { error } = await this.db.from("profiles").update(patch).eq("id", this.userId);
     if (error) throw error;
+
+    // Clean up replaced or cleared R2 avatar in the background.
+    if (typeof current.avatar_url === "string" && current.avatar_url !== storedAvatar) {
+      void deleteOldR2Avatar(this.db, current.avatar_url);
+    }
+  }
+
+  private async saveThumb(picture: string): Promise<void> {
+    const { avatarThumb } = await import("../../../kernel/avatarThumb");
+    const thumb = await avatarThumb(picture);
+    if (thumb) await this.db.from("profiles").update({ avatar_thumb: thumb }).eq("id", this.userId);
+  }
+
+  async ensureAvatarThumb(): Promise<void> {
+    // At most once a day per device: the question is small, the picture is not.
+    const key = `gnouht-thumb-checked:${this.userId}`;
+    try { if (Number(localStorage.getItem(key)) > Date.now() - 86_400_000) return; } catch { /* Asked every visit, then. */ }
+    const { data, error } = await this.db.from("profiles").select("avatar_thumb").eq("id", this.userId).maybeSingle();
+    // A database from before the small copy (0107) answers with an error: asked again tomorrow, not at every visit.
+    if (!error && data && !data.avatar_thumb) {
+      const { data: full } = await this.db.from("profiles").select("avatar_url").eq("id", this.userId).maybeSingle();
+      if (typeof full?.avatar_url === "string" && full.avatar_url) await this.saveThumb(full.avatar_url);
+    }
+    try { localStorage.setItem(key, String(Date.now())); } catch { /* Private mode. */ }
   }
 
   async usernameAvailable(username: string): Promise<boolean> {
@@ -46,7 +86,9 @@ export class SupabaseProfileRepository implements ProfileRepository {
   async exportData(): Promise<unknown> {
     const { data, error } = await this.db.rpc("export_my_data");
     if (error) throw error;
-    return data;
+    // What the person posted, wrote and reacted with on the Home feed. A server without the feed leaves it out.
+    const feed = await this.db.rpc("export_my_feed");
+    return feed.error ? data : { ...(data as object), feed: feed.data };
   }
 
   async deleteAccount(): Promise<void> {

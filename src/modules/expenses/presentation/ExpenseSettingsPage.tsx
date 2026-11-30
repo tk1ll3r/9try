@@ -55,14 +55,17 @@ function People({ ledger }: { ledger: Ledger }) {
   }
 
   return <Card title={t("Người dùng chung sổ · {0}", book.memberCount)}>
-    {members.isPending && <p role="status" className="text-sm text-[var(--muted)]">{t("Đang tải…")}</p>}
-    {members.isError && <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(members.error, t("Chưa tải được danh sách."))}</p>}
-    <ul className="space-y-1.5">{members.data?.map(member => <li key={member.userId} className="flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--soft)] px-3 py-2 text-sm">
+    {members.isPending && <div role="status" aria-label={t("Đang tải…")} className="space-y-2">
+      <span aria-hidden className="skeleton block h-14 rounded-2xl border border-[var(--border)]" />
+      <span aria-hidden className="skeleton block h-14 rounded-2xl border border-[var(--border)]" />
+    </div>}
+    {members.isError && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{errorMessage(members.error, t("Chưa tải được danh sách."))}</p>}
+    <ul className="space-y-1.5">{members.data?.map(member => <li key={member.userId} className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 py-2 text-sm">
       <Avatar name={member.name} src={member.avatarUrl} className="size-8 shrink-0 bg-[var(--surface)] text-xs font-black" />
       <span className="min-w-0 flex-1"><b className="block truncate">{member.userId === me ? t("Bạn") : member.name}</b>
         <span className="block text-xs text-[var(--muted)]">{member.status === "invited" ? t("đã mời, chưa trả lời") : roleLabel(member.role)}</span></span>
       {owner && member.role !== "owner" && <>
-        {member.status === "active" && <select aria-label={t("Quyền của {0}", member.name)} className="field order-last min-h-9 w-full py-1 text-sm sm:order-none sm:w-auto" disabled={pending} value={member.role}
+        {member.status === "active" && <select aria-label={t("Quyền của {0}", member.name)} className="field order-last min-h-11 w-full py-1 text-sm sm:order-none sm:w-auto" disabled={pending} value={member.role}
           onChange={event => {
             // Read now: by the time the change is sent, the field shows the stored role again.
             const next = event.target.value as "editor" | "viewer";
@@ -72,7 +75,7 @@ function People({ ledger }: { ledger: Ledger }) {
         </select>}
         <button type="button" aria-label={member.status === "invited" ? t("Rút lời mời {0}", member.name) : t("Đưa {0} ra khỏi sổ", member.name)} disabled={pending} onClick={async () => {
           if (member.status === "invited" || await confirm({ title: t("Đưa {0} ra khỏi sổ?", member.name), body: t("Người này không xem được sổ nữa. Tên và các khoản đã ghi của họ vẫn ở lại trong sổ."), action: t("Đưa ra khỏi sổ") })) run(() => repository.removeMember(book.id, member.userId));
-        }} className="grid size-9 shrink-0 place-items-center rounded-xl text-[var(--muted)] hover:bg-[var(--surface)]"><Trash2 size={15} /></button>
+        }} className="pressable grid size-11 shrink-0 place-items-center rounded-xl text-[var(--danger)] hover:bg-[var(--surface)]"><Trash2 size={17} /></button>
       </>}
     </li>)}</ul>
 
@@ -101,8 +104,8 @@ function People({ ledger }: { ledger: Ledger }) {
         <div><Button type="submit" variant="secondary" disabled={pending || !friendId}><UserPlus size={17} /> {t("Gửi lời mời")}</Button></div>
       </>}
     </form>}
-    {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}
-    {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
+    {notice && <p role="status" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-bg)] p-3 text-sm font-semibold text-[var(--ok)]">{notice}</p>}
+    {error && <p role="alert" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
 
     <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border)] pt-4">
       {!owner && <Button variant="ghost" className="text-[var(--danger)]" disabled={pending} onClick={async () => {
@@ -153,8 +156,8 @@ function Settings({ ledger }: { ledger: Ledger }) {
   }
 
   return <>
-    {notice && <div role="status" className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{notice}</div>}
-    {error && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{error}</div>}
+    {notice && <div role="status" className="rounded-2xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-bg)] p-4 text-sm font-semibold text-[var(--ok)]">{notice}</div>}
+    {error && <div role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]">{error}</div>}
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <People ledger={ledger} />
 
@@ -181,9 +184,9 @@ function Settings({ ledger }: { ledger: Ledger }) {
 
       <Card title={t("Hạng mục · {0}", book.categories.length)}>
         <ul className="space-y-1.5">{book.categories.map(item => { const Icon = categoryIcon(item.icon);
-          return <li key={item.id} className="flex items-center gap-2 rounded-2xl bg-[var(--soft)] px-3 py-1.5 text-sm font-semibold">
+          return <li key={item.id} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 py-1.5 text-sm font-semibold">
             <Icon size={16} className="shrink-0 text-[var(--muted)]" /><span className="min-w-0 flex-1 truncate">{item.name}</span>
-            {writer && <button type="button" aria-label={t("Xóa hạng mục {0}", item.name)} disabled={pending} onClick={() => act(() => repository.deleteCategory(item.id), t("Đã xóa hạng mục. Các khoản chi của nó vẫn còn, không xếp hạng mục."))} className="grid size-9 place-items-center rounded-xl text-[var(--muted)] hover:bg-[var(--surface)]"><Trash2 size={15} /></button>}
+            {writer && <button type="button" aria-label={t("Xóa hạng mục {0}", item.name)} disabled={pending} onClick={() => act(() => repository.deleteCategory(item.id), t("Đã xóa hạng mục. Các khoản chi của nó vẫn còn, không xếp hạng mục."))} className="pressable grid size-11 place-items-center rounded-xl text-[var(--danger)] hover:bg-[var(--surface)]"><Trash2 size={18} /></button>}
           </li>; })}</ul>
         {writer && <form onSubmit={addCategory} className="mt-3 flex gap-2">
           <label className="sr-only" htmlFor="new-category">{t("Tên hạng mục mới")}</label>
@@ -195,16 +198,19 @@ function Settings({ ledger }: { ledger: Ledger }) {
       <Card title={t("Chuyến đi · {0}", book.outings.length)}>
         {book.outings.length ? <ul className="space-y-1.5">{book.outings.map(outing => {
           const spent = ledger.expenses.filter(expense => expense.outingId === outing.id).reduce((sum, expense) => sum + expense.amount, 0);
-          return <li key={outing.id} className="flex items-center gap-2 rounded-2xl bg-[var(--soft)] px-3 py-1.5 text-sm">
+          return <li key={outing.id} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 py-1.5 text-sm">
             <span className="min-w-0 flex-1"><b className="block truncate">{outing.title}</b><span className="block text-xs text-[var(--muted)]">{new Date(`${outing.happenedOn}T00:00:00`).toLocaleDateString(locale)} · {money(spent)}</span></span>
-            {writer && <button type="button" aria-label={t("Xóa chuyến đi {0}", outing.title)} disabled={pending} onClick={() => act(() => repository.deleteOuting(outing.id), t("Đã xóa chuyến đi. Các khoản chi của nó vẫn còn."))} className="grid size-9 place-items-center rounded-xl text-[var(--muted)] hover:bg-[var(--surface)]"><Trash2 size={15} /></button>}
+            {writer && <button type="button" aria-label={t("Xóa chuyến đi {0}", outing.title)} disabled={pending} onClick={() => act(() => repository.deleteOuting(outing.id), t("Đã xóa chuyến đi. Các khoản chi của nó vẫn còn."))} className="pressable grid size-11 place-items-center rounded-xl text-[var(--danger)] hover:bg-[var(--surface)]"><Trash2 size={18} /></button>}
           </li>; })}</ul> : <p className="text-sm leading-6 text-[var(--muted)]">{t("Chưa có chuyến đi nào. Khi thêm một khoản chi, chọn “Chuyến mới…” để gom các khoản của một bữa tối, một chuyến đi hay một buổi hẹn.")}</p>}
       </Card>
 
       <Card title={t("Lịch sử chỉnh sửa")} className="xl:col-span-2">
-        {history.isPending && <p role="status" className="text-sm text-[var(--muted)]">{t("Đang tải…")}</p>}
-        {history.isError && <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(history.error, t("Chưa tải được lịch sử."))}</p>}
-        {history.data && <ul className="divide-y divide-[var(--border)]">{history.data.map(change => <li key={change.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+        {history.isPending && <div role="status" aria-label={t("Đang tải…")} className="space-y-2">
+          <span aria-hidden className="skeleton block h-10 rounded-xl border border-[var(--border)]" />
+          <span aria-hidden className="skeleton block h-10 rounded-xl border border-[var(--border)]" />
+        </div>}
+        {history.isError && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{errorMessage(history.error, t("Chưa tải được lịch sử."))}</p>}
+        {history.data && <ul className="divide-y-2 divide-[var(--border)]">{history.data.map(change => <li key={change.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 text-sm">
           <span className="min-w-0 break-words">{describeChange(change, money)}{change.actorName && book.memberCount > 1 ? <span className="text-[var(--muted)]"> · {change.actorName}</span> : null}</span>
           <span className="shrink-0 text-xs text-[var(--muted)]">{new Date(change.at).toLocaleString(locale, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
         </li>)}</ul>}

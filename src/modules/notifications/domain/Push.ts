@@ -23,6 +23,8 @@ export interface PushSetup {
   permission: "granted" | "denied" | "default";
   /** This browser is signed up with its push service. */
   subscribed: boolean;
+  /** The person turned push off on this device ("Tắt thông báo đẩy"); the app does not sign it up again by itself. */
+  optedOut?: boolean;
 }
 
 /** What each device's push service answered to a test push. A status from 200 to 299 is a success. */

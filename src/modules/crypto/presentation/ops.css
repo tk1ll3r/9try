@@ -1,0 +1,319 @@
+@import "tailwindcss/theme" theme(reference);
+@source "../";
+/* The console's utilities apply inside the console only. This sheet loads after the app's own and repeats
+   class names the app also uses (mx-auto, hidden…); unscoped, those later copies beat the app's responsive
+   variants once the console had been opened or preloaded (2026-11-20: `mx-auto` undid the shell's
+   `lg:ml-64`, and the page slid under the sidebar). A dialog the console opens carries data-surface="ops". */
+@layer utilities {
+  @scope ([data-surface="ops"]) {
+    @tailwind utilities source(none);
+  }
+}
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ══ CryptoTrust console, Vibrant Block + Graphidy ops styling (design-system/9try/pages/crypto-console.md) ═
+   Always dark: the console root carries data-theme="dark" too, so Tailwind's dark: utilities apply inside it.
+   Loaded exclusively by the lazy CryptoConsole chunk so zero ops CSS enters main app boot or PWA precache. */
+[data-surface="ops"] {
+  --paper: var(--ops-bg, #0f172a);
+  --surface: var(--ops-card, #1b2336);
+  --soft: var(--ops-soft, #272f42);
+  --ink: var(--ops-ink, #f8fafc);
+  --muted: var(--ops-muted, #94a3b8);
+  --border: var(--ops-line, #334155);
+  --edge: #000000;
+  --field-line: #64748b;
+  --focus: #38bdf8;
+  --console-header: #111827;
+  /* 9try vibrant tokens infused into dark ops */
+  --rose: #fb7185;
+  --cyan: #38bdf8;
+  --lime: #4ade80;
+  --lime-strong: #4ade80;
+  --amber: #f59e0b;
+  --violet: #c084fc;
+  --ok: #4ade80;
+  --on-ok: #0f172a;
+  --warn: #f59e0b;
+  --danger: #f87171;
+  --info: #38bdf8;
+  --brand: #4ade80;
+  --brand-ink: #4ade80;
+  --on-brand: #0f172a;
+  --cta: #38bdf8;
+  --on-cta: #0f172a;
+  --accent: #4ade80;
+  --accent-gradient: linear-gradient(#4ade80, #38bdf8);
+
+  font-family: "Fira Sans", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+  background-color: var(--paper);
+  /* Cyber-grid backdrop: 24px blueprint graph grid with cyan cyber-dots */
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(56, 189, 248, 0.08) 1.2px, transparent 0),
+    linear-gradient(to right, rgba(51, 65, 85, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(51, 65, 85, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 0 0;
+  color: var(--ink);
+}
+
+[data-surface="ops"] :where(h1, h2, .font-display) {
+  font-family: "Fira Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+}
+[data-surface="ops"] .font-mono {
+  font-family: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* 9try Vibrant Block principles: 2px solid borders & tactile offset block shadows */
+[data-surface="ops"] .app-card,
+[data-surface="ops"] .ops-card {
+  border-radius: var(--r-md, 16px);
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--edge);
+  background: var(--surface);
+  transition: transform var(--dur-1) var(--spring-snappy), box-shadow var(--dur-1) var(--spring-snappy), border-color var(--dur-1);
+}
+
+[data-surface="ops"] header {
+  border-width: 2px;
+  box-shadow: 4px 4px 0 var(--edge);
+}
+
+/* Tactile neo-brutalist buttons with clear primary vs secondary hierarchy */
+[data-surface="ops"] .app-button,
+[data-surface="ops"] .ops-btn {
+  border-radius: var(--r-sm, 12px);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+  font-weight: 700;
+  transition: transform var(--dur-1) var(--spring-snappy), box-shadow var(--dur-1) var(--spring-snappy), background-color var(--dur-1) var(--ease-out);
+}
+[data-surface="ops"] .app-button[data-variant="primary"],
+[data-surface="ops"] .ops-btn-primary {
+  background: var(--lime) !important;
+  color: #0f172a !important;
+  border-color: var(--edge) !important;
+  box-shadow: 3px 3px 0 var(--edge);
+}
+[data-surface="ops"] .app-button[data-variant="secondary"],
+[data-surface="ops"] .ops-btn-secondary {
+  --ink: var(--ops-ink, #f8fafc);
+  background: var(--soft) !important;
+  color: var(--ops-ink, #f8fafc) !important;
+  border-color: var(--border) !important;
+  box-shadow: 2px 2px 0 var(--edge);
+}
+[data-surface="ops"] .app-button[data-variant="danger"],
+[data-surface="ops"] .ops-btn-danger {
+  background: var(--danger) !important;
+  color: #000000 !important;
+  border-color: var(--edge) !important;
+  box-shadow: 3px 3px 0 var(--edge);
+}
+[data-surface="ops"] .app-button[data-variant="ghost"],
+[data-surface="ops"] .ops-btn-ghost {
+  background: transparent !important;
+  color: var(--ink) !important;
+  border: 2px solid var(--border) !important;
+  box-shadow: 2px 2px 0 var(--edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-surface="ops"] .app-button:is([data-variant="primary"], [data-variant="secondary"], [data-variant="danger"]):not(:disabled):hover,
+  [data-surface="ops"] .ops-btn:not(:disabled):not(.ops-btn-ghost):hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--edge);
+  }
+  [data-surface="ops"] .app-button[data-variant="secondary"]:not(:disabled):hover,
+  [data-surface="ops"] .ops-btn-secondary:not(:disabled):hover {
+    border-color: var(--muted) !important;
+  }
+  [data-surface="ops"] .app-button[data-variant="ghost"]:not(:disabled):hover,
+  [data-surface="ops"] .ops-btn-ghost:not(:disabled):hover {
+    background: var(--soft) !important;
+    border-color: var(--muted) !important;
+  }
+}
+[data-surface="ops"] .app-button:is([data-variant="primary"], [data-variant="secondary"], [data-variant="danger"]):not(:disabled):active,
+[data-surface="ops"] .ops-btn:not(:disabled):not(.ops-btn-ghost):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+
+/* Vibrant Block telemetry tiles (StatusBar) */
+[data-surface="ops"] .ops-telemetry-tile {
+  border: 2px solid var(--border);
+  border-radius: var(--r-sm, 12px);
+  box-shadow: 2px 2px 0 var(--edge);
+  background: var(--soft);
+  transition: transform var(--dur-1) var(--spring-snappy), box-shadow var(--dur-1) var(--spring-snappy), border-color var(--dur-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-surface="ops"] .ops-telemetry-tile:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--edge);
+    border-color: #64748b;
+  }
+}
+[data-surface="ops"] .ops-telemetry-tile:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+
+/* Navigation group container & internal section tabs */
+[data-surface="ops"] nav[aria-label="CryptoTrust groups"],
+[data-surface="ops"] nav[aria-label="CryptoTrust sections"],
+[data-surface="ops"] [role="tablist"] {
+  border: 2px solid var(--border);
+  border-radius: var(--r-md, 16px);
+  box-shadow: 3px 3px 0 var(--edge);
+}
+
+[data-surface="ops"] [role="tab"] {
+  border-radius: var(--r-sm, 12px);
+  border: 2px solid transparent;
+  transition: transform var(--dur-1) var(--spring-snappy), box-shadow var(--dur-1) var(--spring-snappy), background-color var(--dur-1), color var(--dur-1);
+}
+[data-surface="ops"] [role="tab"][aria-selected="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--edge);
+  box-shadow: 2px 2px 0 var(--edge);
+  font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-surface="ops"] [role="tab"]:not([aria-selected="true"]):hover {
+    background: var(--soft);
+    color: var(--ink);
+    border-color: var(--border);
+  }
+}
+[data-surface="ops"] [role="tab"]:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+
+[data-surface="ops"] .field {
+  border: 2px solid var(--field-line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* Graphidy canvas stage / Cyber-grid wrapper (replaces O(W*H) per-frame canvas dot drawing) */
+[data-surface="ops"] .ops-graphidy-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-lg, 20px);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--edge);
+  background: radial-gradient(circle at 50% 30%, #1e293b 0%, #0f172a 100%);
+}
+[data-surface="ops"] .ops-graphidy-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(56, 189, 248, 0.14) 1.2px, transparent 0),
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.75;
+}
+
+/* Avatar ring & quick actions */
+[data-surface="ops"] .ops-avatar-ring {
+  position: relative;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #fb7185, #38bdf8, #4ade80);
+  box-shadow: 3px 3px 0 var(--edge);
+  flex-shrink: 0;
+}
+
+/* Tactical Cyber Lab Glyph Frame & Modular Containers */
+[data-surface="ops"] .ops-glyph-box {
+  position: relative;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--edge), inset 0 0 12px rgba(56, 189, 248, 0.12);
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.9));
+}
+
+[data-surface="ops"] .ops-lab-module {
+  position: relative;
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--edge);
+  background: var(--surface);
+}
+
+[data-surface="ops"] .ops-lab-module-header {
+  background-image: linear-gradient(90deg, rgba(56, 189, 248, 0.08) 0%, rgba(168, 85, 247, 0.04) 50%, transparent 100%);
+}
+
+[data-surface="ops"] .ops-schematic {
+  position: relative;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(56, 189, 248, 0.1) 1px, transparent 0),
+    linear-gradient(135deg, rgba(27, 35, 54, 0.98) 0%, rgba(15, 23, 42, 0.96) 100%);
+  background-size: 20px 20px, 100% 100%;
+}
+
+[data-surface="ops"] .ops-sidebar-module {
+  border: 2px solid var(--border);
+  border-radius: var(--r-sm, 12px);
+  background: rgba(15, 23, 42, 0.45);
+  box-shadow: 2px 2px 0 var(--edge);
+}
+
+[data-surface="ops"] .ops-quick-btn {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--r-sm, 12px);
+  border: 2px solid var(--border);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--edge);
+  background: var(--soft);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--spring-snappy), box-shadow var(--dur-1) var(--spring-snappy), background-color var(--dur-1), border-color var(--dur-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-surface="ops"] .ops-quick-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--edge);
+    border-color: var(--muted);
+  }
+}
+[data-surface="ops"] .ops-quick-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+
+@keyframes ops-pulse-dot {
+  0%, 100% { transform: scale(0.95); opacity: 0.85; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+[data-surface="ops"] .ops-pulse {
+  animation: ops-pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-surface="ops"] .ops-pulse,
+  [data-surface="ops"] *,
+  [data-surface="ops"] *::before,
+  [data-surface="ops"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:root[data-perf="lite"] [data-surface="ops"] .animate-ping,
+:root[data-perf="lite"] [data-surface="ops"] .animate-pulse,
+:root[data-perf="lite"] [data-surface="ops"] .ops-pulse {
+  animation: none !important;
+}

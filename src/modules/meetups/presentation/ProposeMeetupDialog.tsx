@@ -1,5 +1,5 @@
 import { Send } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { localDateTimeKey } from "../../../kernel/dates";
 import { useModule } from "../../../kernel/session";
@@ -22,7 +22,8 @@ export function ProposeMeetupDialog({ open, onOpenChange, start, end, inviteeIds
   const meetups = useModule(meetupsModule);
   const navigate = useNavigate();
   const { run, pending, error } = useAction(meetupsKey);
-  const invitees = useAcceptedFriends().filter(friend => inviteeIds.includes(friend.userId));
+  const acceptedFriends = useAcceptedFriends();
+  const invitees = useMemo(() => acceptedFriends.filter(friend => inviteeIds.includes(friend.userId)), [acceptedFriends, inviteeIds]);
   const [title, setTitle] = useState("");
   const [from, setFrom] = useState(() => localDateTimeKey(new Date(start)));
   const [to, setTo] = useState(() => localDateTimeKey(new Date(end)));
@@ -50,12 +51,12 @@ export function ProposeMeetupDialog({ open, onOpenChange, start, end, inviteeIds
       <label className="grid gap-1 text-sm font-semibold md:col-span-2">{t("Tên hoạt động")}
         <input className="field" data-dialog-initial-focus required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder={t("Ví dụ: Cà phê, học nhóm, đá bóng")} />
       </label>
-      <label className="grid gap-1 text-sm font-semibold">{t("Bắt đầu")}<input className="field" type="datetime-local" required value={from} onChange={event => setFrom(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm font-semibold">{t("Kết thúc")}<input className="field" type="datetime-local" required value={to} onChange={event => setTo(event.target.value)} /></label>
-      <p className="rounded-2xl bg-[var(--soft)] p-3 text-sm leading-6 md:col-span-2">{invitees.length
+      <label className="grid gap-1 text-sm font-semibold">{t("Bắt đầu")}<input className="field min-w-0" type="datetime-local" required value={from} onChange={event => setFrom(event.target.value)} /></label>
+      <label className="grid gap-1 text-sm font-semibold">{t("Kết thúc")}<input className="field min-w-0" type="datetime-local" required value={to} onChange={event => setTo(event.target.value)} /></label>
+      <p className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3 text-sm leading-6 md:col-span-2">{invitees.length
         ? <>{t("Mời:")} <b>{invitees.map(friend => friend.displayName).join(", ")}</b></>
         : t("Chưa chọn ai để mời. Bạn mời được ở trang hoạt động sau khi tạo.")}</p>
-      {(problem || error) && <p role="alert" className="text-sm leading-6 text-[var(--danger)] md:col-span-2">{problem || error}</p>}
+      {(problem || error) && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold leading-6 text-[var(--danger)] md:col-span-2">{problem || error}</p>}
       <div className="md:col-span-2"><Button type="submit" className="w-full sm:w-auto" disabled={pending}><Send size={17} /> {pending ? t("Đang tạo…") : invitees.length ? t("Tạo và mời") : t("Tạo đề xuất")}</Button></div>
     </form>
   </DialogPanel>;

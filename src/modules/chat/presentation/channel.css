@@ -1,0 +1,11 @@
+/* The public channel's row and the pinned messages. Loaded with the chat screen. */
+/* ══ The public channel and pinned messages ═════════════════════════════════════════════════════════════ */
+.public-row { display: flex; min-height: 4.5rem; align-items: center; gap: .75rem; overflow: hidden; padding: .75rem; border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--border)); border-radius: var(--r-md);
+  background: var(--lime); color: #2b1422; box-shadow: var(--e1); transition: transform var(--dur-1) var(--spring-snappy), box-shadow .2s ease; }
+.public-row:active { transform: scale(.985); }
+.public-row[aria-current="page"] { border-color: var(--brand); box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--brand) 55%, transparent); }
+.public-row-icon { display: grid; place-items: center; flex-shrink: 0; width: 2.75rem; height: 2.75rem; border-radius: 14px; background: var(--brand); color: var(--on-brand); box-shadow: var(--e1); }
+.pinned-bar { flex-shrink: 0; margin-top: .5rem; padding: .25rem .5rem; border: 1px solid color-mix(in srgb, var(--brand) 24%, var(--border)); border-radius: var(--r-md); background: color-mix(in srgb, var(--brand) 6%, var(--surface)); box-shadow: var(--e1); }
+.pinned-bar-icon { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: 10px; background: var(--brand); color: var(--on-brand); }
+.pinned-list { max-height: min(50svh, 22rem); overflow-y: auto; overscroll-behavior: contain; padding-bottom: .25rem; animation: slide-up .25s var(--ease-out) both; }
+.pinned-item { display: flex; align-items: flex-start; gap: .5rem; padding: .5rem .25rem; border-top: 1px solid var(--border); }

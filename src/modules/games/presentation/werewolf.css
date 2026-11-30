@@ -1,0 +1,269 @@
+/* Ma sói. Loaded with the game's screens, not with the signed-in app. The look is the app's (Vibrant Block,
+   design-system/9try/MASTER.md): flat blocks, 2px edges, hard offset shadows, token colours only, lucide icons
+   in coloured blocks (RoleIcon.tsx). A phase is a colour: night = info (blue), day = warn (amber), the lobby =
+   brand (rose); the wolves are brand, the village info. The keyframes pop, slide-up come from src/styles.css. */
+@keyframes stage-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes seat-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes curtain { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes timer-beat { 50% { transform: scale(1.08); } }
+@keyframes turn-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+/* An icon in its block: a card (by side) or a moment of the game (by tone). */
+.ww-icon { --tone: var(--brand); --on-tone: var(--on-brand); display: inline-grid; flex-shrink: 0; place-items: center; width: 2.75rem; height: 2.75rem;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--tone); color: var(--on-tone); }
+.ww-icon[data-size="xs"] { width: 1.5rem; height: 1.5rem; border-width: 1.5px; border-radius: 8px; }
+.ww-icon[data-size="sm"] { width: 2rem; height: 2rem; border-radius: 10px; }
+.ww-icon[data-size="lg"] { width: 3.75rem; height: 3.75rem; border-radius: 18px; box-shadow: var(--e1); }
+.ww-icon[data-side="village"], .ww-icon[data-tone="night"], .ww-icon[data-tone="village"] { --tone: var(--info); --on-tone: var(--surface); }
+.ww-icon[data-tone="day"] { --tone: var(--warn); --on-tone: var(--surface); }
+.ww-icon[data-tone="ended"] { --tone: var(--ok); --on-tone: var(--surface); }
+.ww-icon[data-tone="lobby"] { --tone: var(--soft); --on-tone: var(--ink); }
+
+/* Top toolbar buttons (Deck reference, Sound toggle). */
+.werewolf-toolbar-btn { display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; justify-content: center; gap: .375rem;
+  padding: 0 .75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink);
+  font-size: .8125rem; font-weight: 700; transition: transform var(--dur-1) var(--spring-snappy), border-color .2s, background-color .2s; }
+.werewolf-toolbar-btn:active { transform: scale(.96); }
+.werewolf-toolbar-btn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--soft); }
+
+/* The top of a screen: a white block with a rose shadow, as the app's cards that stand out. */
+.werewolf-hero { padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--e2); }
+.werewolf-row { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e1); }
+.werewolf-row[data-status="night"] { box-shadow: var(--e1); }
+.werewolf-row[data-status="day"] { box-shadow: var(--e1); }
+
+/* The stage takes the colour of the phase and stands out prominently when entering a match. */
+.werewolf-stage { --tone: var(--brand); padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--soft); color: var(--ink);
+  box-shadow: var(--e2); animation: stage-in .4s var(--ease-out) both; }
+.werewolf[data-phase="night"] .werewolf-stage { --tone: var(--info); background: var(--info-bg); }
+.werewolf[data-phase="day"] .werewolf-stage { --tone: var(--warn); background: var(--warn-bg); }
+.werewolf[data-phase="ended"] .werewolf-stage { --tone: var(--ok); background: var(--ok-bg); }
+.werewolf[data-phase="ended"] .werewolf-stage[data-winner="wolves"] { --tone: var(--brand); background: var(--danger-bg); }
+
+/* Live HUD pills inside the match stage. */
+.ww-hud-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border: 1.5px solid var(--border); border-radius: 9999px;
+  background: var(--surface); color: var(--ink); font-size: .75rem; font-weight: 800; }
+.ww-hud-pill[data-tone="action"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--brand); color: var(--on-brand); box-shadow: var(--e1); animation: turn-pulse 1.8s ease-in-out infinite; }
+.ww-hud-pill[data-tone="done"] { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.ww-hud-pill[data-tone="mod"] { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+
+/* Persistent Dawn Report / Latest News banner right below the Stage. */
+.werewolf-news { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--e1); }
+
+.werewolf-timer { display: grid; place-items: center; flex-shrink: 0; width: 4.5rem; height: 4.5rem; border: 1px solid var(--border); border-radius: 9999px;
+  background: conic-gradient(var(--tone, var(--info)) calc(var(--share, 0) * 360deg), var(--surface) 0); }
+.werewolf-stage .werewolf-timer { --tone: inherit; }
+.werewolf-timer > span { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--surface); color: var(--ink);
+  font-family: Nunito, "Be Vietnam Pro", ui-sans-serif, sans-serif; font-size: 1.2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.werewolf-timer[data-low] { --tone: var(--danger); animation: timer-beat 1s ease-in-out infinite; }
+
+.werewolf-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 1024px) { .werewolf-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; } }
+.werewolf-panel { padding: 1rem; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--e1); }
+
+/* Prominent active TaskPanel when it's your turn to act. */
+.werewolf-task[data-active="true"] { border-width: 2px; border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); box-shadow: var(--e2); }
+.werewolf-task[data-task="bite"] { box-shadow: var(--e2); }
+.werewolf-task[data-task="witch"][data-active="true"] { box-shadow: var(--e2); }
+.ww-task-badge { display: inline-grid; flex-shrink: 0; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--soft); color: var(--ink); }
+.ww-task-badge[data-active="true"] { background: var(--cta); color: var(--on-cta); }
+.werewolf-task[data-task="bite"] .ww-task-badge[data-active="true"] { background: var(--brand); color: var(--on-brand); }
+
+.werewolf-win { text-align: center; animation: pop .5s var(--ease-spring) both; }
+.werewolf-win[data-side="wolves"] { background: var(--danger-bg); }
+.werewolf-win[data-side="village"] { background: var(--ok-bg); }
+
+/* The role card: face down until tapped, then turned over. */
+.werewolf-card { display: block; width: 100%; perspective: 900px; text-align: left; }
+.werewolf-card-inner { display: grid; transition: transform .6s var(--spring-soft); transform-style: preserve-3d; }
+.werewolf-card[data-shown] .werewolf-card-inner { transform: rotateY(180deg); }
+.werewolf-card-face { grid-area: 1 / 1; display: flex; align-items: center; gap: 1rem; min-height: 10rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--r-lg);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--e1); }
+.werewolf-card-back { flex-direction: column; justify-content: center; gap: .375rem; background: var(--ink); color: var(--paper); text-align: center; }
+.werewolf-card-front { transform: rotateY(180deg); background: var(--info-bg); color: var(--ink); box-shadow: var(--e1); }
+.werewolf-card[data-side="wolves"] .werewolf-card-front { background: var(--danger-bg); box-shadow: var(--e1); }
+
+/* The seats around the table. A seat that can be chosen now has a bold blue edge; the chosen one pops. */
+.werewolf-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: .625rem; }
+.werewolf-seat { position: relative; display: flex; width: 100%; min-height: 44px; flex-direction: column; align-items: center; gap: .35rem; padding: .625rem .3rem .5rem;
+  border: 2px solid transparent; border-radius: 16px; background: var(--soft); transition: transform var(--dur-1) var(--spring-snappy), background-color .2s, border-color .2s, opacity .4s; }
+button.werewolf-seat { cursor: pointer; border-color: var(--cta); background: var(--surface); box-shadow: var(--e1); }
+button.werewolf-seat:active { transform: scale(.94); }
+@media (hover: hover) and (pointer: fine) { button.werewolf-seat:hover { transform: translateY(-2px); } }
+.werewolf-seat[data-chosen] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--lime); color: #1f1524; box-shadow: var(--e1); }
+.werewolf-seat[data-chosen] .werewolf-seat-name { color: #1f1524; }
+/* Out of the game: the face fades, the name stays readable (muted, struck through). */
+.werewolf-seat[data-alive="false"] .werewolf-seat-face { opacity: .55; filter: grayscale(.85); }
+.werewolf-seat[data-alive="false"] .werewolf-seat-name { color: var(--muted); text-decoration: line-through; }
+.werewolf-seat-face { display: grid; width: 3.125rem; height: 3.125rem; place-items: center; border-radius: 9999px; background: var(--ink); color: var(--paper); font-weight: 900; }
+.werewolf-seat-dead { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9999px; background: rgb(0 0 0 / .55); color: #fff; }
+.werewolf-seat-role { position: absolute; right: -.4rem; bottom: -.35rem; display: grid; }
+.werewolf-seat-host { position: absolute; left: -.3rem; top: -.3rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--edge); border-radius: 9999px; background: var(--warn); color: var(--surface); }
+.werewolf-seat-check { position: absolute; right: -.3rem; top: -.3rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border: 1.5px solid var(--edge); border-radius: 9999px; background: var(--cta); color: var(--on-cta); }
+.werewolf-seat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; font-weight: 800; color: var(--ink); }
+.werewolf-seat-tag { border-radius: 9999px; background: var(--surface); border: 1px solid var(--border); padding: .05rem .4rem; font-size: .75rem; font-weight: 700; color: var(--muted); line-height: 1.2; }
+.werewolf-seat-tag[data-wolf] { border-color: var(--brand); background: var(--danger-bg); color: var(--danger); }
+.werewolf-seat-count { position: absolute; top: .2rem; right: .2rem; display: inline-flex; align-items: center; gap: .1rem; min-width: 1.4rem; padding: 0 .3rem; border-radius: 9999px;
+  background: var(--danger); color: var(--surface); font-size: .75rem; font-weight: 900; line-height: 1.4rem; justify-content: center; animation: seat-pop .35s var(--spring-snappy) both; }
+.werewolf-seat-count[data-wolf] { top: auto; bottom: 1.75rem; background: var(--brand); color: var(--on-brand); }
+.werewolf-kick { position: absolute; top: -.6rem; right: -.6rem; display: grid; width: 44px; height: 44px; place-items: center; }
+.werewolf-kick > svg { width: 1.4rem; height: 1.4rem; padding: 3px; border-radius: 9999px; background: var(--danger); color: var(--surface); }
+
+/* The talk of the game: the wolves' channel is the dark block of the night. */
+.werewolf-channel { display: inline-flex; min-height: 44px; align-items: center; gap: .375rem; padding: 0 .875rem; border: 1px solid var(--border); border-radius: 9999px;
+  font-size: .875rem; font-weight: 700; color: var(--muted); }
+.werewolf-channel[aria-selected="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ink); color: var(--paper); }
+.werewolf-messages { max-height: 16rem; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding: .5rem .75rem; border-radius: var(--r-md); background: var(--soft); }
+.werewolf-panel[data-channel="wolves"] .werewolf-messages { background: var(--ink); color: var(--paper); }
+.werewolf-panel[data-channel="dead"] .werewolf-messages { background: var(--paper); }
+.werewolf-line { padding: .2rem 0; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; animation: slide-up .25s var(--ease-out) both; }
+.werewolf-line > b { margin-right: .3rem; }
+.werewolf-line[data-mine] > b { color: var(--brand-ink); }
+.werewolf-panel[data-channel="wolves"] .werewolf-line[data-mine] > b { color: var(--lime); }
+.werewolf-log > summary::-webkit-details-marker { display: none; }
+
+/* A curtain for a moment when night falls or the day breaks. */
+.werewolf-curtain { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; padding: 1.5rem; text-align: center;
+  background: var(--info-bg); color: var(--ink); animation: curtain 2.6s ease both; }
+.werewolf-curtain[data-phase="day"] { background: var(--warn-bg); }
+.werewolf-curtain[data-phase="ended"] { background: var(--paper); }
+.werewolf-curtain > .ww-icon:first-child { animation: pop .6s var(--ease-spring) both; }
+
+/* ══ Board games, the lobby's setup and the game master's table (0099) ═════════════════════════════════ */
+.werewolf-choice { display: flex; min-height: 44px; align-items: flex-start; gap: .625rem; padding: .75rem; text-align: left; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
+  transition: border-color .2s, background-color .2s, transform var(--dur-1) var(--spring-snappy); }
+.werewolf-choice[aria-pressed="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--lime); color: #1f1524; box-shadow: var(--e1); }
+.werewolf-choice[aria-pressed="true"] .text-\[var\(--muted\)\] { color: #1f1524; }
+.werewolf-choice:active { transform: scale(.98); }
+.werewolf-pick { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; padding: 0 .875rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--surface); font-size: .875rem; font-weight: 700; }
+.werewolf-pick[aria-pressed="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ink); color: var(--paper); }
+
+/* Compact 44px touch-safe chip buttons (presets, quick chat, quick announcements, mod timer/tags). */
+.werewolf-chip-btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; padding: 0 .75rem;
+  border: 1px solid var(--border); border-radius: 9999px; background: var(--surface); color: var(--ink); font-size: .8125rem; font-weight: 700;
+  transition: transform var(--dur-1) var(--spring-snappy), border-color .15s, background-color .15s; }
+.werewolf-chip-btn:active { transform: scale(.96); }
+.werewolf-chip-btn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ink); color: var(--paper); }
+.werewolf-chip-btn[data-accent] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--cta); color: var(--on-cta); }
+.werewolf-chip-btn:disabled { opacity: .45; }
+
+/* Visual role chips for lobby overview. */
+.ww-role-chip { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .6rem .25rem .3rem; border: 1px solid var(--border); border-radius: 9999px;
+  background: var(--soft); font-size: .8125rem; font-weight: 700; }
+.ww-role-chip[data-side="wolves"] { border-color: color-mix(in srgb, var(--brand) 50%, var(--border)); }
+.ww-role-chip-n { font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* GPU-composited faction balance bar (wolves vs village). */
+.ww-balance { position: relative; height: .625rem; overflow: hidden; border: 1.5px solid var(--edge); border-radius: 9999px; background: var(--info); }
+.ww-balance-wolves { position: absolute; inset: 0; transform-origin: left; background: var(--brand); will-change: transform; transition: transform .25s var(--ease-out); }
+
+.werewolf-deck { display: grid; gap: .5rem; }
+.werewolf-deck > li { display: flex; align-items: center; gap: .75rem; padding: .5rem .625rem; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.werewolf-deck > li[data-active] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); }
+.werewolf-deck > li[data-side="wolves"] { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); }
+.werewolf-deck > li[data-side="wolves"][data-active] { border-color: var(--brand); }
+.werewolf-step { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid var(--border); border-radius: 12px; background: var(--soft); }
+.werewolf-step:disabled { opacity: .4; }
+.werewolf-master { box-shadow: var(--e1); }
+.werewolf-call { display: flex; align-items: flex-start; gap: .625rem; padding: .625rem; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--soft); }
+.werewolf-call[data-dead] { opacity: .55; }
+.werewolf-call[data-done] { opacity: .65; border-color: var(--ok); background: var(--ok-bg); }
+.werewolf-call-step-btn { display: grid; flex-shrink: 0; width: 44px; height: 44px; place-items: center; border: 1px solid var(--border); border-radius: 9999px;
+  background: var(--ink); color: var(--paper); font-size: .875rem; font-weight: 900; }
+.werewolf-call-step-btn[aria-pressed="true"] { background: var(--ok); color: var(--surface); border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); }
+.werewolf-master-row { display: flex; align-items: center; gap: .625rem; padding: .25rem; }
+.werewolf-master-row[data-alive="false"] { opacity: .6; }
+.werewolf-master-act { display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; justify-content: center; gap: .3rem; padding: 0 .75rem;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: .8125rem; font-weight: 700; }
+.werewolf-master-act[data-tone="danger"] { color: var(--danger); }
+.werewolf-master-act[aria-pressed="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ink); color: var(--paper); }
+.werewolf-master-end > summary::-webkit-details-marker { display: none; }
+.werewolf-next { display: flex; min-height: 3.25rem; align-items: center; gap: .625rem; padding: .5rem 1rem; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--cta); color: var(--on-cta); font-weight: 800; box-shadow: var(--e1); }
+
+/* The room code: big, in a block of its own, to be read aloud across a table. */
+.werewolf-room-code { display: flex; align-items: center; gap: .75rem; padding: .75rem .875rem; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--lime); color: #1f1524; box-shadow: var(--e1); }
+.werewolf-room-code .text-\[var\(--muted\)\] { color: #4b3a44; }
+.werewolf-room-code button { color: #1f1524; }
+.werewolf-code-form input::placeholder { letter-spacing: .12em; }
+
+/* Who runs a new game: two big radio cards, the chosen one a coloured block with a tick. */
+.ww-mode-option { display: flex; width: 100%; min-height: 4.5rem; align-items: center; gap: .875rem; padding: .875rem 1rem; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  transition: border-color .2s, background-color .2s, box-shadow .2s, transform var(--dur-1) var(--spring-snappy); }
+.ww-mode-option:active { transform: scale(.985); }
+.ww-mode-option[aria-checked="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); box-shadow: var(--e1); }
+.ww-mode-option[aria-checked="true"][data-way="moderated"] { background: var(--soft); box-shadow: var(--e1); }
+.ww-mode-option[aria-checked="true"][data-way="auto"] { background: var(--info-bg); box-shadow: var(--e1); }
+.ww-mode-check { display: grid; flex-shrink: 0; width: 1.75rem; height: 1.75rem; place-items: center; border: 2px solid var(--field-line); border-radius: 9999px; }
+.ww-mode-option[aria-checked="true"] .ww-mode-check { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ink); color: var(--paper); }
+.ww-pace-option { min-height: 3.25rem; padding: .375rem .5rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); text-align: center; font-size: .875rem; }
+.ww-pace-option[aria-checked="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ink); color: var(--paper); }
+.ww-pace-option[aria-checked="true"] .text-\[var\(--muted\)\] { color: var(--paper); opacity: .8; }
+
+/* The choice of a turn, lifted above the table: the page dims, a sheet rises (a card on a wide screen), the
+   people come in one after another, and it all sinks away when closed. Springy but short. */
+@keyframes ww-fade-in { from { opacity: 0; } }
+@keyframes ww-fade-out { to { opacity: 0; } }
+@keyframes ww-sheet-in { from { opacity: 0; transform: translateY(40px) scale(.97); } }
+@keyframes ww-sheet-out { to { opacity: 0; transform: translateY(32px) scale(.98); } }
+@keyframes ww-person-in { from { opacity: 0; transform: translateY(10px) scale(.92); } }
+.ww-sheet-overlay { position: fixed; inset: 0; z-index: 60; background: var(--overlay); }
+.ww-sheet-overlay[data-state="open"] { animation: ww-fade-in .28s ease-out both; }
+.ww-sheet-overlay[data-state="closed"] { animation: ww-fade-out .2s ease-in both; }
+.ww-sheet { position: fixed; left: .5rem; right: .5rem; bottom: calc(.5rem + env(safe-area-inset-bottom)); z-index: 61; max-height: min(80svh, 40rem); overflow-y: auto;
+  padding: .75rem 1rem 1rem; border: 1px solid var(--border); border-radius: 1.75rem; background: var(--surface); color: var(--ink);
+  box-shadow: var(--e3); }
+.ww-sheet[data-task="see"], .ww-sheet[data-task="guard"] { box-shadow: var(--e3); }
+.ww-sheet[data-state="open"] { animation: ww-sheet-in .45s var(--spring-soft) both; }
+.ww-sheet[data-state="closed"] { animation: ww-sheet-out .22s ease-in both; }
+@media (min-width: 640px) { .ww-sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: min(32rem, calc(100% - 2rem)); translate: -50% -50%; } }
+.ww-sheet:focus { outline: none; }
+.ww-sheet-grip { display: block; width: 2.75rem; height: .3rem; margin: 0 auto .75rem; border-radius: 9999px; background: var(--border); }
+@media (min-width: 640px) { .ww-sheet-grip { display: none; } }
+.ww-sheet-later { display: inline-flex; flex-shrink: 0; min-height: 44px; align-items: center; gap: .25rem; padding: 0 .75rem; border-radius: 12px; font-size: .875rem; font-weight: 700; color: var(--muted); }
+.ww-sheet-later:hover { background: var(--soft); }
+.ww-sheet-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: .5rem; margin-top: 1rem; }
+.ww-sheet-slot { animation: ww-person-in .35s var(--spring-soft) both; }
+.ww-sheet-person { display: flex; width: 100%; min-height: 6.25rem; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; padding: .6rem .3rem;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--soft); transition: transform var(--dur-1) var(--spring-snappy), border-color .2s, background-color .2s, box-shadow .2s; }
+.ww-sheet-person:active { transform: scale(.95); }
+.ww-sheet-person[aria-checked="true"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--lime); color: #1f1524; box-shadow: var(--e1); transform: translateY(-2px); }
+.ww-sheet-face { display: grid; width: 3.5rem; height: 3.5rem; place-items: center; border-radius: 9999px; background: var(--ink); color: var(--paper); font-weight: 900; font-size: 1.1rem; }
+.ww-sheet-tick { position: absolute; right: -.25rem; bottom: -.25rem; display: grid; width: 1.5rem; height: 1.5rem; place-items: center; border: 1px solid var(--border); border-radius: 9999px;
+  background: var(--ok); color: var(--surface); animation: pop .35s var(--ease-spring) both; }
+.ww-sheet-confirm { display: flex; width: 100%; min-height: 3.25rem; margin-top: 1rem; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--cta); color: var(--on-cta); font-weight: 800; box-shadow: var(--e1); transition: background-color .2s, opacity .2s, transform var(--dur-1) var(--spring-snappy); }
+.ww-sheet-confirm[data-tone="danger"]:not(:disabled) { background: var(--danger); color: var(--surface); }
+.ww-sheet-confirm:disabled { opacity: .55; box-shadow: none; }
+.ww-sheet-confirm:not(:disabled):active { transform: scale(.98); }
+.ww-sheet-action { display: inline-flex; min-height: 44px; align-items: center; gap: .4rem; padding: 0 1rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--surface); font-weight: 700; }
+.ww-sheet-action[data-tone="ok"] { border-color: color-mix(in srgb, var(--brand) 38%, var(--border)); background: var(--ok-bg); color: var(--ink); }
+.ww-sheet-reopen { position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); z-index: 40; translate: -50% 0; display: inline-flex; min-height: 48px; align-items: center; gap: .5rem;
+  padding: 0 1.25rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--cta); color: var(--on-cta); font-weight: 800; box-shadow: var(--e1);
+  animation: ww-sheet-in .4s var(--spring-soft) both; }
+@media (min-width: 1024px) { .ww-sheet-reopen { bottom: 1.5rem; } }
+
+:root[data-perf="lite"] .werewolf-timer[data-low],
+:root[data-perf="lite"] .ww-hud-pill[data-tone="action"] { animation: none; }
+:root[data-perf="lite"] .werewolf-card-inner { transition-duration: .15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-sheet, .ww-sheet-overlay, .ww-sheet-slot, .ww-sheet-tick, .ww-sheet-reopen,
+  .werewolf-timer[data-low],
+  .ww-hud-pill[data-tone="action"],
+  .werewolf-stage,
+  .werewolf-win,
+  .werewolf-curtain,
+  .werewolf-curtain > .ww-icon:first-child,
+  .werewolf-seat-count {
+    animation: none !important;
+  }
+  .werewolf-card-inner,
+  .ww-balance-wolves {
+    transition: none !important;
+  }
+}

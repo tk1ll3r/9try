@@ -3,6 +3,9 @@ import type { NotificationPreferences } from "../domain/Notification";
 import { deviceLabel, type PushDevice, type PushSetup, type TestResult } from "../domain/Push";
 import { language, t } from "../../../kernel/i18n";
 
+const vapidStorageKey = "gnouht-push-vapid";
+const optOutStorageKey = "gnouht-push-opted-out";
+
 function base64UrlToArrayBuffer(value: string): ArrayBuffer {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -13,9 +16,30 @@ function base64UrlToArrayBuffer(value: string): ArrayBuffer {
 
 const toBase64Url = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
+function readStore(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStore(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* Private/blocked storage. */ }
+}
+function removeStore(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* Private/blocked storage. */ }
+}
+
 /** Web Push for this browser, the person's devices, and their notification preferences. */
 export class PushData {
-  constructor(private readonly db: SupabaseClient, private readonly userId: string) {}
+  private syncedKey: string | null = null;
+
+  constructor(
+    private readonly db: SupabaseClient,
+    private readonly userId: string,
+    private readonly vapidPublicKeyOverride?: string,
+  ) {}
+
+  private vapidPublicKey(): string | undefined {
+    const raw = this.vapidPublicKeyOverride ?? (import.meta.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY as string | undefined);
+    return raw?.trim() || undefined;
+  }
 
   supported(): boolean {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -23,13 +47,19 @@ export class PushData {
 
   /** False when the app was built without the key that push needs. */
   configured(): boolean {
-    return Boolean(import.meta.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY);
+    return Boolean(this.vapidPublicKey());
+  }
+
+  private async registration(): Promise<ServiceWorkerRegistration | null> {
+    if (!this.supported()) return null;
+    // `serviceWorker.ready` never settles where no worker is registered (the dev server).
+    const existing = await navigator.serviceWorker.getRegistration();
+    if (!existing) return null;
+    return await navigator.serviceWorker.ready;
   }
 
   private async subscription(): Promise<PushSubscription | null> {
-    if (!this.supported()) return null;
-    // `serviceWorker.ready` never settles where no worker is registered (the dev server).
-    const registration = await navigator.serviceWorker.getRegistration();
+    const registration = await this.registration();
     return await registration?.pushManager.getSubscription() ?? null;
   }
 
@@ -40,7 +70,10 @@ export class PushData {
   /** What the browser says about push right now. */
   async setup(): Promise<PushSetup> {
     const supported = this.supported();
-    return { supported, configured: this.configured(), permission: supported ? Notification.permission : "default", subscribed: await this.isSubscribed() };
+    return {
+      supported, configured: this.configured(), permission: supported ? Notification.permission : "default",
+      subscribed: await this.isSubscribed(), optedOut: readStore(optOutStorageKey) === "1",
+    };
   }
 
   /** Stores this browser's address with its name and language. Safe to repeat. */
@@ -62,14 +95,19 @@ export class PushData {
   /**
    * This browser's sign-up under the key of this build, made if it is not there. One that was made
    * under another key is given up first: after the server's key pair was replaced, every push to
-   * the old address is refused.
+   * the old address is refused. Also rotates when Safari omits `applicationServerKey` and this
+   * browser has not yet been confirmed under the current build's VAPID key.
    */
   private async signUp(registration: ServiceWorkerRegistration, publicKey: string): Promise<PushSubscription> {
+    const normalized = publicKey.replace(/=+$/, "");
     const existing = await registration.pushManager.getSubscription();
-    const madeWith = existing?.options.applicationServerKey;
-    if (existing && (!madeWith || toBase64Url(madeWith) === publicKey.replace(/=+$/, ""))) return existing;
+    const madeWith = existing?.options?.applicationServerKey;
+    const keyMatches = madeWith
+      ? toBase64Url(madeWith) === normalized
+      : readStore(vapidStorageKey) === normalized;
+    if (existing && keyMatches) return existing;
     if (existing) {
-      await this.db.from("push_subscriptions").delete().eq("endpoint", existing.endpoint);
+      try { await this.db.from("push_subscriptions").delete().eq("endpoint", existing.endpoint); } catch { /* Best-effort cleanup. */ }
       await existing.unsubscribe();
     }
     return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToArrayBuffer(publicKey) });
@@ -82,35 +120,62 @@ export class PushData {
    */
   async enable(): Promise<void> {
     if (!this.supported()) throw new Error(t("Trình duyệt này không hỗ trợ thông báo đẩy."));
-    const publicKey = import.meta.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY as string | undefined;
+    const publicKey = this.vapidPublicKey();
     if (!publicKey) throw new Error(t("Bản ứng dụng này chưa bật thông báo đẩy."));
 
     const permission = await Notification.requestPermission();
     if (permission !== "granted") throw new Error(t("Bạn chưa cấp quyền gửi thông báo."));
-    if (!await navigator.serviceWorker.getRegistration()) throw new Error(t("Thông báo đẩy chưa dùng được ở bản chạy thử này."));
+    const registration = await this.registration();
+    if (!registration) throw new Error(t("Thông báo đẩy chưa dùng được ở bản chạy thử này."));
 
-    await this.register(await this.signUp(await navigator.serviceWorker.ready, publicKey));
+    removeStore(optOutStorageKey);
+    const normalized = publicKey.replace(/=+$/, "");
+    await this.register(await this.signUp(registration, publicKey));
+    writeStore(vapidStorageKey, normalized);
+    this.syncedKey = normalized;
     await this.savePreferences({ ...await this.preferences(), pushEnabled: true });
   }
 
   /**
-   * Run once when the app starts: a browser that is signed up tells the server it is still there,
-   * under its current language. It also puts back an address that the server lost, and signs up
-   * again when the key of this build is no longer the one it signed up under.
+   * Runs by itself on app start, when the app comes back on screen and after an update. Where the browser
+   * already allows this app to notify (an installed app, a browser that said yes before, a new device of the
+   * same browser profile), push simply is on: this browser is signed up under the current build's key, an old
+   * sign-up is rotated, and the account's switch follows. Nothing is asked. The one exception is a person who
+   * turned push off on this device (`disable()`): it stays off until they turn it on again.
    */
-  async sync(): Promise<void> {
-    const publicKey = import.meta.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY as string | undefined;
-    if (!publicKey || !await this.subscription()) return;
-    await this.register(await this.signUp(await navigator.serviceWorker.ready, publicKey));
+  async sync(): Promise<boolean> {
+    const publicKey = this.vapidPublicKey();
+    if (!publicKey || !this.supported() || Notification.permission !== "granted") return false;
+    const normalized = publicKey.replace(/=+$/, "");
+    if (this.syncedKey === normalized) return true;
+
+    const registration = await this.registration();
+    if (!registration) return false;
+
+    const existing = await registration.pushManager.getSubscription();
+    if (!existing && readStore(optOutStorageKey) === "1") return false;
+
+    const sub = await this.signUp(registration, publicKey);
+    await this.register(sub);
+    // A device signed up with the browser's permission is a person who wants pushes: the server pushes only
+    // while the account's switch is on. Done before the run counts as done, so a failure here is tried again.
+    const prefs = await this.preferences();
+    if (!prefs.pushEnabled) await this.savePreferences({ ...prefs, pushEnabled: true });
+    writeStore(vapidStorageKey, normalized);
+    this.syncedKey = normalized;
+    return true;
   }
 
   /** Turns push off on this browser. The person's other devices keep theirs. */
   async disable(): Promise<void> {
+    writeStore(optOutStorageKey, "1");
+    this.syncedKey = null;
     const subscription = await this.subscription();
     if (subscription) {
       await this.db.from("push_subscriptions").delete().eq("endpoint", subscription.endpoint);
       await subscription.unsubscribe();
     }
+    removeStore(vapidStorageKey);
     // Push stays on for the account while another device is signed up.
     const { count } = await this.db.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", this.userId);
     if (!count) await this.savePreferences({ ...await this.preferences(), pushEnabled: false });

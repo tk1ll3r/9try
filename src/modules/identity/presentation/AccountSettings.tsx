@@ -1,5 +1,6 @@
+import { Link } from "react-router-dom";
 import { Download, LogOut, Share, Trash2 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../../../kernel/auth";
 import { installOffer, isInstalled, isIos } from "../../../kernel/install";
 import { useModule } from "../../../kernel/session";
@@ -21,6 +22,7 @@ export function AccountSettings() {
   const installable = useSyncExternalStore(installOffer.subscribe, installOffer.available);
   const [message, setMessage] = useState("");
   const [typed, setTyped] = useState("");
+  const deleteId = useId();
 
   function exportData() {
     setMessage("");
@@ -46,9 +48,9 @@ export function AccountSettings() {
         : <p className="mt-3 flex items-start gap-2 text-sm leading-6"><Share size={17} className="mt-1 shrink-0" /> {t("Mở trang này bằng Safari, chạm nút Chia sẻ, rồi chọn “Thêm vào Màn hình chính”.")}</p>}
     </Card>}
 
-    <Card title={t("Dữ liệu và tài khoản")}>
-      {message && <p role="status" className="mb-4 rounded-2xl bg-[var(--soft)] p-3 text-sm">{message}</p>}
-      {error && <p role="alert" className="mb-4 rounded-2xl bg-[var(--soft)] p-3 text-sm text-[var(--danger)]">{error}</p>}
+    <Card title={t("Dữ liệu và tài khoản")} action={<span className="flex gap-3 text-sm font-semibold"><Link to="/privacy" className="inline-flex min-h-11 items-center underline">{t("Quyền riêng tư")}</Link><Link to="/terms" className="inline-flex min-h-11 items-center underline">{t("Điều khoản")}</Link></span>}>
+      {message && <p role="status" className="mb-4 rounded-2xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-bg)] p-3 text-sm font-semibold text-[var(--ok)]">{message}</p>}
+      {error && <p role="alert" className="mb-4 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-bold">{t("Tải dữ liệu của bạn")}</p>
@@ -67,8 +69,9 @@ export function AccountSettings() {
         <p className="font-bold text-[var(--danger)]">{t("Xóa tài khoản")}</p>
         <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{t("Dữ liệu cá nhân của bạn sẽ bị xóa và không khôi phục được. Nếu bạn là chủ của nhóm có thành viên khác, hãy chuyển quyền chủ nhóm trước.")}</p>
         <OwnedBooksWarning />
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <input className="field min-w-0 flex-1" aria-label={t("Xác nhận xóa tài khoản")} value={typed} onChange={event => setTyped(event.target.value)} placeholder={t("Nhập \"XÓA\" để mở nút xóa")} />
+        <label htmlFor={deleteId} className="mt-3 block text-sm font-semibold">{t("Xác nhận xóa tài khoản")}</label>
+        <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+          <input id={deleteId} className="field min-w-0 flex-1" value={typed} onChange={event => setTyped(event.target.value)} placeholder={t("Nhập \"XÓA\" để mở nút xóa")} />
           <Button variant="danger" disabled={typed !== t("XÓA") || pending} onClick={() => void deleteAccount()}><Trash2 size={17} /> {t("Xóa tài khoản")}</Button>
         </div>
       </div>

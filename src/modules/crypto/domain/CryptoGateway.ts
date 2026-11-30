@@ -1,5 +1,9 @@
 /** Shapes returned by the CryptoTrust Worker RPC bridge. Only the fields the console draws are listed. */
 
+import type { AccountActionName, AccountActionResult, AccountDetail, AccountFilter, AccountList } from "./Account";
+import type { GuardState, KeyState, RequestPort } from "./Exchange";
+import type { RunDetail, RunDraft, RunList } from "./Run";
+
 export interface AdminRole {
   role: string;
   scope: string;
@@ -44,6 +48,11 @@ export interface SecurityEvent {
   prev_hash?: string | null;
   event_hash?: string | null;
   metadata?: Record<string, unknown> | null;
+  plane?: string | null;
+  stage?: string | null;
+  policy_version?: string | null;
+  backend_object_authz?: string | null;
+  ip_hash?: string | null;
 }
 
 export interface ChainState {
@@ -149,8 +158,89 @@ export interface Detection {
   created_at: string;
   acknowledged_at: string | null;
   acknowledged_by: string | null;
+  fingerprint?: string | null;
+  closed_at?: string | null;
+  closed_by?: string | null;
+  resolution?: string | null;
   event_type?: string | null;
   event_time?: string | null;
+}
+
+/** What a detection's evidence holds when the gateway raised it (detect.js). Older rows may lack fields. */
+export interface DetectionEvidence {
+  count?: number;
+  threshold?: number;
+  window_seconds?: number;
+  first_seen?: string;
+  last_seen?: string;
+  group?: string;
+  ip_hash?: string | null;
+  actor_hash?: string | null;
+  guard_key?: string | null;
+  routes?: string[];
+  reasons?: string[];
+  request_ids?: string[];
+  technique?: string;
+  owasp?: string;
+  kind?: "missing" | "unknown";
+  event_types?: string[];
+  chain_event_ids?: number[];
+  batch_id?: string;
+  first_bad_event_id?: number;
+}
+
+export interface SweepResult {
+  swept_at: string;
+  edge_available: boolean;
+  scanned: { edge_events: number | null; edge_truncated: boolean | null; chain_events: number; window_seconds: number };
+  found: number;
+  /** Rules that matched in this sweep, new or already recorded. */
+  matched: string[];
+  inserted: number;
+  /** Detections already recorded whose burst has grown since: their evidence was brought up to date. */
+  updated: number;
+  skipped: number;
+  rules: string[];
+  ids: number[];
+  chain: { ok: boolean; checked: number; first_bad_event_id: number | null };
+  sealed: number;
+}
+
+export interface AuditPending {
+  sealed_until: number;
+  from_event_id: number | null;
+  to_event_id: number | null;
+  pending_total: number;
+  oldest_pending_at: string | null;
+  due: boolean;
+}
+
+export interface BatchCheck {
+  batch_id: string;
+  from_event_id: number;
+  to_event_id: number;
+  kid: string | null;
+  ok: boolean;
+  checks: { signature: boolean; range: boolean; root: boolean; head: boolean };
+  problem: string | null;
+  count: number;
+  detection_id: number | null;
+}
+
+export interface AuditKey {
+  kid: string;
+  alg: string;
+  status: string;
+  kty?: string;
+  crv?: string;
+}
+
+export interface EvidenceRecord {
+  kind: "bundle" | "export" | "report";
+  title: string;
+  path: string;
+  checksum: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface DetectionRule {
@@ -198,7 +288,7 @@ export interface EvidenceItem {
 }
 
 /** The subset of the gateway client the presentation layer is allowed to call. */
-export interface CryptoConsoleApi {
+export interface CryptoConsoleApi extends RequestPort {
   overview(): Promise<Overview>;
   access(): Promise<AccessState>;
   telemetry(from?: string, to?: string): Promise<Telemetry>;
@@ -220,6 +310,29 @@ export interface CryptoConsoleApi {
   audit(): Promise<Audit>;
   evidence(): Promise<Evidence>;
   me(): Promise<Me>;
+  guard(): Promise<GuardState>;
+  block(key: string, seconds: number, reason: string): Promise<{ ok: boolean; until: number }>;
+  unblock(key: string): Promise<{ ok: boolean }>;
+  keys(): Promise<KeyState>;
+  rotateKey(alg: string): Promise<{ ok: boolean; kid: string; alg: string; verify_until: number }>;
+  recordRun(run: RunDraft): Promise<{ run_id: string }>;
+  runs(): Promise<RunList>;
+  run(id: string): Promise<RunDetail>;
+  accounts(filters?: { query?: string; filter?: AccountFilter; limit?: number; offset?: number }): Promise<AccountList>;
+  account(id: string): Promise<AccountDetail>;
+  accountAction(id: string, action: AccountActionName, args: Record<string, unknown>, reason: string): Promise<AccountActionResult>;
+  edgeEvents(filters?: { requestId?: string; plane?: string; decision?: string; limit?: number }): Promise<{ items: SecurityEvent[] }>;
+  sweepDetections(options?: { windowSeconds?: number; seal?: boolean }): Promise<SweepResult>;
+  closeDetections(ids: number[], resolution: string): Promise<{ closed: number; ids: number[] }>;
+  setRule(id: string, enabled: boolean): Promise<{ rule_id: string; enabled: boolean }>;
+  auditPending(): Promise<AuditPending>;
+  sealAudit(): Promise<{ sealed: number; batches: { id: string; from_event_id: number; to_event_id: number; count: number; root_hash: string; kid: string }[] }>;
+  verifyBatch(id: string): Promise<BatchCheck>;
+  auditKeys(): Promise<{ keys: AuditKey[] }>;
+  rotateAuditKey(alg: string): Promise<{ ok: boolean; kid: string; alg: string }>;
+  retireKey(kid: string): Promise<{ ok: boolean; kid: string }>;
+  revokeOtherSessions(): Promise<{ revoked: number }>;
+  recordEvidence(item: EvidenceRecord): Promise<{ id: string; event_id: number }>;
 }
 
 export interface Overview {
@@ -231,11 +344,15 @@ export interface Overview {
   allow_last_24h: number;
   deny_last_24h: number;
   open_detections: number;
-  requirements: { total: number; pass: number; fail: number };
+  detections?: { open: number; critical_open: number; high_open: number };
+  requirements: { total: number; pass: number; fail: number; failing?: string[] };
   sessions: { active: number; total: number };
   benchmarks: { count: number; last_at: string | null };
   last_event: SecurityEvent | null;
   chain: ChainState | null;
+  audit?: { batches: number; last_sealed_at: string | null; sealed_until: number; pending_events: number; oldest_pending_at: string | null; failed_batches: number };
+  /** Whether the database refuses crypto calls that did not come through the gateway (migration 0090). */
+  attestation?: "off" | "enforced";
 }
 
 export interface TelemetrySummary {
@@ -269,6 +386,7 @@ export interface EdgeTelemetry {
   by_route: { route: string; total: number }[];
   by_status: { status: number; total: number }[];
   by_day: { day: string; total: number }[];
+  by_reason?: { reason: string; total: number }[];
   recent: SecurityEvent[];
 }
 
@@ -289,7 +407,7 @@ export interface AccessState {
 export interface Detections {
   generated_at: string;
   items: Detection[];
-  counts: { total: number; open: number; acknowledged: number; closed: number; critical: number };
+  counts: { total: number; open: number; acknowledged: number; closed: number; critical: number; critical_open?: number };
   rules: DetectionRule[];
 }
 
@@ -550,6 +668,7 @@ export interface Audit {
   generated_at: string;
   chain: ChainState | null;
   counts: { events: number; batches: number; keys: number };
+  pending?: { sealed_until: number; events: number; oldest_at: string | null };
   events: SecurityEvent[];
   batches: AuditBatch[];
   keys: CryptoKey[];
@@ -577,4 +696,8 @@ export interface Me {
   expires_at: number;
   scope: string;
   jkt: string;
+  kid?: string;
+  alg?: string;
+  /** The guard's key for the address this console calls from. */
+  guard_key?: string;
 }

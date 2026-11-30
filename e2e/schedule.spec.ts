@@ -107,9 +107,11 @@ test("schedule sharing: the owner answers a question with the least by default, 
   await expect(page.getByRole("heading", { name: "Đang chờ bạn trả lời · 2" })).toBeVisible();
   await fits(page);
 
-  // A yes without touching anything: busy times only, two weeks from today, for a week.
+  // A yes without touching anything is one tap: busy times only, two weeks from today, for a week. The choices fold under "Tùy chỉnh".
   const fromKha = page.getByRole("article", { name: "Yêu cầu của Kha" });
   await expect(fromKha).toContainText("“Tuần sau rảnh hôm nào?”");
+  await expect(fromKha).toContainText("Kha thấy lúc bạn bận trong 14 ngày tới");
+  await fromKha.getByText("Tùy chỉnh").click();
   await expect(fromKha.getByLabel("Chỉ lúc bận")).toBeChecked();
   await expect(fromKha.getByLabel("Từ ngày")).toHaveValue("2026-10-08");
   await expect(fromKha.getByLabel("Đến ngày")).toHaveValue("2026-10-21");
@@ -120,9 +122,9 @@ test("schedule sharing: the owner answers a question with the least by default, 
   // A range that ends before it starts cannot be sent.
   await fromKha.getByLabel("Đến ngày").fill("2026-10-07");
   await expect(fromKha.getByRole("alert")).toHaveText("Ngày cuối phải bằng hoặc sau ngày bắt đầu.");
-  await expect(fromKha.getByRole("button", { name: "Đồng ý" })).toBeDisabled();
+  await expect(fromKha.getByRole("button", { name: "Đồng ý với lựa chọn này" })).toBeDisabled();
   await fromKha.getByLabel("Đến ngày").fill("2026-10-21");
-  await fromKha.getByRole("button", { name: "Đồng ý" }).click();
+  await fromKha.getByRole("button", { name: "Đồng ý với lựa chọn này" }).click();
   await expect(page.getByRole("status")).toContainText("Đã đồng ý. Kha xem được lịch của bạn");
   expect(state.calls[0]).toEqual({ name: "respond_schedule_request", body: { p_request_id: "r1", p_accept: true, p_detail: "busy", p_starts_on: "2026-10-08", p_ends_on: "2026-10-21", p_expires_in_days: 7 } });
 

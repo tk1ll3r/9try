@@ -97,10 +97,10 @@ test("rooms: the organizer turns a meetup's discussion on with a first message, 
   await expect(page.getByRole("heading", { name: "Ăn tối", level: 2 })).toBeVisible();
   await expect(page.getByText(/^Đóng lúc \d{2}:\d{2} ngày/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Mở hoạt động" })).toHaveAttribute("href", `/meetups/${meetupId}`);
-  await expect(page.locator('[aria-live="polite"]').getByText("Mấy giờ mọi người tới?")).toBeVisible();
+  await expect(page.locator("[data-thread]").getByText("Mấy giờ mọi người tới?")).toBeVisible();
   await page.getByRole("textbox", { name: "Tin nhắn" }).fill("7 giờ nhé");
   await page.getByRole("button", { name: "Gửi tin nhắn" }).click();
-  await expect(page.locator('[aria-live="polite"]').getByText("7 giờ nhé")).toBeVisible();
+  await expect(page.locator("[data-thread]").getByText("7 giờ nhé")).toBeVisible();
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // Closing asks first. A closed room has no box to write in, and says when its messages go.
@@ -112,7 +112,7 @@ test("rooms: the organizer turns a meetup's discussion on with a first message, 
   await expect(page.getByText(/^Đã đóng · tin nhắn bị xóa ngày/).last()).toBeVisible();
   expect(state.calls.at(-1)).toEqual({ name: "close_room", body: { p_conversation_id: "33333333-3333-4333-8333-0000000000b1" } });
   // What was written is still there to read.
-  await expect(page.locator('[aria-live="polite"]').getByText("7 giờ nhé")).toBeVisible();
+  await expect(page.locator("[data-thread]").getByText("7 giờ nhé")).toBeVisible();
 });
 
 test("rooms: a guest finds an open discussion, joins it from the meetup, mutes it and leaves", async ({ page }) => {
@@ -134,7 +134,7 @@ test("rooms: a guest finds an open discussion, joins it from the meetup, mutes i
   await page.getByRole("button", { name: "Tham gia thảo luận · 1" }).click();
   await expect(page).toHaveURL(/\/chat\/33333333-3333-4333-8333-0000000000b1$/);
   expect(state.calls[0]).toEqual({ name: "join_room", body: { p_conversation_id: "33333333-3333-4333-8333-0000000000b1" } });
-  await expect(page.locator('[aria-live="polite"]').getByText("Mấy giờ mọi người tới?")).toBeVisible();
+  await expect(page.locator("[data-thread]").getByText("Mấy giờ mọi người tới?")).toBeVisible();
   // A guest cannot close the room.
   await page.getByLabel("Thao tác với phòng").click();
   await expect(page.getByRole("button", { name: "Đóng phòng" })).toHaveCount(0);

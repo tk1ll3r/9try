@@ -58,6 +58,21 @@ export const choices: ModeChoice[] = [...activityGroups.flatMap(group => group.i
 /** Shown for a key this version of the app does not know, such as one added by a newer version. */
 const other: ModeChoice = { id: "other", label: t("Đang làm việc khác"), Icon: Sparkles, color: "#6b7280" };
 export const customModeColors = ["#22c55e", "#3b82f6", "#8b5cf6", "#a16207", "#ec4899", "#ef4444", "#06b6d4", "#d97706"] as const;
+
+/** WCAG AA foreground ink (`#0f172a` vs `#ffffff`) for a hex background color. */
+export function modeOnColor(hex: string): "#0f172a" | "#ffffff" {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return "#ffffff";
+  const channel = (at: number) => {
+    const v = parseInt(clean.slice(at, at + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return lum >= 0.18 ? "#0f172a" : "#ffffff";
+}
+
+/** Accessible tinted text color over `--paper` / `--surface` in both light and dark modes. */
+export const modeInkColor = (hex: string) => `color-mix(in srgb, ${hex} 45%, var(--ink))`;
 export const customModeIcons: Record<CustomModeIcon, ModeChoice["Icon"]> = {
   sparkles: Sparkles, coffee: Coffee, book: BookOpen, briefcase: Briefcase, game: Gamepad2, smile: Smile, camera: Camera, food: Utensils,
   heart: Heart, star: Star, music: Headphones, leaf: Leaf, sun: Sun, moon: Moon, paw: PawPrint, bike: Bike,

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { personName } from "../../../../supabase/functions/_shared/notificationTexts";
 import type { BookSummary, Change, ExpenseDraft, Ledger, Member } from "../domain/Ledger";
-import { t } from "../../../kernel/i18n";
+import { t, language } from "../../../kernel/i18n";
 
 /**
  * Expense books in Supabase. Row level security gives each read only the rows of a book the caller
@@ -32,8 +33,8 @@ export class SupabaseLedgerRepository {
       list = (await this.call("list_expense_books")) ?? [];
     }
     return list.map((row: any): BookSummary => ({
-      id: row.id, name: row.name, role: row.role, status: row.status, ownerName: row.owner_name ?? "", groupId: row.group_id ?? null, groupName: row.group_name ?? null,
-      groupRole: row.group_role ?? "editor", memberCount: row.member_count ?? 1, invitedBy: row.invited_by_name ?? "",
+      id: row.id, name: row.name, role: row.role, status: row.status, ownerName: personName(row.owner_name ?? "", language), groupId: row.group_id ?? null, groupName: row.group_name ?? null,
+      groupRole: row.group_role ?? "editor", memberCount: row.member_count ?? 1, invitedBy: personName(row.invited_by_name ?? "", language),
     }));
   }
 
@@ -93,7 +94,7 @@ export class SupabaseLedgerRepository {
   /** The accounts of a book, the invited ones too. */
   async members(bookId: string): Promise<Member[]> {
     return ((await this.call("list_book_members", { p_book_id: bookId })) ?? []).map((row: any): Member => ({
-      userId: row.user_id, name: row.display_name, avatarUrl: row.avatar_url ?? null, role: row.role, status: row.status, participantId: row.participant_id ?? null,
+      userId: row.user_id, name: personName(row.display_name ?? "", language), avatarUrl: row.avatar_url ?? null, role: row.role, status: row.status, participantId: row.participant_id ?? null,
     }));
   }
   /** Invites a friend. `participantId` is the name of the book that has stood for them so far; without it they get one of their own. */
@@ -125,7 +126,7 @@ export class SupabaseLedgerRepository {
   /** The last hundred changes to the book, newest first, with who made each. */
   async history(bookId: string): Promise<Change[]> {
     return ((await this.call("list_expense_history", { p_book_id: bookId })) ?? []).map((row: any): Change => ({
-      id: row.id, operation: row.operation, kind: row.record_kind, at: row.changed_at, before: row.before, after: row.after, actorName: row.actor_name ?? "",
+      id: row.id, operation: row.operation, kind: row.record_kind, at: row.changed_at, before: row.before, after: row.after, actorName: personName(row.actor_name ?? "", language),
     }));
   }
 

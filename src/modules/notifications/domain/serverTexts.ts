@@ -1,5 +1,5 @@
 import { language } from "../../../kernel/i18n";
-import { localize } from "../../../../supabase/functions/_shared/notificationTexts";
+import { localizeFor } from "../../../../supabase/functions/_shared/notificationTexts";
 
 /**
  * A notification's title or text in the reader's language. The database writes notifications in
@@ -7,4 +7,4 @@ import { localize } from "../../../../supabase/functions/_shared/notificationTex
  * (supabase/functions/_shared/notificationTexts.ts). What a person wrote, such as the name of a
  * meetup, stays as it is.
  */
-export const shownText = (text: string): string => localize(text, language);
+export const shownText = (text: string, category?: string, part: "title" | "body" = "body"): string => localizeFor(text, language, category, part);

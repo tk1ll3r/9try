@@ -33,11 +33,12 @@ describe("English", () => {
 
 describe("text in the code", () => {
   it("is Vietnamese only inside t(…), so that no screen keeps a text another language cannot replace", () => {
-    // Three files hold Vietnamese that is not shown as it stands: the letter that search treats as "d",
-    // what a typed timetable may say, and what a typed amount may say ("nghìn", "triệu"). What the
+    // These files hold Vietnamese that is not shown as it stands: the letter that search treats as "d",
+    // what a typed timetable may say, what a typed amount may say ("nghìn", "triệu"), and what a Dharma name
+    // is made of (its letters, the words and names it may not take). What the
     // database writes into notifications has its own table, outside this folder:
     // supabase/functions/_shared/notificationTexts.ts.
-    const exempt = /\/kernel\/text\.ts$|\/calendar\/domain\/timetable\.ts$|\/expenses\/domain\/money\.ts$|\/tournaments\/domain\/brackets\.ts$/;
+    const exempt = /\/kernel\/text\.ts$|\/calendar\/domain\/timetable\.ts$|\/expenses\/domain\/money\.ts$|\/tournaments\/domain\/brackets\.ts$|\/meditation\/domain\/dharmaNames\.ts$/;
     const left = app.filter(([path]) => !exempt.test(path)).flatMap(([path, code]) => code
       .replace(call, 't("')
       .replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ""))

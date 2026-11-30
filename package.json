@@ -12,6 +12,9 @@
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
     "test:db": "node scripts/db-smoke.mjs",
+    "werewolf:bots": "node scripts/werewolf-bots.mjs",
+    "crowd": "node scripts/crowd.mjs",
+    "crowd:product": "node scripts/crowd.mjs --product",
     "test:db:local": "node scripts/db-smoke.mjs --url postgresql://postgres:postgres@127.0.0.1:54322/postgres",
     "test:push:local": "node scripts/local-push-check.mjs",
     "preview": "vite preview",
@@ -23,9 +26,16 @@
     "lab:topic09:pkce:configure": "node labs/topic09/scripts/configure-pkce-client.mjs",
     "lab:topic09:pkce": "node labs/topic09/scripts/request-sample-pkce.mjs",
     "lab:topic09:spire": "node labs/topic09/scripts/start-spire-profile.mjs",
-    "lab:topic09:benchmark": "node labs/topic09/scripts/benchmark-profiles.mjs"
+    "lab:topic09:benchmark": "node labs/topic09/scripts/benchmark-profiles.mjs",
+    "lab:topic09:experiment": "node labs/topic09/scripts/experiment.mjs",
+    "lab:topic09:report": "node labs/topic09/scripts/results-report.mjs",
+    "report:topic09:pdf": "node scripts/generate-proposal-pdf.mjs"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.0",
+    "@fontsource/fira-code": "^5.3.0",
+    "@fontsource/fira-sans": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
     "@radix-ui/react-dialog": "1.1.23",
     "@supabase/supabase-js": "2.117.2",
     "@tanstack/react-query": "5.104.1",
@@ -38,12 +48,14 @@
     "temporal-polyfill": "1.0.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@electric-sql/pglite": "0.5.8",
     "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "4.3.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "6.1.1",
+    "katex": "^0.19.1",
     "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",

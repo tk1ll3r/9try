@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BlockedUser, FriendConnection, FriendRepository, RelationshipEvent, RelationshipInvite, SharedRelationship } from "../domain/Friend";
+import type { BlockedUser, FriendConnection, FriendRepository, FriendSuggestion, NewFriendHistory, RelationshipEvent, RelationshipInvite, SharedRelationship } from "../domain/Friend";
 import { relationshipName } from "../domain/relationshipKinds";
 import { t } from "../../../kernel/i18n";
 
@@ -21,13 +21,25 @@ export class SupabaseFriendRepository implements FriendRepository {
     }));
   }
 
+  async suggest(count: number): Promise<FriendSuggestion[]> {
+    const { data, error } = await this.db.rpc("suggest_friends", { p_count: count });
+    if (error) throw error;
+    return (data ?? []).map((row: any) => ({
+      userId: row.user_id,
+      displayName: row.display_name || row.username,
+      username: row.username,
+      avatarUrl: row.avatar_url,
+      mutual: row.mutual ?? 0,
+    }));
+  }
+
   sendRequest(username: string) { return this.call("send_friend_request", { p_username: username.trim() }); }
   respond(requesterId: string, accept: boolean) { return this.call("respond_friend_request", { p_requester_id: requesterId, p_accept: accept }); }
   cancelRequest(addresseeId: string) { return this.call("cancel_friend_request", { p_addressee_id: addresseeId }); }
   remove(otherId: string) { return this.call("remove_friend", { p_other_id: otherId }); }
   block(otherId: string) { return this.call("block_user", { p_user_id: otherId }); }
   unblock(otherId: string) { return this.call("unblock_user", { p_user_id: otherId }); }
-  claimInvite(token: string) { return this.call("claim_friend_invite", { p_token: token }); }
+  claimInvite(token: string) { return this.callReturning<string>("claim_friend_invite", { p_token: token }); }
   setAvailabilityShare(otherId: string, enabled: boolean) { return this.call("set_user_availability_share", { p_user_id: otherId, p_enabled: enabled }); }
 
   async listBlocked(): Promise<BlockedUser[]> {
@@ -101,6 +113,24 @@ export class SupabaseFriendRepository implements FriendRepository {
 
   private async call(name: string, args: Record<string, unknown>): Promise<void> {
     const { error } = await this.db.rpc(name, args);
+    if (error) throw error;
+  }
+
+  /** Calls a Supabase RPC and returns the scalar result it emits. */
+  private async callReturning<T>(name: string, args: Record<string, unknown>): Promise<T> {
+    const { data, error } = await this.db.rpc(name, args);
+    if (error) throw error;
+    return data as T;
+  }
+
+  async newFriendHistory(): Promise<NewFriendHistory> {
+    const { data, error } = await this.db.rpc("my_new_friend_history");
+    if (error) throw error;
+    return (data as NewFriendHistory | null) ?? "week";
+  }
+
+  async setNewFriendHistory(choice: NewFriendHistory): Promise<void> {
+    const { error } = await this.db.rpc("set_new_friend_history", { p_choice: choice });
     if (error) throw error;
   }
 }

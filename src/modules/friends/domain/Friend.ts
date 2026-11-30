@@ -1,3 +1,6 @@
+/** Everything, the 7 days before the friendship and on, or only from the day of the friendship. */
+export type NewFriendHistory = "all" | "week" | "none";
+
 export interface FriendConnection {
   userId: string;
   displayName: string;
@@ -58,10 +61,25 @@ export interface SharedRelationship {
 }
 
 /** The signed-in user's connections. Every method acts as that user. */
+/** Someone offered as a friend: not connected with the person yet. */
+export interface FriendSuggestion {
+  userId: string;
+  displayName: string;
+  username: string;
+  avatarUrl: string | null;
+  /** Friends the two already share. */
+  mutual: number;
+}
+
 export interface FriendRepository {
   list(): Promise<FriendConnection[]>;
+  /** A few people at random to befriend; some accounts are never offered. */
+  suggest(count: number): Promise<FriendSuggestion[]>;
   sendRequest(username: string): Promise<void>;
   respond(requesterId: string, accept: boolean): Promise<void>;
+  /** How far back a friend made from now on sees one's posts and photos. */
+  newFriendHistory(): Promise<NewFriendHistory>;
+  setNewFriendHistory(choice: NewFriendHistory): Promise<void>;
   cancelRequest(addresseeId: string): Promise<void>;
   remove(otherId: string): Promise<void>;
   block(otherId: string): Promise<void>;
@@ -69,7 +87,8 @@ export interface FriendRepository {
   listBlocked(): Promise<BlockedUser[]>;
   /** A new personal link token. Any earlier link stops working. */
   createInvite(): Promise<{ token: string; expiresAt: string }>;
-  claimInvite(token: string): Promise<void>;
+  /** Claims the invite and returns the inviter's UUID. */
+  claimInvite(token: string): Promise<string>;
   /** Ids of the friends who may see this user's busy times. */
   availabilitySharedWith(): Promise<Set<string>>;
   setAvailabilityShare(otherId: string, enabled: boolean): Promise<void>;

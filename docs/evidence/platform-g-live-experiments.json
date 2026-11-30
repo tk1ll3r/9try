@@ -1,0 +1,984 @@
+{
+  "executed_at_utc": "2026-11-24T11:44:44.684Z",
+  "target_label": "Platform G (Production Edge + Supabase)",
+  "tier1_boundary": [
+    {
+      "id": "PROD-01.jwks",
+      "status": 200,
+      "ms": 1111.6,
+      "cf_ray": "a5f829d93e828213-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": null,
+      "trace_steps": "guard:pass,token:skip,proof:skip,quota:skip,policy:skip,backend:pass",
+      "key_count": 1,
+      "kids": [
+        {
+          "kid": "crypto-admin-prod-20261023",
+          "alg": "ES256",
+          "has_private_d": false
+        }
+      ]
+    },
+    {
+      "id": "PROD-01.audit_keys",
+      "status": 200,
+      "ms": 198.1,
+      "cf_ray": "a5f829de5ad68213-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": null,
+      "trace_steps": "guard:pass,token:skip,proof:skip,quota:skip,policy:skip,backend:pass",
+      "key_count": 1,
+      "kids": [
+        {
+          "kid": "audit-es256-20261119095721",
+          "alg": "ES256",
+          "has_private_d": false
+        }
+      ]
+    },
+    {
+      "id": "PROD-02.overview_unauth",
+      "status": 401,
+      "ms": 104.3,
+      "cf_ray": "a5f829df9c008213-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": "admin_token_required",
+      "trace_steps": "guard:pass,token:fail"
+    },
+    {
+      "id": "PROD-02.token_unauth",
+      "status": 401,
+      "ms": 537.4,
+      "cf_ray": "a5f829e17a2dfd8d-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": "supabase_token_required",
+      "trace_steps": "guard:pass,token:fail"
+    },
+    {
+      "id": "PROD-02.sandbox_unauth",
+      "status": 401,
+      "ms": 337.4,
+      "cf_ray": "a5f829e398318213-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": "admin_token_required",
+      "trace_steps": "guard:pass,token:fail"
+    },
+    {
+      "id": "PROD-02.siem_unauth",
+      "status": 401,
+      "ms": 143.5,
+      "cf_ray": "a5f829e5be5dfd8d-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": "admin_token_required",
+      "trace_steps": "guard:pass,token:fail"
+    },
+    {
+      "id": "PROD-02.unknown_route",
+      "status": 404,
+      "ms": 93.2,
+      "cf_ray": "a5f829e6aace8213-SIN",
+      "policy_version": "crypto-gateway-v2",
+      "allow_origin": null,
+      "error": "crypto_route_not_found",
+      "trace_steps": "guard:pass"
+    },
+    {
+      "id": "PROD-03.cors_allowed",
+      "status": 204,
+      "ms": 108.9,
+      "cf_ray": "a5f829e73b3c8213-SIN",
+      "policy_version": null,
+      "allow_origin": "https://9try.gnouht.space",
+      "error": null,
+      "trace_steps": null
+    },
+    {
+      "id": "PROD-03.cors_disallowed",
+      "status": 403,
+      "ms": 95,
+      "cf_ray": "a5f829e7ed28fd8d-SIN",
+      "policy_version": null,
+      "allow_origin": null,
+      "error": "origin_not_allowed",
+      "trace_steps": null
+    },
+    {
+      "id": "PROD-04.db_anon_events",
+      "status": 401,
+      "ms": 1042.1,
+      "cf_ray": "a5f829edba50fd41-SIN",
+      "policy_version": null,
+      "allow_origin": null,
+      "error": "42501",
+      "trace_steps": null
+    },
+    {
+      "id": "PROD-04.db_anon_roles",
+      "status": 401,
+      "ms": 305.2,
+      "cf_ray": "a5f829ef0e43fd41-SIN",
+      "policy_version": null,
+      "allow_origin": null,
+      "error": "42501",
+      "trace_steps": null
+    },
+    {
+      "id": "PROD-04.db_anon_rpc_overview",
+      "status": 401,
+      "ms": 294.8,
+      "cf_ray": "a5f829f0fb65fd41-SIN",
+      "policy_version": null,
+      "allow_origin": null,
+      "error": "42501",
+      "trace_steps": null
+    }
+  ],
+  "tier2_non_admin": [
+    {
+      "id": "PROD-05.non_admin_token",
+      "status": 403,
+      "ms": 629.3,
+      "cf_ray": "a5f829fb2d568213-SIN",
+      "error": "admin_role_required",
+      "reason": "non_admin_token_request",
+      "trace_steps": "guard:pass,token:pass,proof:pass,quota:pass,policy:skip,backend:fail",
+      "passed": true
+    },
+    {
+      "id": "PROD-05.non_admin_direct_rpc",
+      "status": 403,
+      "ms": 171.9,
+      "error": "42501",
+      "message": "not authorized",
+      "passed": true
+    },
+    {
+      "id": "PROD-05.non_admin_direct_table",
+      "status": 403,
+      "ms": 208.1,
+      "error": "42501",
+      "passed": true
+    }
+  ],
+  "tier3_request_studio_24": [
+    {
+      "id": "valid",
+      "expected": "200",
+      "observed": "200",
+      "passed": true,
+      "ms": 611.8,
+      "cf_ray": "a5f84cdee9ecff8e-SIN",
+      "failed_step": null
+    },
+    {
+      "id": "proof.replay",
+      "expected": "401 dpop_replayed",
+      "observed": "401 dpop_replayed",
+      "passed": true,
+      "ms": 120.6,
+      "cf_ray": "a5f84ce40f09ff8e-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "proof.wrong_key",
+      "expected": "401 dpop_key_mismatch",
+      "observed": "401 dpop_key_mismatch",
+      "passed": true,
+      "ms": 86.1,
+      "cf_ray": "a5f84ce4c8f2ff8e-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "proof.method",
+      "expected": "401 dpop_invalid:method_mismatch",
+      "observed": "401 dpop_invalid:method_mismatch",
+      "passed": true,
+      "ms": 90.9,
+      "cf_ray": "a5f84ce55a1fff8e-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "proof.address",
+      "expected": "401 dpop_invalid:address_mismatch",
+      "observed": "401 dpop_invalid:address_mismatch",
+      "passed": true,
+      "ms": 131.6,
+      "cf_ray": "a5f84ce5eba7ff8e-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "proof.stale",
+      "expected": "401 dpop_invalid:stale",
+      "observed": "401 dpop_invalid:stale",
+      "passed": true,
+      "ms": 96.3,
+      "cf_ray": "a5f84ce6bd9dff8e-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "proof.token_hash",
+      "expected": "401 dpop_invalid:token_hash_mismatch",
+      "observed": "401 dpop_invalid:token_hash_mismatch",
+      "passed": true,
+      "ms": 81.7,
+      "cf_ray": "a5f84ce75efdff8e-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "proof.missing",
+      "expected": "401 dpop_required",
+      "observed": "401 dpop_required",
+      "passed": true,
+      "ms": 208.5,
+      "cf_ray": "a5f84ce86881fdec-SIN",
+      "failed_step": "proof"
+    },
+    {
+      "id": "token.bearer_p0",
+      "expected": "200",
+      "observed": "200",
+      "passed": true,
+      "ms": 101.8,
+      "cf_ray": "a5f84ce92b34ff8e-SIN",
+      "failed_step": null
+    },
+    {
+      "id": "token.bearer_p1",
+      "expected": "401 admin_token_required",
+      "observed": "401 admin_token_required",
+      "passed": true,
+      "ms": 111.3,
+      "cf_ray": "a5f84ce9ccdbff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.signature",
+      "expected": "401 admin_token_invalid:bad_signature",
+      "observed": "401 admin_token_invalid:bad_signature",
+      "passed": true,
+      "ms": 102.3,
+      "cf_ray": "a5f84cea8ec4ff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.alg_hs256",
+      "expected": "401 admin_token_invalid:algorithm_not_allowed",
+      "observed": "401 admin_token_invalid:algorithm_not_allowed",
+      "passed": true,
+      "ms": 109.6,
+      "cf_ray": "a5f84ceb286aff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.alg_none",
+      "expected": "401 admin_token_invalid:algorithm_not_allowed",
+      "observed": "401 admin_token_invalid:algorithm_not_allowed",
+      "passed": true,
+      "ms": 79.4,
+      "cf_ray": "a5f84cebda15ff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.alg_key",
+      "expected": "401 admin_token_invalid:algorithm_key_mismatch",
+      "observed": "401 admin_token_invalid:algorithm_key_mismatch",
+      "passed": true,
+      "ms": 104.9,
+      "cf_ray": "a5f84cec5b27ff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.kid",
+      "expected": "401 admin_token_invalid:unknown_kid",
+      "observed": "401 admin_token_invalid:unknown_kid",
+      "passed": true,
+      "ms": 104.6,
+      "cf_ray": "a5f84ced0ccdff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.type",
+      "expected": "401 admin_token_invalid:wrong_type",
+      "observed": "401 admin_token_invalid:wrong_type",
+      "passed": true,
+      "ms": 101.5,
+      "cf_ray": "a5f84cedae61ff8e-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "token.missing",
+      "expected": "401 admin_token_required",
+      "observed": "401 admin_token_required",
+      "passed": true,
+      "ms": 98.5,
+      "cf_ray": "a5f84cee492ffdec-SIN",
+      "failed_step": "token"
+    },
+    {
+      "id": "policy.bola_rbac",
+      "expected": "403 object_access_denied:backend_not_owner_or_shared",
+      "observed": "403 object_access_denied:backend_not_owner_or_shared",
+      "passed": true,
+      "ms": 303.9,
+      "cf_ray": "a5f84ceee971ff8e-SIN",
+      "failed_step": "backend"
+    },
+    {
+      "id": "policy.bola_abac",
+      "expected": "403 object_access_denied:backend_not_owner_or_shared",
+      "observed": "403 object_access_denied:backend_not_owner_or_shared",
+      "passed": true,
+      "ms": 306.8,
+      "cf_ray": "a5f84cf0de80ff8e-SIN",
+      "failed_step": "backend"
+    },
+    {
+      "id": "policy.bola_rebac",
+      "expected": "403 policy_denied:not_owner_or_shared",
+      "observed": "403 policy_denied:not_owner_or_shared",
+      "passed": true,
+      "ms": 137.5,
+      "cf_ray": "a5f84cf2cb47ff8e-SIN",
+      "failed_step": "policy"
+    },
+    {
+      "id": "policy.zone",
+      "expected": "403 policy_denied:zone_mismatch",
+      "observed": "403 policy_denied:zone_mismatch",
+      "passed": true,
+      "ms": 83.7,
+      "cf_ray": "a5f84cf39d6eff8e-SIN",
+      "failed_step": "policy"
+    },
+    {
+      "id": "policy.shared",
+      "expected": "200",
+      "observed": "200",
+      "passed": true,
+      "ms": 184.7,
+      "cf_ray": "a5f84cf43ef9ff8e-SIN",
+      "failed_step": null
+    },
+    {
+      "id": "policy.function",
+      "expected": "403 policy_denied:role_not_granted",
+      "observed": "403 policy_denied:role_not_granted",
+      "passed": true,
+      "ms": 306,
+      "cf_ray": "a5f84cf549eaff8e-SIN",
+      "failed_step": "policy"
+    },
+    {
+      "id": "route.unknown",
+      "expected": "404 crypto_route_not_found",
+      "observed": "404 crypto_route_not_found",
+      "passed": true,
+      "ms": 113.4,
+      "cf_ray": "a5f84cf73e57ff8e-SIN",
+      "failed_step": null
+    }
+  ],
+  "tier3_concurrency_e10": [
+    {
+      "concurrency": 1,
+      "total": 15,
+      "accepted": 15,
+      "elapsed_ms": 3285,
+      "n": 15,
+      "p50": 174.1,
+      "p95": 630.3,
+      "p99": 630.3,
+      "min": 98.2,
+      "max": 630.3
+    },
+    {
+      "concurrency": 5,
+      "total": 25,
+      "accepted": 25,
+      "elapsed_ms": 1958,
+      "n": 25,
+      "p50": 206.9,
+      "p95": 1092.9,
+      "p99": 1288.7,
+      "min": 94.8,
+      "max": 1288.7
+    },
+    {
+      "concurrency": 25,
+      "total": 25,
+      "accepted": 25,
+      "elapsed_ms": 1321,
+      "n": 25,
+      "p50": 1006,
+      "p95": 1219.3,
+      "p99": 1316.7,
+      "min": 165,
+      "max": 1316.7
+    }
+  ],
+  "tier3_flood_ddos_shield": {
+    "sent": 75,
+    "refused_401_count": 61,
+    "blocked_429_count": 14,
+    "first_429_at_request": 62,
+    "first_429_code": "blocked",
+    "first_429_steps": "guard:fail",
+    "retry_after_seconds": "60",
+    "latency_401_token_ms": {
+      "n": 61,
+      "p50": 100.7,
+      "p95": 205.7,
+      "p99": 322.3,
+      "min": 60.9,
+      "max": 322.3
+    },
+    "latency_429_guard_ms": {
+      "n": 14,
+      "p50": 97.4,
+      "p95": 203.6,
+      "p99": 203.6,
+      "min": 59.8,
+      "max": 203.6
+    },
+    "block_listed": true,
+    "block_reason": "auto_failed_checks",
+    "block_level": 1,
+    "self_block_protection_status": 409,
+    "self_block_protection_error": "block_self",
+    "unblocked_status": 200,
+    "unblocked_ok": true
+  },
+  "tier3_overview_and_attestation": {
+    "overview_status": 200,
+    "overview_ms": 357,
+    "cf_ray": "a5f82a815eeb8213-SIN",
+    "chain_head_event_id": 170,
+    "attestation_reported_by_overview": "off",
+    "direct_rpc_with_live_admin_session_status": 200,
+    "direct_rpc_error": null
+  },
+  "tier3_siem_and_merkle_f6": {
+    "sweep1": {
+      "status": 200,
+      "ms": 345.8,
+      "edge_events": 185,
+      "chain_events": 2,
+      "matched": [
+        "H1",
+        "H2",
+        "H3",
+        "H11",
+        "H12",
+        "H13"
+      ],
+      "inserted": 7,
+      "updated": 0,
+      "rules_inserted": [
+        "H1",
+        "H2",
+        "H3",
+        "H11",
+        "H12",
+        "H13"
+      ]
+    },
+    "sweep2": {
+      "status": 200,
+      "ms": 306.4,
+      "matched": [
+        "H1",
+        "H2",
+        "H3",
+        "H11",
+        "H12",
+        "H13"
+      ],
+      "inserted": 0,
+      "rules_inserted": []
+    },
+    "drill_detections_closed_status": 200,
+    "seal": {
+      "status": 200,
+      "ms": 209,
+      "sealed_count": 1,
+      "batch_id": "74722c8f-f74e-432b-a557-91b4597e5bc8",
+      "from_event_id": 165,
+      "to_event_id": 173,
+      "count": 9,
+      "kid": "audit-es256-20261119095721",
+      "root_hash": "7323f6e65c9e86f4293b26d1d85ebbdb0b050eb3d78297795abacc54a4a39800"
+    },
+    "verify_batch": {
+      "status": 200,
+      "ms": 308.7,
+      "ok": true,
+      "checks": {
+        "signature": true,
+        "range": true,
+        "root": true,
+        "head": true
+      },
+      "count": 9
+    }
+  },
+  "tier3_key_rotation_e9": {
+    "before": {
+      "kid": "crypto-admin-prod-20261023",
+      "alg": "ES256"
+    },
+    "rotated_to_eddsa": {
+      "status": 200,
+      "kid": "gw-eddsa-20261124114524",
+      "alg": "EdDSA",
+      "verify_until": 1795521084
+    },
+    "old_es256_token_during_overlap": {
+      "status": 200,
+      "ms": 103
+    },
+    "new_eddsa_token_verify": {
+      "status": 200,
+      "ms": 92.4,
+      "kid": "gw-eddsa-20261124114524",
+      "alg": "EdDSA"
+    },
+    "jwks_overlap_kids": [
+      {
+        "kid": "gw-eddsa-20261124114524",
+        "alg": "EdDSA",
+        "has_private_d": false
+      },
+      {
+        "kid": "crypto-admin-prod-20261023",
+        "alg": "ES256",
+        "has_private_d": false
+      }
+    ],
+    "rotated_back_to_es256": {
+      "status": 200,
+      "kid": "gw-es256-20261124114525",
+      "alg": "ES256"
+    },
+    "retire_eddsa_early": {
+      "status": 200,
+      "ok": true
+    },
+    "retired_eddsa_token_refused": {
+      "status": 401,
+      "error": "admin_token_invalid",
+      "reason": "unknown_kid"
+    },
+    "retire_active_key_refused": {
+      "status": 409,
+      "error": "key_still_signing"
+    }
+  },
+  "tier3_session_revoke": {
+    "revoke_status": 200,
+    "revoke_ok": true,
+    "revoked_token_after_status": 403,
+    "revoked_token_error": "not_authorized",
+    "revoked_token_reason": "session_ended"
+  },
+  "final_chain_verify": {
+    "status": 200,
+    "ms": 292.4,
+    "ok": true,
+    "checked": 205,
+    "head_event_id": 205,
+    "first_bad_event_id": null
+  },
+  "cleanup": {
+    "admin_role_revoked_status": 204,
+    "qa_account_banned_status": 200,
+    "profile_preserved_for_hash_chain": true
+  },
+  "phase2_extended_live": {
+    "executed_at_utc": "2026-11-24T12:08:36.618Z",
+    "request_studio_24_fixed": [
+      {
+        "id": "valid",
+        "expected": "200",
+        "observed": "200",
+        "passed": true,
+        "ms": 611.8,
+        "cf_ray": "a5f84cdee9ecff8e-SIN",
+        "failed_step": null
+      },
+      {
+        "id": "proof.replay",
+        "expected": "401 dpop_replayed",
+        "observed": "401 dpop_replayed",
+        "passed": true,
+        "ms": 120.6,
+        "cf_ray": "a5f84ce40f09ff8e-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "proof.wrong_key",
+        "expected": "401 dpop_key_mismatch",
+        "observed": "401 dpop_key_mismatch",
+        "passed": true,
+        "ms": 86.1,
+        "cf_ray": "a5f84ce4c8f2ff8e-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "proof.method",
+        "expected": "401 dpop_invalid:method_mismatch",
+        "observed": "401 dpop_invalid:method_mismatch",
+        "passed": true,
+        "ms": 90.9,
+        "cf_ray": "a5f84ce55a1fff8e-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "proof.address",
+        "expected": "401 dpop_invalid:address_mismatch",
+        "observed": "401 dpop_invalid:address_mismatch",
+        "passed": true,
+        "ms": 131.6,
+        "cf_ray": "a5f84ce5eba7ff8e-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "proof.stale",
+        "expected": "401 dpop_invalid:stale",
+        "observed": "401 dpop_invalid:stale",
+        "passed": true,
+        "ms": 96.3,
+        "cf_ray": "a5f84ce6bd9dff8e-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "proof.token_hash",
+        "expected": "401 dpop_invalid:token_hash_mismatch",
+        "observed": "401 dpop_invalid:token_hash_mismatch",
+        "passed": true,
+        "ms": 81.7,
+        "cf_ray": "a5f84ce75efdff8e-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "proof.missing",
+        "expected": "401 dpop_required",
+        "observed": "401 dpop_required",
+        "passed": true,
+        "ms": 208.5,
+        "cf_ray": "a5f84ce86881fdec-SIN",
+        "failed_step": "proof"
+      },
+      {
+        "id": "token.bearer_p0",
+        "expected": "200",
+        "observed": "200",
+        "passed": true,
+        "ms": 101.8,
+        "cf_ray": "a5f84ce92b34ff8e-SIN",
+        "failed_step": null
+      },
+      {
+        "id": "token.bearer_p1",
+        "expected": "401 admin_token_required",
+        "observed": "401 admin_token_required",
+        "passed": true,
+        "ms": 111.3,
+        "cf_ray": "a5f84ce9ccdbff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.signature",
+        "expected": "401 admin_token_invalid:bad_signature",
+        "observed": "401 admin_token_invalid:bad_signature",
+        "passed": true,
+        "ms": 102.3,
+        "cf_ray": "a5f84cea8ec4ff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.alg_hs256",
+        "expected": "401 admin_token_invalid:algorithm_not_allowed",
+        "observed": "401 admin_token_invalid:algorithm_not_allowed",
+        "passed": true,
+        "ms": 109.6,
+        "cf_ray": "a5f84ceb286aff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.alg_none",
+        "expected": "401 admin_token_invalid:algorithm_not_allowed",
+        "observed": "401 admin_token_invalid:algorithm_not_allowed",
+        "passed": true,
+        "ms": 79.4,
+        "cf_ray": "a5f84cebda15ff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.alg_key",
+        "expected": "401 admin_token_invalid:algorithm_key_mismatch",
+        "observed": "401 admin_token_invalid:algorithm_key_mismatch",
+        "passed": true,
+        "ms": 104.9,
+        "cf_ray": "a5f84cec5b27ff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.kid",
+        "expected": "401 admin_token_invalid:unknown_kid",
+        "observed": "401 admin_token_invalid:unknown_kid",
+        "passed": true,
+        "ms": 104.6,
+        "cf_ray": "a5f84ced0ccdff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.type",
+        "expected": "401 admin_token_invalid:wrong_type",
+        "observed": "401 admin_token_invalid:wrong_type",
+        "passed": true,
+        "ms": 101.5,
+        "cf_ray": "a5f84cedae61ff8e-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "token.missing",
+        "expected": "401 admin_token_required",
+        "observed": "401 admin_token_required",
+        "passed": true,
+        "ms": 98.5,
+        "cf_ray": "a5f84cee492ffdec-SIN",
+        "failed_step": "token"
+      },
+      {
+        "id": "policy.bola_rbac",
+        "expected": "403 object_access_denied:backend_not_owner_or_shared",
+        "observed": "403 object_access_denied:backend_not_owner_or_shared",
+        "passed": true,
+        "ms": 303.9,
+        "cf_ray": "a5f84ceee971ff8e-SIN",
+        "failed_step": "backend"
+      },
+      {
+        "id": "policy.bola_abac",
+        "expected": "403 object_access_denied:backend_not_owner_or_shared",
+        "observed": "403 object_access_denied:backend_not_owner_or_shared",
+        "passed": true,
+        "ms": 306.8,
+        "cf_ray": "a5f84cf0de80ff8e-SIN",
+        "failed_step": "backend"
+      },
+      {
+        "id": "policy.bola_rebac",
+        "expected": "403 policy_denied:not_owner_or_shared",
+        "observed": "403 policy_denied:not_owner_or_shared",
+        "passed": true,
+        "ms": 137.5,
+        "cf_ray": "a5f84cf2cb47ff8e-SIN",
+        "failed_step": "policy"
+      },
+      {
+        "id": "policy.zone",
+        "expected": "403 policy_denied:zone_mismatch",
+        "observed": "403 policy_denied:zone_mismatch",
+        "passed": true,
+        "ms": 83.7,
+        "cf_ray": "a5f84cf39d6eff8e-SIN",
+        "failed_step": "policy"
+      },
+      {
+        "id": "policy.shared",
+        "expected": "200",
+        "observed": "200",
+        "passed": true,
+        "ms": 184.7,
+        "cf_ray": "a5f84cf43ef9ff8e-SIN",
+        "failed_step": null
+      },
+      {
+        "id": "policy.function",
+        "expected": "403 policy_denied:role_not_granted",
+        "observed": "403 policy_denied:role_not_granted",
+        "passed": true,
+        "ms": 306,
+        "cf_ray": "a5f84cf549eaff8e-SIN",
+        "failed_step": "policy"
+      },
+      {
+        "id": "route.unknown",
+        "expected": "404 crypto_route_not_found",
+        "observed": "404 crypto_route_not_found",
+        "passed": true,
+        "ms": 113.4,
+        "cf_ray": "a5f84cf73e57ff8e-SIN",
+        "failed_step": null
+      }
+    ],
+    "live_e2_bearer_vs_dpop": {
+      "valid_per_mode": 20,
+      "theft_attempts_per_mode": 12,
+      "p0_bearer": {
+        "valid_ok": 20,
+        "theft_accepted": 12,
+        "latency_ms": {
+          "n": 20,
+          "p50": 103.3,
+          "p95": 122.7,
+          "p99": 162.7,
+          "min": 64.3,
+          "max": 162.7
+        }
+      },
+      "p1_dpop": {
+        "valid_ok": 20,
+        "theft_accepted": 0,
+        "latency_ms": {
+          "n": 20,
+          "p50": 117,
+          "p95": 199.7,
+          "p99": 203.6,
+          "min": 77.4,
+          "max": 203.6
+        }
+      }
+    },
+    "live_e8_matrix_45": {
+      "total_requests": 45,
+      "requests_per_mode": 15,
+      "wrong_final_answers": 0,
+      "allowed_per_mode": {
+        "rbac": 7,
+        "abac": 7,
+        "rebac": 7
+      },
+      "gateway_denied_per_mode": {
+        "rbac": 0,
+        "abac": 7,
+        "rebac": 8
+      },
+      "gateway_allowed_backend_refused": {
+        "rbac": 8,
+        "abac": 1,
+        "rebac": 0
+      },
+      "latency_ms": {
+        "n": 45,
+        "p50": 202.9,
+        "p95": 411,
+        "p99": 747.8,
+        "min": 108,
+        "max": 747.8
+      }
+    },
+    "live_account_admin_guards_sr13": [
+      {
+        "id": "sr13.short_reason_refused",
+        "status": 400,
+        "ms": 287.4,
+        "error": "account_reason_required",
+        "message": "Write why, in 3 to 300 characters.",
+        "passed": true
+      },
+      {
+        "id": "sr13.unknown_action_refused",
+        "status": 400,
+        "ms": 199.1,
+        "error": "account_action_unknown",
+        "message": "account_action_unknown",
+        "passed": true
+      },
+      {
+        "id": "sr13.self_revoke_admin_refused",
+        "status": 403,
+        "ms": 308,
+        "error": "not_authorized",
+        "message": "an admin cannot remove their own admin role",
+        "passed": true
+      },
+      {
+        "id": "sr13.suspend_admin_refused",
+        "status": 403,
+        "ms": 291.8,
+        "error": "not_authorized",
+        "message": "an admin cannot suspend their own account",
+        "passed": true
+      }
+    ],
+    "live_token_rate_limit_h5": {
+      "sent": 12,
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        429,
+        429
+      ],
+      "ok_200_count": 10,
+      "throttled_429_count": 2,
+      "retry_after_seconds": "45",
+      "passed": true
+    },
+    "live_siem_sweep_with_h5": {
+      "sweep1_matched": [
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H5",
+        "H11",
+        "H12",
+        "H13"
+      ],
+      "sweep1_inserted": 6,
+      "sweep1_rules_inserted": [
+        "H1",
+        "H2",
+        "H4",
+        "H5",
+        "H11",
+        "H13"
+      ],
+      "sweep2_inserted": 0,
+      "h5_triggered": true
+    },
+    "offline_auditor_merkle_verify": {
+      "batch_id": "3ed400f9-f355-4460-9298-0b86877b74a5",
+      "from_event_id": 188,
+      "to_event_id": 204,
+      "event_count": 17,
+      "audit_kid": "audit-es256-20261119095721",
+      "audit_alg": "ES256",
+      "public_key_has_private_d": false,
+      "signature_verified_offline": true,
+      "range_matches_claims": true,
+      "recomputed_rfc6962_root_matches_signed_claim": true,
+      "head_hash_matches_signed_claim": true,
+      "root_hash": "f3ff47ee4a65e272241ec981a72936eca6ceba169269831e170b1ed2a3df9cf7"
+    },
+    "final_chain_verify": {
+      "status": 200,
+      "ms": 292.4,
+      "ok": true,
+      "checked": 205,
+      "head_event_id": 205,
+      "first_bad_event_id": null
+    },
+    "cleanup": {
+      "admin_role_revoked_status": 204,
+      "qa_account_banned_status": 200,
+      "profile_preserved_for_hash_chain": true
+    }
+  }
+}

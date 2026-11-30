@@ -5,7 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const projectRef = "jqmkfgmfisjmqizqyyct";
+const projectRef = (process.env.SUPABASE_PROJECT_REF || readFileSync("supabase/.temp/project-ref", "utf8")).trim();
+if (!/^[a-z0-9]{20}$/.test(projectRef)) {
+  throw new Error("Link this folder to a Supabase project or set SUPABASE_PROJECT_REF first.");
+}
 const contact = "mailto:admin@gnouht.space";
 
 console.log("==> Generating VAPID keys and worker secret...");
@@ -25,7 +28,7 @@ try {
     `CRON_SECRET=${workerSecret}\nWEB_PUSH_CONTACT=${contact}\nWEB_PUSH_VAPID_PUBLIC_KEY=${publicKey}\nWEB_PUSH_VAPID_PRIVATE_KEY=${privateKey}\n`,
     { mode: 0o600 }
   );
-  execSync(`npx -y supabase secrets set --env-file "${tmpEnv}" --project-ref ${projectRef}`, { stdio: "inherit" });
+  execSync(`npx --no-install supabase secrets set --env-file "${tmpEnv}" --project-ref ${projectRef} --yes`, { stdio: "inherit" });
 } finally {
   try { unlinkSync(tmpEnv); } catch {}
 }
@@ -42,7 +45,7 @@ const functionsToDeploy = [
 for (const fn of functionsToDeploy) {
   console.log(`Deploying ${fn.name}...`);
   const extraFlags = fn.noVerifyJwt ? "--no-verify-jwt" : "";
-  execSync(`npx -y supabase functions deploy ${fn.name} ${extraFlags} --project-ref ${projectRef} --use-api`, { stdio: "inherit" });
+  execSync(`npx --no-install supabase functions deploy ${fn.name} ${extraFlags} --project-ref ${projectRef} --use-api --yes`, { stdio: "inherit" });
 }
 
 // 3. Update vault
@@ -66,7 +69,7 @@ end $$;`;
 const tmpSql = join(tmpdir(), `vault-${Date.now()}.sql`);
 try {
   writeFileSync(tmpSql, vaultSql, { mode: 0o600 });
-  execSync(`npx -y supabase db query --linked --project-ref ${projectRef} --file "${tmpSql}"`, { stdio: "inherit" });
+  execSync(`npx --no-install supabase db query --remote=${projectRef} --yes --file "${tmpSql}"`, { stdio: "inherit" });
 } finally {
   try { unlinkSync(tmpSql); } catch {}
 }
@@ -102,7 +105,7 @@ const kickSql = `select coalesce((select max(id) from net._http_response), 0) as
 const tmpKickSql = join(tmpdir(), `kick-${Date.now()}.sql`);
 try {
   writeFileSync(tmpKickSql, kickSql, { mode: 0o600 });
-  execSync(`npx -y supabase db query --linked --project-ref ${projectRef} --file "${tmpKickSql}"`, { stdio: "inherit" });
+  execSync(`npx --no-install supabase db query --remote=${projectRef} --yes --file "${tmpKickSql}"`, { stdio: "inherit" });
 } finally {
   try { unlinkSync(tmpKickSql); } catch {}
 }
@@ -112,7 +115,7 @@ const verifyKickSql = `select id, status_code, error_msg from net._http_response
 const tmpVerifySql = join(tmpdir(), `verify-${Date.now()}.sql`);
 try {
   writeFileSync(tmpVerifySql, verifyKickSql, { mode: 0o600 });
-  execSync(`npx -y supabase db query --linked --project-ref ${projectRef} --file "${tmpVerifySql}"`, { stdio: "inherit" });
+  execSync(`npx --no-install supabase db query --remote=${projectRef} --read-only --file "${tmpVerifySql}"`, { stdio: "inherit" });
 } finally {
   try { unlinkSync(tmpVerifySql); } catch {}
 }

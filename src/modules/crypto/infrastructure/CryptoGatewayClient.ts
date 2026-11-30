@@ -1,25 +1,34 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import type { JWK, JWTPayload } from "jose";
 import type {
   AccessState,
   Audit,
+  AuditKey,
+  AuditPending,
+  BatchCheck,
   Benchmarks,
   ChainVerification,
   Detections,
   EdgeTelemetry,
   Evidence,
+  EvidenceRecord,
   Lab,
   Me,
   Overview,
+  SecurityEvent,
   SiemDetectionsPage,
   SiemEventsPage,
   SiemBenchmarksPage,
   SiemDatasetJob,
   SiemDatasetsPage,
   SiemSummary,
+  SweepResult,
   Telemetry,
   Traceability,
 } from "../domain/CryptoGateway";
+import { STEPS, type Exchange, type GuardState, type KeyState, type RawRequest, type RequestPort, type StepName, type TraceStep } from "../domain/Exchange";
+import type { AccountActionName, AccountActionResult, AccountDetail, AccountFilter, AccountList } from "../domain/Account";
+import type { RunDetail, RunDraft, RunList } from "../domain/Run";
+import { DpopSession } from "./DpopSession";
 
 export class CryptoApiError extends Error {
   constructor(
@@ -40,14 +49,13 @@ interface AdminSession {
   supabaseToken: string;
 }
 
-function base64url(bytes: ArrayBuffer) {
-  let binary = "";
-  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-async function sha256Base64url(value: string) {
-  return base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+function parseTrace(header: string | null): TraceStep[] {
+  try {
+    const steps = JSON.parse(header ?? "[]") as TraceStep[];
+    return Array.isArray(steps) ? steps.filter(item => (STEPS as readonly string[]).includes(item.step as StepName)) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -57,17 +65,17 @@ async function sha256Base64url(value: string) {
  * access token is sent separately so the Worker can prove that the same person is behind both
  * credentials; the database still checks the admin role and session on every RPC.
  */
-export class CryptoGatewayClient {
+export class CryptoGatewayClient implements RequestPort {
   private admin: AdminSession | null = null;
   private minting: Promise<AdminSession> | null = null;
   private refreshing: Promise<Session> | null = null;
-  private keys: Promise<CryptoKeyPair> | null = null;
+  readonly dpop = new DpopSession();
 
   constructor(private readonly db: SupabaseClient) {}
 
   dispose() {
     this.admin = null;
-    this.keys = null;
+    this.dpop.reset();
   }
 
   overview() { return this.request<Overview>("/crypto/api/overview"); }
@@ -175,6 +183,153 @@ export class CryptoGatewayClient {
 
   me() { return this.request<Me>("/crypto/api/me"); }
 
+  guard() { return this.request<GuardState>("/crypto/api/blocks"); }
+
+  block(key: string, seconds: number, reason: string) {
+    return this.request<{ ok: boolean; until: number }>("/crypto/api/blocks", { method: "POST", body: JSON.stringify({ key, seconds, reason }) });
+  }
+
+  unblock(key: string) {
+    return this.request<{ ok: boolean }>(`/crypto/api/blocks/${encodeURIComponent(key)}`, { method: "DELETE" });
+  }
+
+  keys() { return this.request<KeyState>("/crypto/api/keys"); }
+
+  async rotateKey(alg: string) {
+    const result = await this.request<{ ok: boolean; kid: string; alg: string; verify_until: number }>("/crypto/api/keys/rotate", { method: "POST", body: JSON.stringify({ alg }) });
+    // The next request asks for a token signed by the new key.
+    this.admin = null;
+    return result;
+  }
+
+  recordRun(run: RunDraft) {
+    return this.request<{ run_id: string }>("/crypto/api/runs", { method: "POST", body: JSON.stringify({ run }) });
+  }
+
+  runs() { return this.request<RunList>("/crypto/api/runs"); }
+
+  run(id: string) { return this.request<RunDetail>(`/crypto/api/runs/${encodeURIComponent(id)}`); }
+
+  accounts(filters: { query?: string; filter?: AccountFilter; limit?: number; offset?: number } = {}) {
+    return this.request<AccountList>(this.withQuery("/crypto/api/accounts", {
+      q: filters.query,
+      filter: filters.filter,
+      limit: filters.limit === undefined ? undefined : String(filters.limit),
+      offset: filters.offset ? String(filters.offset) : undefined,
+    }));
+  }
+
+  account(id: string) { return this.request<AccountDetail>(`/crypto/api/accounts/${encodeURIComponent(id)}`); }
+
+  accountAction(id: string, action: AccountActionName, args: Record<string, unknown>, reason: string) {
+    return this.request<AccountActionResult>(`/crypto/api/accounts/${encodeURIComponent(id)}/actions`, {
+      method: "POST",
+      body: JSON.stringify({ action, args, reason }),
+    });
+  }
+
+  edgeEvents(filters: { requestId?: string; plane?: string; decision?: string; limit?: number } = {}) {
+    return this.request<{ items: SecurityEvent[] }>(this.withQuery("/crypto/api/edge-events", {
+      request_id: filters.requestId,
+      plane: filters.plane,
+      decision: filters.decision,
+      limit: filters.limit === undefined ? undefined : String(filters.limit),
+    }));
+  }
+
+  // ---- detection and response ----
+
+  sweepDetections(options: { windowSeconds?: number; seal?: boolean } = {}) {
+    return this.request<SweepResult>("/crypto/api/detections/sweep", { method: "POST", body: JSON.stringify({ window_seconds: options.windowSeconds, seal: options.seal }) });
+  }
+
+  closeDetections(ids: number[], resolution: string) {
+    return this.request<{ closed: number; ids: number[] }>("/crypto/api/detections/close", { method: "POST", body: JSON.stringify({ ids, resolution }) });
+  }
+
+  setRule(id: string, enabled: boolean) {
+    return this.request<{ rule_id: string; enabled: boolean }>(`/crypto/api/detections/rules/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ enabled }) });
+  }
+
+  auditPending() { return this.request<AuditPending>("/crypto/api/audit/pending"); }
+
+  sealAudit() {
+    return this.request<{ sealed: number; batches: { id: string; from_event_id: number; to_event_id: number; count: number; root_hash: string; kid: string }[] }>("/crypto/api/audit/seal", { method: "POST", body: "{}" });
+  }
+
+  verifyBatch(id: string) {
+    return this.request<BatchCheck>(`/crypto/api/audit/batches/${encodeURIComponent(id)}/verify`, { method: "POST", body: "{}" });
+  }
+
+  /** Public: the audit keys, as anyone checking a batch offline would read them. */
+  async auditKeys() {
+    const response = await fetch("/crypto/api/.well-known/audit-keys.json", { cache: "no-store" });
+    return this.read<{ keys: AuditKey[] }>(response);
+  }
+
+  rotateAuditKey(alg: string) {
+    return this.request<{ ok: boolean; kid: string; alg: string }>("/crypto/api/audit/keys/rotate", { method: "POST", body: JSON.stringify({ alg }) });
+  }
+
+  async retireKey(kid: string) {
+    const result = await this.request<{ ok: boolean; kid: string }>(`/crypto/api/keys/${encodeURIComponent(kid)}/retire`, { method: "POST", body: "{}" });
+    // A token of the retired key is refused from now on; take one of the signing key.
+    this.admin = null;
+    return result;
+  }
+
+  revokeOtherSessions() { return this.request<{ revoked: number }>("/crypto/api/sessions/revoke-others", { method: "POST", body: "{}" }); }
+
+  recordEvidence(item: EvidenceRecord) {
+    return this.request<{ id: string; event_id: number }>("/crypto/api/evidence", { method: "POST", body: JSON.stringify(item) });
+  }
+
+  newSigner() { return new DpopSession(); }
+
+  /** The current token and Supabase session, for code that builds a request by hand. */
+  async credentials(minLifetimeSeconds = 30) {
+    const admin = await this.adminSession(false, minLifetimeSeconds * 1000);
+    return { token: admin.token, supabaseToken: admin.supabaseToken, sessionId: admin.sessionId };
+  }
+
+  /**
+   * Sends exactly the given request and reports what came back, whatever the status. Nothing is
+   * added, retried or renewed, so a deliberately wrong request arrives as written.
+   */
+  async exchange(raw: RawRequest, signal?: AbortSignal): Promise<Exchange> {
+    const headers = new Headers();
+    if (raw.authorization) headers.set("Authorization", raw.authorization);
+    if (raw.proof) headers.set("DPoP", raw.proof);
+    if (raw.supabaseToken) headers.set("X-Supabase-Token", raw.supabaseToken);
+    if (raw.body) headers.set("Content-Type", "application/json");
+    const sentAt = Date.now();
+    const started = performance.now();
+    const response = await fetch(raw.path, { method: raw.method, headers, body: raw.body, cache: "no-store", signal });
+    const text = await response.text();
+    const ms = performance.now() - started;
+    let body: unknown = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = text.slice(0, 500); }
+    const record = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const error = typeof record.error === "string" ? record.error : null;
+    const reason = typeof record.reason === "string" ? record.reason : null;
+    const limit = response.headers.get("ratelimit-limit");
+    const retryAfter = response.headers.get("retry-after");
+    return {
+      sentAt,
+      method: raw.method,
+      path: raw.path,
+      status: response.status,
+      code: response.ok ? null : error ? (reason ? `${error}:${reason}` : error) : `http_${response.status}`,
+      message: typeof record.message === "string" ? record.message : null,
+      requestId: response.headers.get("x-request-id"),
+      ms,
+      trace: parseTrace(response.headers.get("x-decision-trace")),
+      retryAfter: retryAfter === null ? null : Number(retryAfter),
+      rate: limit === null ? null : { limit: Number(limit), remaining: Number(response.headers.get("ratelimit-remaining")), reset: Number(response.headers.get("ratelimit-reset")) },
+      body,
+    };
+  }
+
   log(eventType: string, metadata: Record<string, unknown> = {}) {
     return this.request<{ ok: boolean; event_id: number }>("/crypto/api/log", {
       method: "POST",
@@ -193,7 +348,7 @@ export class CryptoGatewayClient {
     let admin = await this.adminSession();
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const proof = await this.proof(method, path, admin.token);
+      const proof = await this.dpop.proof(method, path, admin.token);
       const headers = new Headers(init.headers);
       headers.set("Authorization", `DPoP ${admin.token}`);
       headers.set("DPoP", proof);
@@ -232,9 +387,9 @@ export class CryptoGatewayClient {
     return data as T;
   }
 
-  private async adminSession(force = false): Promise<AdminSession> {
+  private async adminSession(force = false, minLifetimeMs = 30_000): Promise<AdminSession> {
     const supabase = await this.supabaseSession();
-    if (!force && this.admin && this.admin.supabaseToken === supabase.access_token && this.admin.expiresAt > Date.now() + 30_000) {
+    if (!force && this.admin && this.admin.supabaseToken === supabase.access_token && this.admin.expiresAt > Date.now() + minLifetimeMs) {
       return this.admin;
     }
     if (!this.minting) {
@@ -261,7 +416,7 @@ export class CryptoGatewayClient {
   }
 
   private async mint(supabase: Session): Promise<AdminSession> {
-    const proof = await this.proof("POST", "/crypto/api/token");
+    const proof = await this.dpop.proof("POST", "/crypto/api/token");
     const response = await fetch("/crypto/api/token", {
       method: "POST",
       headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
@@ -278,28 +433,5 @@ export class CryptoGatewayClient {
       supabaseToken: supabase.access_token,
     };
     return this.admin;
-  }
-
-  private async proof(method: string, path: string, accessToken?: string): Promise<string> {
-    // jose loads with the first signed request, so the signed-in app of people who are not admins never downloads it.
-    const [{ SignJWT, exportJWK }, keys] = await Promise.all([import("jose"), this.keyPair()]);
-    const publicJwk = await exportJWK(keys.publicKey);
-    const payload: JWTPayload = {
-      jti: crypto.randomUUID(),
-      htm: method.toUpperCase(),
-      htu: `${window.location.origin}${path.split("?")[0]}`,
-      iat: Math.floor(Date.now() / 1000),
-    };
-    if (accessToken) payload.ath = await sha256Base64url(accessToken);
-    return new SignJWT(payload)
-      .setProtectedHeader({ typ: "dpop+jwt", alg: "ES256", jwk: publicJwk as JWK })
-      .sign(keys.privateKey);
-  }
-
-  private keyPair(): Promise<CryptoKeyPair> {
-    if (!this.keys) {
-      this.keys = crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]) as Promise<CryptoKeyPair>;
-    }
-    return this.keys;
   }
 }

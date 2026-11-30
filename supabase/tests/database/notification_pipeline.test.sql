@@ -48,7 +48,8 @@ select is((select title||'|'||action_path from public.notifications where dedupe
 select is((select status from public.reminders where idempotency_key='due-key'),'pending','its queue entry stays pending, for the worker to push');
 select is(private.deliver_due_reminders(),0,'a second run adds nothing');
 select is((select count(*) from public.notifications where dedupe_key in ('later-key','late-key','week-old-key')),0::bigint,'a reminder that is not due yet, or more than a day late, is left alone');
-select is((select count(*) from cron.job where jobname='deliver-due-reminders' and schedule='* * * * *'),1::bigint,'the delivery is scheduled every minute');
+select is((select string_agg(jobname || ' ' || schedule || ' ' || command, ',' order by jobname) from cron.job where jobname in ('deliver-due-reminders','push-due')),
+  'deliver-due-reminders * * * * * select private.push_due(),push-due 5 seconds select private.push_due()','the delivery runs on the minute and every five seconds (0118)');
 set local role authenticated;
 select throws_ok($$ select private.deliver_due_reminders() $$,'42501',null,'a signed-in user cannot run the delivery');
 reset role;

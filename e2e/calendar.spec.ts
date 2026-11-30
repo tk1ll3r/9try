@@ -233,7 +233,7 @@ test("calendar on a phone: today's list first, the hour grid scrolls inside its 
   // Today's first entry is on screen without scrolling.
   const lesson = page.getByRole("button", { name: "Cấu trúc dữ liệu, 07:30 đến 09:45" });
   await expect(lesson).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor])).toEqual(["dark", "rgb(22, 15, 20)"]);
+  expect(await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor])).toEqual(["dark", "rgb(21, 10, 15)"]);
   await fits(page);
 
   // The hour grid keeps readable columns: it is wider than the phone and scrolls inside its card, with today brought into view.

@@ -8,9 +8,16 @@
 // through the worker to the push service, and is shown by the service worker.
 //
 // It needs the local stack running with every migration applied (`supabase start`, then
-// `supabase migration up --local`), Deno 2, Playwright's Chromium, and a way out to the internet.
+// `supabase migration up --local`), Deno 2, Microsoft Edge, and a way out to the internet.
+// The browser is Edge (PUSH_BROWSER=msedge, the default): its push service is Windows' (notify.windows.com),
+// one the database accepts. Playwright's own Chromium signs up with jmt17.google.com, which the database
+// and the worker refuse since 0103 (only the push services of real browsers are called).
 // It never reaches the cloud project: every address in it is this machine's. It makes two accounts,
 // a key pair and two vault entries for the run, and removes them at the end.
+//
+// It also measures how long a message takes to be on screen as a notification (PUSH_ROUNDS times, 8 by
+// default): from the message sent to the service worker showing it, and the server's part of that (the
+// queue entry written → closed after the push service took it). PUSH_LATENCY_ONLY=1 stops after that.
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "@playwright/test";
 import { build, preview } from "vite";
@@ -23,6 +30,11 @@ import { join } from "node:path";
 
 process.chdir(new URL("..", import.meta.url).pathname);
 const deno = process.env.DENO ?? "deno";
+/** Where the functions are run from: the repository's, or another copy of them to compare with (PUSH_FUNCTIONS_DIR). */
+const functionsDir = process.env.PUSH_FUNCTIONS_DIR ?? "supabase/functions";
+/** The browser that signs up for push, and the name the app gives it in the list of devices. */
+const channel = process.env.PUSH_BROWSER ?? "msedge";
+const deviceName = channel === "msedge" ? "Edge · Linux" : "Chrome · Linux";
 /** The build, the browser profiles and the functions' logs; removed when the run ends. */
 const S = mkdtempSync(join(tmpdir(), "gnouht-push-check-"));
 const api = "http://127.0.0.1:54321";
@@ -78,7 +90,7 @@ try {
   // The two functions, as they are in the repository, on Deno.
   for (const [name, port] of [["process-reminders", 54995], ["send-test-push", 54996]]) {
     // Without DENO_NO_PACKAGE_JSON, Deno looks for the functions' packages in this folder's node_modules.
-    const child = spawn(deno, ["run", "-A", `supabase/functions/${name}/index.ts`], { env: {
+    const child = spawn(deno, ["run", "-A", `${functionsDir}/${name}/index.ts`], { env: {
       PATH: process.env.PATH, HOME: process.env.HOME, DENO_DIR: process.env.DENO_DIR, DENO_NO_PACKAGE_JSON: "1", DENO_SERVE_ADDRESS: `tcp:0.0.0.0:${port}`, NO_COLOR: "1",
       SUPABASE_URL: api, SUPABASE_ANON_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey,
       CRON_SECRET: cronSecret, WEB_PUSH_VAPID_PUBLIC_KEY: publicKey, WEB_PUSH_VAPID_PRIVATE_KEY: jwk.d, WEB_PUSH_CONTACT: "mailto:admin@gnouht.space",
@@ -114,7 +126,7 @@ try {
   const { an, binh } = people;
 
   // Bình's browser: a profile on disk (a private window gets no push), notifications allowed.
-  context = await chromium.launchPersistentContext(`${S}/e2e-profile`, { channel: "chromium", headless: true, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", args: ["--enable-unsafe-swiftshader"] });
+  context = await chromium.launchPersistentContext(`${S}/e2e-profile`, { channel, headless: true, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", args: ["--enable-unsafe-swiftshader"] });
   await context.grantPermissions(["notifications"], { origin });
   await context.addInitScript(session => { if (!localStorage.getItem("sb-127-auth-token")) localStorage.setItem("sb-127-auth-token", JSON.stringify(session)); }, binh.session);
   // The local stack does not run functions here; the app's call to send-test-push goes to the one on Deno.
@@ -140,13 +152,15 @@ try {
 
   // 1. Turning push on signs this browser up with a real push service.
   await card.getByRole("button", { name: "Bật thông báo đẩy" }).click();
-  const turnedOn = await card.getByRole("status").innerText({ timeout: 30_000 }).catch(error => String(error));
+  // Signing up with the push service took 7 s on a good day (2026-11-28) and longer after many sign-ups in an hour.
+  const turnedOn = await card.getByRole("status").innerText({ timeout: 90_000 })
+    .catch(async error => `${String(error).split("\n")[0]} · the card says: ${(await card.innerText().catch(() => "")).replace(/\s+/g, " ")} · page errors: ${problems.join(" | ") || "none"}`);
   check(turnedOn === "Đã bật thông báo đẩy trên thiết bị này.", "turning push on", turnedOn);
   const row = await device();
   const endpoint = (await one("select endpoint from public.push_subscriptions where user_id = $1", [binh.id]))?.endpoint ?? "";
-  check(row?.label === "Chrome · Linux" && row.language === "vi" && endpoint.startsWith("https://"), `the device is stored as "${row?.label}", language ${row?.language}, at ${new URL(endpoint || "https://none").host}`);
+  check(row?.label === deviceName && row.language === "vi" && endpoint.startsWith("https://"), `the device is stored as "${row?.label}", language ${row?.language}, at ${new URL(endpoint || "https://none").host}`);
   check((await one("select push_enabled from public.notification_preferences where user_id = $1", [binh.id]))?.push_enabled === true, "push is on for the account");
-  check(await card.getByText("Chrome · Linux · thiết bị này").isVisible(), "the list names this device");
+  check(await card.getByText(`${deviceName} · thiết bị này`).waitFor({ timeout: 10_000 }).then(() => true, () => false), "the list names this device");
 
   // 2. The test button: the function checks who asks, pushes, and the service worker shows it.
   await card.getByRole("button", { name: "Gửi thông báo thử" }).click();
@@ -154,7 +168,7 @@ try {
   const testedText = await until(() => card.getByRole("status").innerText().catch(() => ""), text => text.startsWith("Đã gửi tới"), 30_000);
   let seen = testedText === accepted ? await until(shown, list => list.some(n => n.tag === "test"), 60_000) : [];
   // Whether the push service serves this browser at all is not the app's doing, and is told apart from a failure.
-  if (testedText.startsWith("Đã gửi tới 0/1")) undelivered = `the push service refused the test push (${(await card.getByRole("listitem").filter({ hasText: "Chrome · Linux" }).innerText().catch(() => "")).replace(/\s+/g, " ").trim() || "and the device left the list: 404 or 410"})`;
+  if (testedText.startsWith("Đã gửi tới 0/1")) undelivered = `the push service refused the test push (${(await card.getByRole("listitem").filter({ hasText: deviceName }).innerText().catch(() => "")).replace(/\s+/g, " ").trim() || "and the device left the list: 404 or 410"})`;
   else if (testedText === accepted && !seen.length) undelivered = "the push service took the test push, and nothing reached the browser within a minute";
   if (undelivered) throw new Error(undelivered);
   check(testedText === accepted, "the test push is accepted by the push service", testedText);
@@ -186,22 +200,147 @@ try {
   check(chat?.status === "delivered", `the message is pushed while no page is open (${((Date.now() - started) / 1000).toFixed(1)} s)`, JSON.stringify(chat));
   page = await context.newPage(); page.on("pageerror", error => problems.push(String(error)));
   await page.goto(`${origin}/me/settings`);
-  seen = await until(shown, list => list.some(n => n.title.startsWith("Tin nhắn mới")), 15_000);
-  check(seen.some(n => n.title === "Tin nhắn mới · An" && n.body === "" && n.url === `/chat/${conversationId}`), "it was shown by the service worker alone, and carries no message text", JSON.stringify(seen));
+  // A direct message's notification is the sender and their words (0107).
+  seen = await until(shown, list => list.some(n => n.title === "An"), 15_000);
+  check(seen.some(n => n.title === "An" && n.body === "Đi cà phê không?" && n.url === `/chat/${conversationId}`), "it was shown by the service worker alone, with the sender and the words", JSON.stringify(seen));
 
-  // 5. No second push for the same conversation while the first is unread.
+  // 4a. How long a message takes to be on screen. The page watches the service worker's notifications
+  // every 10 ms and says when the words appeared; both clocks are this machine's.
+  const shownAt = words => page.evaluate(async ({ words, limit }) => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const end = Date.now() + limit;
+    while (Date.now() < end) {
+      if ((await registration.getNotifications()).some(n => n.body === words)) return Date.now();
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    return 0;
+  }, { words, limit: 20_000 });
+  const rounds = Math.max(1, Number(process.env.PUSH_ROUNDS) || 8);
+  const measuredFrom = (await one("select now() as at")).at;
+  const total = [], serverPart = [];
+  for (let round = 0; round < rounds; round++) {
+    await opened(); await clearShown();
+    const words = `Đo ${round + 1} · ${randomBytes(3).toString("hex")}`;
+    const watching = shownAt(words);
+    const sentAt = Date.now();
+    ({ error } = await an.client.rpc("send_message", { p_id: randomUUID(), p_conversation_id: conversationId, p_body: words }));
+    if (error) { check(false, "a measured message is sent", error.message); break; }
+    const at = await watching;
+    if (!at) {
+      // What the queue and the push service said, to tell a lost push from one the push service held back.
+      const entry = await one("select status, attempts, last_error from public.reminders where idempotency_key = $1", [`chat:${conversationId}:${binh.id}`]);
+      check(false, `measured message ${round + 1} is shown within 20 s`, JSON.stringify({ shown: await shown(), entry, device: await device() }));
+      continue;
+    }
+    total.push(at - sentAt);
+    const closed = await until(() => one("select status, extract(epoch from delivered_at - due_at) * 1000 as ms from public.reminders where idempotency_key = $1", [`chat:${conversationId}:${binh.id}`]), entry => entry?.status === "delivered", 5_000);
+    if (closed?.status === "delivered") serverPart.push(Number(closed.ms));
+    // pg_net does not send a request until 1 s after its previous one was answered (measured 2026-11-28: a request
+    // committed 400 ms after the last answer went 600 ms later, one 1.1 s after went at once). The rounds are apart
+    // by more (PUSH_GAP, 1500 ms), so each shows the app's own time; a busy server adds up to that second.
+    await sleep(Number(process.env.PUSH_GAP) || 1500);
+  }
+  const median = list => { const sorted = [...list].sort((a, b) => a - b); return sorted.length ? Math.round(sorted[Math.floor((sorted.length - 1) / 2)]) : NaN; };
+  const span = list => `median ${median(list)} ms, min ${Math.round(Math.min(...list))}, max ${Math.round(Math.max(...list))} (${list.length})`;
+  console.log(`time     message sent → notification on screen: ${span(total)}`);
+  console.log(`time     queue entry written → closed by the worker (server's part): ${span(serverPart)}`);
+  console.log(`time     each round, ms: ${total.map(Math.round).join(", ")}`);
+  // The worker's own time for the pushes (it says so in its answer since 2026-11-28), as pg_net kept the answers.
+  const workerMs = (await db.query("select (content::jsonb->>'ms')::int as ms from net._http_response where created >= $1 and content like '%\"ms\"%' and content like '%\"claimed\":1%'", [measuredFrom]).catch(() => ({ rows: [] }))).rows.map(row => row.ms);
+  if (workerMs.length) console.log(`time     inside the worker (claim → every push answered → closed): ${span(workerMs)}`);
+  check(total.length === rounds, `every measured message was shown (${total.length}/${rounds})`);
+
+  // 4b. What is not a chat message (0118). A reminder at a time is on screen soon after it is due: within a second
+  // on the minute (an event starts on a minute, and so does its "Sắp diễn ra"), within five at any other second.
+  // Telling again about the same thing (a second comment on a post) is pushed at once.
+  const remind = async (label, dueSql, args) => {
+    await opened(); await clearShown();
+    const words = `${label} · ${randomBytes(3).toString("hex")}`, key = `check-reminder:${run}:${randomBytes(3).toString("hex")}`;
+    const { at: dueAt } = await one(`insert into public.reminders(user_id, category, due_at, payload, idempotency_key)
+      values ($1, 'personal_reminder', ${dueSql}, jsonb_build_object('title', 'Nhắc việc', 'body', $2::text, 'action_path', '/me/organizer'), $3)
+      returning due_at as at`, [binh.id, words, key, ...args]);
+    const at = await page.evaluate(async ({ words, until }) => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      while (Date.now() < until) {
+        if ((await registration.getNotifications()).some(n => n.body === words)) return Date.now();
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      return 0;
+    }, { words, until: new Date(dueAt).getTime() + 20_000 });
+    if (!check(at > 0, `"${label}" is shown`, JSON.stringify(await one("select status, last_error from public.reminders where idempotency_key = $1", [key])))) return NaN;
+    return at - new Date(dueAt).getTime();
+  };
+  const onMinute = await remind("Nhắc đúng phút", "date_trunc('minute', now()) + interval '1 minute'", []);
+  if (!Number.isNaN(onMinute)) console.log(`time     a reminder due on the minute → on screen: ${Math.round(onMinute)} ms`);
+  check(onMinute < 2_000, "a reminder due on the minute is on screen within 2 s");
+  const late = [];
+  for (let round = 0; round < 3; round++) {
+    const ms = await remind(`Nhắc ${round + 1}`, "now() + make_interval(secs => $4)", [3 + Math.random() * 9]);
+    if (!Number.isNaN(ms)) late.push(ms);
+  }
+  if (late.length) console.log(`time     a reminder due at another second → on screen: ${span(late)}`);
+  check(late.length > 0 && Math.max(...late) < 7_000, "a reminder due at another second is on screen within 7 s (up to 60 s before 0118)");
+
+  const again = [];
+  const commentKey = `feedcomment:check-${run}:${an.id}`;
+  for (let round = 0; round < 3; round++) {
+    await opened(); await clearShown();
+    const words = `Bình luận ${round + 1} · ${randomBytes(3).toString("hex")}`;
+    const watching = shownAt(words);
+    const sentAt = Date.now();
+    await db.query("select private.notify($1, 'feed_comment', 'An bình luận bài viết của bạn', $2, '/', $3)", [binh.id, words, commentKey]);
+    const at = await watching;
+    if (!check(at > 0, `comment ${round + 1} on the same post is shown`)) continue;
+    if (round > 0) again.push(at - sentAt);
+    await until(() => one("select status from public.reminders where idempotency_key = $1", [commentKey]), entry => entry?.status === "delivered", 5_000);
+    await sleep(Number(process.env.PUSH_GAP) || 1500);
+  }
+  if (again.length) console.log(`time     told again about the same thing → on screen: ${span(again)}`);
+  check(again.length > 0 && Math.max(...again) < 3_000, "a second comment on the same post is pushed at once (it waited for the job of every five minutes before 0118)");
+
+  // An event shown to Bình changes: one push for a burst of changes, 15 s after the last (a minute, then up to five
+  // more, before 0118).
+  const eventId = randomUUID();
+  await db.query(`insert into public.calendar_events(id, owner_id, title, event_kind, start_at, end_at, timezone, visibility)
+    values ($1, $2, 'Học nhóm', 'timed', now() + interval '2 days', now() + interval '2 days 1 hour', 'Asia/Ho_Chi_Minh', 'selected_friends')`, [eventId, an.id]);
+  ({ error } = await an.client.rpc("set_calendar_event_audience", { p_event_id: eventId, p_user_ids: [binh.id] }));
+  check(!error, "An shows an event to Bình", error?.message);
+  await until(shown, list => list.some(n => n.body === "Học nhóm"), 15_000);
+  await opened(); await clearShown();
+  const changedWords = `Học nhóm · phòng ${randomBytes(2).toString("hex")}`;
+  const changedAt = Date.now();
+  await db.query("update public.calendar_events set title = $2 where id = $1", [eventId, changedWords]);
+  const changeAt = await page.evaluate(async ({ words, until }) => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    while (Date.now() < until) {
+      if ((await registration.getNotifications()).some(n => n.body === words)) return Date.now();
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    return 0;
+  }, { words: changedWords, until: changedAt + 40_000 });
+  if (changeAt) console.log(`time     an event changed → on screen: ${changeAt - changedAt} ms (15 s of it on purpose)`);
+  check(changeAt > 0 && changeAt - changedAt < 22_000, "a changed event is pushed within 22 s");
+  await db.query("delete from public.calendar_events where id = $1", [eventId]);
+
+  if (process.env.PUSH_LATENCY_ONLY) {
+    console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed (latency only)");
+    await leave(failed ? 1 : 0);
+  }
+  await opened(); await clearShown();
+
+  // 5. Every message brings the conversation's one notification up to date: the same queue entry, the newest words.
   const pushesBefore = (await one("select count(*)::int as n from public.reminders where user_id = $1", [binh.id])).n;
   await an.client.rpc("send_message", { p_id: randomUUID(), p_conversation_id: conversationId, p_body: "Alo?" });
-  await sleep(4_000);
-  seen = await shown();
-  check((await one("select count(*)::int as n from public.reminders where user_id = $1", [binh.id])).n === pushesBefore && seen.filter(n => n.title.startsWith("Tin nhắn mới")).length === 1, "a second message in the unread conversation is not pushed again", JSON.stringify(seen));
+  await an.client.rpc("send_message", { p_id: randomUUID(), p_conversation_id: conversationId, p_body: "Còn thức không?" });
+  seen = await until(shown, list => list.some(n => n.body === "Còn thức không?"), 15_000);
+  check((await one("select count(*)::int as n from public.reminders where user_id = $1", [binh.id])).n === pushesBefore && seen.length === 1 && seen[0].body === "Còn thức không?", "a second message in the unread conversation updates its one notification", JSON.stringify(seen));
   await clearShown();
 
   // 5a. Read in the inbox without opening the conversation: the next message is news again.
   await binh.client.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", binh.id).is("read_at", null);
   await an.client.rpc("send_message", { p_id: randomUUID(), p_conversation_id: conversationId, p_body: "Còn đó không?" });
   seen = await until(shown, list => list.length > 0, 20_000);
-  check(seen.length === 1 && seen[0].title === "Tin nhắn mới · An", "after the notification was marked read in the inbox, the next message is pushed again", JSON.stringify(seen));
+  check(seen.length === 1 && seen[0].title === "An", "after the notification was marked read in the inbox, the next message is pushed again", JSON.stringify(seen));
   await clearShown();
 
   // 6. Tapping a notification takes the open app to what it is about.
@@ -231,7 +370,8 @@ try {
   check((await until(device, d => d?.language === "en", 15_000))?.language === "en", "the device tells the server its language when the app starts");
   await an.client.rpc("send_message", { p_id: randomUUID(), p_conversation_id: conversationId, p_body: "Hello" });
   seen = await until(shown, list => list.length > 0);
-  check(seen[0]?.title === "New message · An", "the push is written in the device's language", JSON.stringify(seen));
+  // A message is the sender and their own words, which are never translated; the private preview below is in English.
+  check(seen[0]?.title === "An" && seen[0]?.body === "Hello", "on an English device a message still shows the sender and their own words", JSON.stringify(seen));
   await clearShown();
   await opened();
 
@@ -276,9 +416,25 @@ try {
   const englishSetup = await page.locator("section").filter({ has: page.getByRole("heading", { name: "Push notifications" }) }).getByRole("list").first().innerText();
   check(/not signed up/i.test(englishSetup), "the settings then say this device is not signed up", englishSetup);
 
+  // Steps 12 and 13 say nothing about the app on headless Edge (checked 2026-11-28): its first sign-up right after one
+  // was given up often fails ("could not connect to push server"), and it leaves the question about notifications open
+  // instead of refusing it. They ran on Playwright's Chromium, whose push service the database refuses since 0103.
+  if (channel === "msedge") {
+    skipped("after the key pair was replaced, the device signs up again when the app starts", "headless Edge often fails a sign-up made right after one was given up");
+    skipped("a browser that blocks notifications is told so", "headless Edge leaves the question about notifications open");
+    check(problems.length === 0, "no error on the page", problems.join(" | "));
+  } else {
   // 12. The server's key pair was replaced. A device signed up under the old one signs up again by itself when the app starts.
   const otherKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ format: "jwk" });
-  const stale = await page.evaluate(async key => (await (await navigator.serviceWorker.getRegistration()).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })).toJSON(),
+  // After the reload the app signs this browser up again by itself (push is still on for the account). That sign-up is
+  // waited for and given up first; a sign-up under another key made while the app's own is on its way is refused.
+  const stale = await page.evaluate(async key => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    let own = null;
+    for (let tries = 0; tries < 50 && !own; tries++) { own = await registration.pushManager.getSubscription(); if (!own) await new Promise(resolve => setTimeout(resolve, 200)); }
+    await own?.unsubscribe();
+    return (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })).toJSON();
+  },
     Buffer.concat([Buffer.from([4]), Buffer.from(otherKey.x, "base64url"), Buffer.from(otherKey.y, "base64url")]).toString("base64url"));
   ({ error } = await binh.client.from("push_subscriptions").insert({ user_id: binh.id, endpoint: stale.endpoint, p256dh: stale.keys.p256dh, auth: stale.keys.auth }));
   check(!error, "a device signed up under another key pair is on the list", error?.message);
@@ -289,14 +445,14 @@ try {
   await opened(); await clearShown();
   await an.client.rpc("send_message", { p_id: randomUUID(), p_conversation_id: conversationId, p_body: "New key" });
   seen = await until(shown, list => list.length > 0);
-  check(seen[0]?.title === "New message · An", "and a push reaches it at its new address", JSON.stringify(seen));
+  check(seen[0]?.title === "An", "and a push reaches it at its new address", JSON.stringify(seen));
 
   check(problems.length === 0, "no error on the page", problems.join(" | "));
   await context.close(); context = undefined;
   await db.query("delete from public.push_subscriptions where user_id = $1", [binh.id]);
 
   // 13. A browser that blocks notifications is told so, and cannot press the button.
-  context = await chromium.launchPersistentContext(`${S}/e2e-profile2`, { channel: "chromium", headless: true, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", args: ["--enable-unsafe-swiftshader", "--deny-permission-prompts"] });
+  context = await chromium.launchPersistentContext(`${S}/e2e-profile2`, { channel, headless: true, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", args: ["--enable-unsafe-swiftshader", "--deny-permission-prompts"] });
   await context.addInitScript(session => { if (!localStorage.getItem("sb-127-auth-token")) localStorage.setItem("sb-127-auth-token", JSON.stringify(session)); }, binh.session);
   const blocked = await context.newPage();
   await blocked.goto(`${origin}/me/settings`);
@@ -311,6 +467,7 @@ try {
     const refused = await blockedCard.getByRole("status").innerText({ timeout: 20_000 }).catch(cause => String(cause));
     check(refused === "Bạn chưa cấp quyền gửi thông báo.", `a person who does not allow notifications (permission "${permission}") is told so`, refused);
     check(!(await device()), "and no device is stored");
+  }
   }
 } catch (cause) {
   if (!undelivered) { failed++; console.log("STOPPED:", cause); }

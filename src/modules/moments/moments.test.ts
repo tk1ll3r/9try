@@ -1,13 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ago, byPerson, frameOrder, homeWarmPaths, live, momentSignals, openingMoment, photosToWarm, signOf, viewerWarmPaths, type Moment } from "./domain/Moment";
+import { ago, byPerson, frameOrder, homeWarmPaths, live, momentSignals, openingMoment, photosToWarm, repostLine, signOf, viewerWarmPaths, type Moment } from "./domain/Moment";
 import { SupabaseMomentRepository } from "./infrastructure/SupabaseMomentRepository";
 
 const now = new Date("2026-10-09T10:00:00Z");
 const at = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60_000).toISOString();
 const photo = (id: string, ownerId: string, minutesAgo: number, fields: Partial<Moment> = {}): Moment => ({
   id, ownerId, ownerName: ownerId, ownerAvatarUrl: null, path: `${ownerId}/${id}.jpg`, mode: null, caption: "", width: 1080, height: 1350,
-  createdAt: at(minutesAgo), expiresAt: at(minutesAgo - 24 * 60), audience: "friends", relationshipTag: null, mine: ownerId === "me", seen: ownerId === "me", myReaction: null, views: 0, reactions: {}, ...fields,
+  createdAt: at(minutesAgo), expiresAt: at(minutesAgo - 24 * 60), audience: "friends", relationshipTag: null, mine: ownerId === "me", seen: ownerId === "me", myReaction: null, views: 0, reactions: {},
+  repostId: null, reposterId: null, reposterName: null, mineRepost: false, ...fields,
 });
 
 describe("photos of the day", () => {
@@ -56,6 +57,15 @@ describe("photos of the day", () => {
     expect(viewerWarmPaths(["a", "b", "c", "d"], 1, "n")).toEqual(["a", "b", "c", "d", "n"]);
     expect(viewerWarmPaths(["a", "b", "c", "d", "e", "f", "g", "h", "i"], 0, "n")).toEqual(["a", "b", "c", "n", "d", "e", "f", "g"]);
     expect(viewerWarmPaths([], 0, "n")).toEqual(["n"]);
+  });
+  it("shows a friend's repost as its own slide and leaves the author's reel alone", () => {
+    const shared = photo("k-new", "kha", 20, { repostId: "r1", reposterId: "lan", reposterName: "Lan", createdAt: at(1), seen: true });
+    expect(frameOrder([...all, shared], now.getTime()).map(moment => moment.repostId ?? moment.id)).toEqual(["r1", "mine", "k-new", "l-1", "k-old"]);
+    expect(byPerson([...all, shared], now.getTime()).find(person => person.ownerId === "kha")!.moments.map(moment => moment.id)).toEqual(["k-old", "k-new"]);
+    expect(momentSignals([...all, shared], now).map(signal => signal.userId)).toEqual(["kha", "lan"]);
+    expect(repostLine(shared, "me")).toBe("Lan đã đăng lại");
+    expect(repostLine(photo("k-new", "kha", 1, { mineRepost: true }), "me")).toBe("Bạn đã đăng lại");
+    expect(repostLine(photo("k-new", "kha", 1), "me")).toBe("");
   });
   it("say how long ago they were taken, and show a reaction by its sign", () => {
     expect([ago(at(0), now.getTime()), ago(at(12), now.getTime()), ago(at(185), now.getTime())]).toEqual(["vừa xong", "12 phút trước", "3 giờ trước"]);
@@ -152,5 +162,21 @@ describe("the photo repository", () => {
     expect(moment.relationshipTag).toEqual({ userId: "kha", name: "Kha", relationship: "Tình yêu" });
     expect(rpc.mock.calls.map(([name]) => name)).toEqual(["list_moments", "list_moment_relationship_tags"]);
     expect(rpc.mock.calls[1][1]).toEqual({ p_moment_ids: ["p1"] });
+  });
+  it("reads a repost as the same photo, with who shared it", async () => {
+    rpc.mockResolvedValueOnce({ data: [
+      { id: "p2", owner_id: "kha", owner_name: "Kha", owner_avatar_url: null, path: "kha/p2.jpg", mode: null, caption: "", width: 800, height: 1000, created_at: at(1), expires_at: at(-1439), audience: "friends", seen: true, my_reaction: null, views: null, reactions: null, repost_id: "r1", reposter_id: "me", reposter_name: "Vy", mine_repost: true },
+    ], error: null });
+    expect(await repository().list()).toMatchObject([
+      { id: "p2", mine: false, repostId: "r1", reposterId: "me", reposterName: "Vy", mineRepost: true, createdAt: at(1) },
+    ]);
+  });
+  it("reposts a photo and takes that share back", async () => {
+    await repository().repost("r1", "p1");
+    await repository().unrepost("p1");
+    expect(rpc.mock.calls).toEqual([
+      ["repost_moment", { p_id: "r1", p_moment_id: "p1" }],
+      ["unrepost_moment", { p_moment_id: "p1" }],
+    ]);
   });
 });

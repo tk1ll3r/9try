@@ -33,7 +33,13 @@ export function preloadRoute(routes: readonly RouteContribution[], to: string): 
 
 /** Handlers for a link: the screen starts downloading when the pointer arrives, before the click. */
 export function warmHandlers(routes: readonly RouteContribution[], to: string) {
-  const go = () => preloadRoute(routes, to);
+  const go = () => {
+    if (typeof navigator !== "undefined") {
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (conn?.saveData || conn?.effectiveType === "2g" || conn?.effectiveType === "slow-2g") return;
+    }
+    preloadRoute(routes, to);
+  };
   return { onPointerEnter: go, onPointerDown: go, onFocus: go };
 }
 
@@ -41,14 +47,14 @@ export function warmHandlers(routes: readonly RouteContribution[], to: string) {
  * The part of the app a screen belongs to. "inbox" and "me" are the bell and the account menu in the top
  * right corner. The others only group the screens in the Menu; see `menuSections`.
  */
-export type NavTab = "today" | "mode" | "meditation" | "plan" | "chat" | "together" | "stats" | "inbox" | "me" | "menu";
+export type NavTab = "home" | "today" | "mode" | "meditation" | "plan" | "chat" | "together" | "stats" | "inbox" | "me" | "menu";
 
 /** One screen in the navigation. */
 export interface NavContribution {
   readonly tab: NavTab;
   readonly to: string;
   readonly label: string;
-  readonly icon: (props: { size?: number }) => ReactNode;
+  readonly icon: (props: { size?: number; "aria-hidden"?: boolean | "true" | "false" }) => ReactNode;
   /** Position among the screens of the same part of the app. */
   readonly order: number;
   /** Position in the bar at the bottom of a phone, which holds five screens. */
@@ -62,7 +68,7 @@ export interface NavContribution {
   readonly badge?: ComponentType;
   /**
    * The `to` of the entry this screen belongs under. Such a screen is not listed in the menu; it is
-   * reached through a strip of tabs on its parent, as "Thói quen" is under "Việc".
+   * reached through a strip of tabs on its parent, as "Xếp hạng" is under "Thiền".
    */
   readonly parent?: string;
 }

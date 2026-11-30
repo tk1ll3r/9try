@@ -1,8 +1,9 @@
 import { BookOpen, ChartNoAxesColumn, Wallet } from "lucide-react";
 import { lazyRoute } from "../../kernel/lazyRoute";
+import { lazyService } from "../../kernel/lazyService";
 import type { FeatureModule } from "../../kernel/module";
 import { requireSupabase } from "../../kernel/supabase";
-import { SupabaseLedgerRepository } from "./infrastructure/SupabaseLedgerRepository";
+import type { SupabaseLedgerRepository } from "./infrastructure/SupabaseLedgerRepository";
 import { t } from "../../kernel/i18n";
 
 /**
@@ -11,7 +12,7 @@ import { t } from "../../kernel/i18n";
  */
 export const expensesModule: FeatureModule<SupabaseLedgerRepository> = {
   id: "expenses",
-  create: ({ userId }) => new SupabaseLedgerRepository(requireSupabase(), userId),
+  create: ({ userId }) => lazyService(() => import("./infrastructure/SupabaseLedgerRepository").then(m => new m.SupabaseLedgerRepository(requireSupabase(), userId))),
   navigation: [
     { tab: "stats", to: "/expenses", label: t("Chi tiêu"), icon: Wallet, order: 20, feature: "expenses" },
     { tab: "stats", to: "/expenses/stats", label: t("Thống kê chi tiêu"), icon: ChartNoAxesColumn, order: 30, parent: "/expenses", feature: "expenses" },

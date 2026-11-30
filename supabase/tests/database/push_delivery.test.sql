@@ -2,7 +2,7 @@
 -- a = c01, b = c02 and c = c03 are friends of a. B has push on and one device.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(50);
 
 insert into auth.users(id, instance_id, aud, role, email)
 values
@@ -16,7 +16,7 @@ insert into public.friendships(requester_id, addressee_id, status) values
 insert into public.notification_preferences(user_id, push_enabled, category_push, private_previews)
 values ('00000000-0000-4000-8000-000000000c02', true, '{"friend_mode": true}', true);
 insert into public.push_subscriptions(id, user_id, endpoint, p256dh, auth, language)
-values ('00000000-0000-4000-8000-000000000cd1','00000000-0000-4000-8000-000000000c02','https://push.example/b-phone','key','auth','en');
+values ('00000000-0000-4000-8000-000000000cd1','00000000-0000-4000-8000-000000000c02','https://fcm.googleapis.com/fcm/send/b-phone','key','auth','en');
 insert into public.friend_pins(user_id, friend_id) values
   ('00000000-0000-4000-8000-000000000c02','00000000-0000-4000-8000-000000000c01'),
   ('00000000-0000-4000-8000-000000000c03','00000000-0000-4000-8000-000000000c01');
@@ -62,7 +62,7 @@ select is((select count(*) from public.push_subscriptions where user_id = '00000
 select is((select status from public.reminders where idempotency_key = 'k3'), 'delivered', 'and with nobody left to send to, the entry is closed');
 
 -- Who is not pushed to: no push for a notification that was read, a kind that is off, or in the quiet hours.
-insert into public.push_subscriptions(id, user_id, endpoint, p256dh, auth) values ('00000000-0000-4000-8000-000000000cd2','00000000-0000-4000-8000-000000000c02','https://push.example/b-laptop','key','auth');
+insert into public.push_subscriptions(id, user_id, endpoint, p256dh, auth) values ('00000000-0000-4000-8000-000000000cd2','00000000-0000-4000-8000-000000000c02','https://updates.push.services.mozilla.com/wpush/v2/b-laptop','key','auth');
 insert into public.notifications(user_id, category, title, dedupe_key, read_at) values ('00000000-0000-4000-8000-000000000c02','friend_request','Lời mời kết bạn','k4', now());
 select is((select jsonb_array_length(public.claim_push_batch()->0->'devices')), 0, 'a notification that was read in the app is not pushed');
 update public.notification_preferences set category_push = '{"chat_message": false}' where user_id = '00000000-0000-4000-8000-000000000c02';
@@ -79,7 +79,7 @@ update public.notification_preferences set quiet_start = null, quiet_end = null 
 update public.reminders set processing_started_at = now() - interval '11 minutes' where idempotency_key = 'k6';
 select is((select public.claim_push_batch()->0->>'tag'), 'k6', 'an entry left behind by a dead worker is taken again');
 select is((select count(*) from cron.job where jobname = 'push-worker' and schedule = '*/5 * * * *'), 1::bigint, 'the database calls the worker every five minutes');
-select is((select count(*) from cron.job where jobname = 'deliver-due-reminders' and schedule = '* * * * *'), 1::bigint, 'reminders are still delivered every minute');
+select is((select count(*) from cron.job where jobname = 'push-due' and schedule = '5 seconds'), 1::bigint, 'and looks for reminders and pushes that came due every five seconds (0118)');
 
 -- 2. A pinned friend turns a mode on: only for someone who asked for these alerts.
 update public.notification_preferences set category_push = '{"friend_mode": true}' where user_id = '00000000-0000-4000-8000-000000000c02';
@@ -88,8 +88,8 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000c01',true);
 select public.set_my_activity_mode('studying', 60);
 reset role;
-select is((select title || ' | ' || body || ' | ' || action_path from public.notifications where user_id = '00000000-0000-4000-8000-000000000c02'), 'An vừa bật mode | mode:studying | /', 'the one who asked is told, with the key of the activity');
-select is((select due_at from public.reminders where user_id = '00000000-0000-4000-8000-000000000c02'), now() + interval '1 minute', 'and the push waits a minute for the mode to settle');
+select is((select title || ' | ' || body || ' | ' || action_path from public.notifications where user_id = '00000000-0000-4000-8000-000000000c02'), 'An vừa bật mode | mode:studying | /mode', 'the one who asked is told, with the key of the activity');
+select is((select due_at from public.reminders where user_id = '00000000-0000-4000-8000-000000000c02'), now() + interval '15 seconds', 'and the push waits 15 s for the mode to settle (0118)');
 select is((select count(*) from public.notifications where user_id = '00000000-0000-4000-8000-000000000c03'), 0::bigint, 'a friend who pinned them but did not ask hears nothing');
 set local role authenticated;
 select public.set_my_activity_mode('coffee', 60);
@@ -159,6 +159,7 @@ select is((select count(*) from public.reminders where category = 'upcoming_even
 update public.calendar_events set title = 'Họp nhóm đồ án' where id = '00000000-0000-4000-8000-000000000ce1';
 update public.calendar_events set start_at = now() + interval '3 days', end_at = now() + interval '3 days 1 hour' where id = '00000000-0000-4000-8000-000000000ce1';
 select is((select count(*)::text || ' ' || max(body) from public.notifications where user_id = '00000000-0000-4000-8000-000000000c02' and category = 'event_changed'), '1 Họp nhóm đồ án', 'two changes in a row are told once, with the new name');
+select is((select due_at from public.reminders where category = 'event_changed' and user_id = '00000000-0000-4000-8000-000000000c02'), now() + interval '15 seconds', 'and pushed 15 s after the last change (0118)');
 select is((select count(*) from public.reminders where category = 'upcoming_event' and status = 'pending' and due_at = now() + interval '3 days' - interval '30 minutes'), 2::bigint, 'and the reminders move with the event');
 
 -- The owner makes it private again: the friend's inbox and reminders let go of it.
@@ -177,5 +178,10 @@ select is((select count(*) from public.reminders where category = 'upcoming_even
 update public.calendar_events set recurrence_rule = null where id = '00000000-0000-4000-8000-000000000ce1';
 delete from public.calendar_events where id = '00000000-0000-4000-8000-000000000ce1';
 select is((select count(*) from public.reminders where category = 'upcoming_event' and status = 'pending'), 0::bigint, 'nor is a deleted one');
+-- 0103: a device's address is a browser's push service, never any other address.
+select throws_ok($$insert into public.push_subscriptions(user_id, endpoint, p256dh, auth) values ('00000000-0000-4000-8000-000000000c02', 'https://169.254.169.254/latest/meta-data', 'k', 'a')$$,
+  '23514', null, 'an address that is not a push service is refused');
+select lives_ok($$insert into public.push_subscriptions(user_id, endpoint, p256dh, auth) values ('00000000-0000-4000-8000-000000000c02', 'https://web.push.apple.com/QGx-test', 'k', 'a')$$,
+  'Safari''s push service is accepted');
 select * from finish();
 rollback;

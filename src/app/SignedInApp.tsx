@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { useActiveDay } from "../kernel/activeDay";
 import { RealtimeBridge } from "../kernel/realtime";
 import { SessionProvider } from "../kernel/session";
 import { ConfirmProvider } from "../kernel/ui/Confirm";
@@ -11,6 +12,7 @@ import { t } from "../kernel/i18n";
 /** Everything behind sign-in: the modules, their routes and the shell. Loaded only once someone is signed in. */
 export default function SignedInApp({ userId }: { userId: string }) {
   const navigate = useNavigate();
+  useActiveDay(userId);
   // Go back to the page that asked for sign-in, if it is a route of the app.
   useEffect(() => {
     try {

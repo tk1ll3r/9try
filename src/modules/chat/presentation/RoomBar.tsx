@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { BellOff, BellRing, DoorOpen, ExternalLink, Lock, UserMinus, UsersRound } from "lucide-react";
+import { memo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useModule, useUserId } from "../../../kernel/session";
 import { useAction } from "../../../kernel/useAction";
@@ -16,7 +17,7 @@ import { t } from "../../../kernel/i18n";
  * What a room adds above its messages: what it is about, when it closes, who is in it, and what a
  * member can do. Everyone can mute or leave; the owner can also take someone out and close the room.
  */
-export function RoomBar({ room }: { room: Room }) {
+export const RoomBar = memo(function RoomBar({ room }: { room: Room }) {
   const chat = useModule(chatModule);
   const me = useUserId();
   const confirm = useConfirm();
@@ -35,9 +36,9 @@ export function RoomBar({ room }: { room: Room }) {
     if (await confirm({ title: t("Mời {0} ra khỏi phòng?", name), body: t("{0} sẽ không đọc được phòng này và không tham gia lại được.", name), action: t("Mời ra") })) run(() => chat.removeRoomMember(room.id, userId));
   }
 
-  return <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-black/8 py-2 text-xs text-[var(--muted)] dark:border-white/8">
-    <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 font-semibold ${room.closed ? "bg-[var(--soft)]" : "bg-[var(--lime)] text-[var(--ink)]"}`}>{room.closed && <Lock size={13} />}{roomTime(room, Date.now())}</span>
-    <Link to={roomSourcePath(room, me)} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 font-semibold underline">{room.source.kind === "meetup" ? t("Mở hoạt động") : room.source.kind === "event" ? t("Mở lịch") : t("Mở Mode")} <ExternalLink size={12} /></Link>
+  return <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--border)] py-2 text-xs text-[var(--muted)]">
+    <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 font-semibold ${room.closed ? "bg-[var(--soft)]" : "bg-[var(--lime)] text-[#1f1524]"}`}>{room.closed && <Lock size={13} aria-hidden />}{roomTime(room, Date.now())}</span>
+    <Link to={roomSourcePath(room, me)} className="inline-flex min-h-11 items-center gap-1 rounded-full px-2.5 font-semibold underline">{room.source.kind === "meetup" ? t("Mở hoạt động") : room.source.kind === "event" ? t("Mở lịch") : t("Mở Mode")} <ExternalLink size={12} /></Link>
     <span className="ml-auto flex items-center">
       <Popover label={t("Người trong phòng")} trigger={<><UsersRound size={15} /> {members.data?.length ?? room.memberCount}</>} triggerClassName="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold hover:bg-[var(--soft)]" panelClassName="w-64">
         <ul aria-label={t("Người trong phòng")} className="grid gap-1 text-sm text-[var(--ink)]">{(members.data ?? []).map(person => <li key={person.userId} className="flex items-center gap-2 rounded-xl px-1.5 py-1">
@@ -54,4 +55,4 @@ export function RoomBar({ room }: { room: Room }) {
     </span>
     {error && <p role="alert" className="w-full text-sm text-[var(--danger)]">{error}</p>}
   </div>;
-}
+});

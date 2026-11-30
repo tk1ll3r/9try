@@ -7,7 +7,7 @@ const idOf = (index: number) => `${String(index + 2).padStart(8, "0")}-2222-4222
 const groupId = "99999999-9999-4999-8999-999999999999";
 const hours = (count: number) => new Date(Date.now() + count * 3_600_000).toISOString();
 
-/** A small world: nine friends, one asking, a class group the user owns, four tasks with labels, two notes. */
+/** A small world: nine friends, one asking, a class group the user owns, four tasks with labels. */
 async function world(page: Page, calls: { name: string; body: unknown }[] = []) {
   await page.route("**/rest/v1/**", route => {
     const request = route.request(); const url = new URL(request.url()); const path = url.pathname.replace(/^.*\/rest\/v1/, "");
@@ -21,7 +21,6 @@ async function world(page: Page, calls: { name: string; body: unknown }[] = []) 
       { id: "t1", title: "Nộp bài tập giải tích", priority: "high", due_at: hours(-30), completed_at: null, tags: ["giảitích"] },
       { id: "t2", title: "Mua vở", priority: "medium", due_at: hours(3), completed_at: null, tags: ["trường"] },
       { id: "t3", title: "Gọi về nhà", priority: "low", due_at: null, completed_at: null, tags: [] }] });
-    if (path === "/personal_notes") return route.fulfill({ json: [{ id: "n1", title: "Họp nhóm đồ án", body: "Phòng B4.14", updated_at: "2026-10-01T00:00:00Z" }] });
     if (path.startsWith("/rpc/") && request.method() === "POST" && !path.startsWith("/rpc/list_")) calls.push({ name: path.slice(5), body: request.postDataJSON() });
     return route.fulfill({ json: path.startsWith("/rpc/") ? null : [] });
   });
@@ -85,7 +84,7 @@ test("the audited screens on a phone: nothing to press is shorter than a finger,
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await world(page);
-  for (const path of ["/me/friends", "/groups", `/groups/${groupId}`, "/today", "/me/organizer", "/notes", "/me/settings"]) {
+  for (const path of ["/me/friends", "/groups", `/groups/${groupId}`, "/today", "/me/organizer", "/", "/me/settings"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");

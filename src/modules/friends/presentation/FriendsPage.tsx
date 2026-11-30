@@ -1,11 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { Ban, CalendarDays, Check, Copy, HeartHandshake, Link2, MessageCircle, Search, Share2, UserMinus, UserPlus, X } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, Briefcase, CalendarDays, Check, Copy, Heart, HeartHandshake, Home, Link2, MessageCircle, Search, Share2, Sparkles, UserMinus, UserPlus, Users, X, type LucideIcon } from "lucide-react";
+import { type FormEvent, memo, type ReactNode, useMemo, useState } from "react";
+import { FriendSuggestions } from "./FriendSuggestions";
 import { Link } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
 import { useModule } from "../../../kernel/session";
 import { matchesSearch } from "../../../kernel/text";
 import { useAction } from "../../../kernel/useAction";
+import { useMinuteClock } from "../../../kernel/useMinuteClock";
 import { Avatar } from "../../../kernel/ui/Avatar";
 import { Button } from "../../../kernel/ui/Button";
 import { Card } from "../../../kernel/ui/Card";
@@ -15,9 +17,19 @@ import { ProfileCardDialog } from "../../identity";
 import { onlineLabel, useFriendPresence } from "../../presence";
 import { friendsModule } from "../friends.module";
 import { friendsKey, useFriendConnections, useSharedRelationships } from "./useFriends";
-import { relationshipEmoji } from "../domain/relationshipKinds";
+import { chatKey } from "../../chat";
 import { RelationshipInviteDialog } from "./RelationshipInviteDialog";
 import { locale, t } from "../../../kernel/i18n";
+
+const relationshipKindIcons: Record<string, LucideIcon> = {
+  close_friend: HeartHandshake,
+  friend: Users,
+  love: Heart,
+  babe: Heart,
+  family: Home,
+  work: Briefcase,
+  custom: Sparkles,
+};
 
 export function FriendsPage() {
   const friends = useModule(friendsModule);
@@ -27,22 +39,38 @@ export function FriendsPage() {
   const blocked = useQuery({ queryKey: [...friendsKey, "blocked"], queryFn: () => friends.listBlocked() });
   const { run, pending, error } = useAction(friendsKey);
   const online = useFriendPresence();
+  const nowMs = useMinuteClock();
+  const nowDate = useMemo(() => new Date(nowMs), [nowMs]);
+  const queries = useQueryClient();
   const [username, setUsername] = useState("");
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [invite, setInvite] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [justAccepted, setJustAccepted] = useState<{ userId: string; name: string } | null>(null);
   // The friend whose card is open. It stays in the dialog while the dialog closes.
   const [card, setCard] = useState<{ userId: string; name: string } | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [relationshipTarget, setRelationshipTarget] = useState<{ userId: string; name: string; current?: { kind: string; customLabel: string | null } } | null>(null);
   const shared = useSharedRelationships();
   const cardRelationship = card ? shared.data?.find(item => item.friendId === card.userId) : undefined;
+  const CardRelIcon = cardRelationship ? (relationshipKindIcons[cardRelationship.kind] ?? Sparkles) : Sparkles;
 
-  const items = connections.data ?? [];
-  const accepted = items.filter(item => item.status === "accepted");
-  const incoming = items.filter(item => item.status === "pending" && item.direction === "incoming");
-  const outgoing = items.filter(item => item.status === "pending" && item.direction === "outgoing");
-  const shown = search.trim() ? accepted.filter(item => matchesSearch(`${item.displayName} ${item.username ?? ""}`, search.trim())) : accepted;
+  const { accepted, incoming, outgoing } = useMemo(() => {
+    const items = connections.data ?? [];
+    const acc = [];
+    const inc = [];
+    const out = [];
+    for (const item of items) {
+      if (item.status === "accepted") acc.push(item);
+      else if (item.status === "pending" && item.direction === "incoming") inc.push(item);
+      else if (item.status === "pending" && item.direction === "outgoing") out.push(item);
+    }
+    return { accepted: acc, incoming: inc, outgoing: out };
+  }, [connections.data]);
+  const shown = useMemo(() => {
+    const query = search.trim();
+    return query ? accepted.filter(item => matchesSearch(`${item.displayName} ${item.username ?? ""}`, query)) : accepted;
+  }, [accepted, search]);
   const sharedWith = shares.data ?? new Set<string>();
   const loading = connections.isPending;
   const problem = error || (connections.isError ? errorMessage(connections.error, t("Không thể tải bạn bè.")) : "");
@@ -74,10 +102,31 @@ export function FriendsPage() {
         <Button variant="secondary" onClick={() => document.getElementById("friend-username")?.focus()}><UserPlus size={17} /> {t("Thêm bạn")}</Button>
       </header>
 
-      {problem && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{problem} <Button variant="ghost" disabled={connections.isFetching} onClick={() => void connections.refetch()}>{t("Thử tải lại")}</Button></div>}
-      {message && <div role="status" className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{message}</div>}
+      {problem && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{problem}</span> <Button variant="ghost" disabled={connections.isFetching} onClick={() => void connections.refetch()}>{t("Thử tải lại")}</Button></div>}
+      {message && <div role="status" className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 text-sm font-semibold">{message}</div>}
 
-      {loading && <p role="status">{t("Đang tải bạn bè…")}</p>}
+      {justAccepted && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-bg)] p-4 text-sm">
+          <span className="font-semibold text-[var(--ok)]">{t("Hai bạn đã là bạn bè")}</span>
+          <Link to={`/chat/with/${justAccepted.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--paper)]">
+            <MessageCircle size={16} /> {t("Nhắn tin ngay")}
+          </Link>
+        </div>
+      )}
+
+      <FriendSuggestions />
+
+      {loading && <Card title={t("Bạn bè · {0}", 0)}>
+        <div role="status" aria-label={t("Đang tải bạn bè…")} className="space-y-2">
+          {[0, 1, 2].map(index => <div key={index} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3">
+            <span aria-hidden className="skeleton size-11 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <span aria-hidden className="skeleton block h-4 w-2/5 rounded-lg" />
+              <span aria-hidden className="skeleton block h-3 w-1/3 rounded-lg" />
+            </div>
+          </div>)}
+        </div>
+      </Card>}
 
       {incoming.length > 0 && (
         <Card title={t("Đang chờ bạn · {0}", incoming.length)}>
@@ -85,7 +134,13 @@ export function FriendsPage() {
             {incoming.map((item) => (
               <PersonRow key={item.userId} name={item.displayName} username={item.username} avatarUrl={item.avatarUrl} actions={
                 <>
-                  <Button disabled={pending} className="px-3" onClick={() => act(() => friends.respond(item.userId, true))}><Check size={16} /> {t("Chấp nhận")}</Button>
+                  <Button disabled={pending} className="px-3" onClick={() => run(
+                    () => friends.respond(item.userId, true),
+                    () => {
+                      void queries.invalidateQueries({ queryKey: [...chatKey] });
+                      setJustAccepted({ userId: item.userId, name: item.displayName });
+                    }
+                  )}><Check size={16} /> {t("Chấp nhận")}</Button>
                   <Button disabled={pending} variant="ghost" className="px-3" onClick={() => act(() => friends.respond(item.userId, false))}><X size={16} /> {t("Từ chối")}</Button>
                 </>
               } />
@@ -94,8 +149,8 @@ export function FriendsPage() {
         </Card>
       )}
 
-      <Card title={t("Bạn bè · {0}", accepted.length)}>
-        {!loading && !problem && accepted.length === 0 ? (
+      {!loading && <Card title={t("Bạn bè · {0}", accepted.length)}>
+        {!problem && accepted.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--muted)]">{t("Chưa có bạn nào. Thêm một người bằng username, hoặc gửi cho họ liên kết kết bạn ở bên dưới.")}</p>
         ) : (
           <div className="space-y-2">
@@ -103,12 +158,13 @@ export function FriendsPage() {
             {search.trim() && !shown.length && <p className="py-4 text-center text-sm text-[var(--muted)]">{t("Không có người bạn nào tên như vậy.")}</p>}
             {shown.map((item) => {
               const sharing = sharedWith.has(item.userId);
+              const presence = online.get(item.userId);
               return (
                 <PersonRow key={item.userId} name={item.displayName} username={item.username} avatarUrl={item.avatarUrl}
-                  status={online.get(item.userId)?.state === "idle" ? undefined : online.get(item.userId) && onlineLabel(online.get(item.userId), new Date())}
+                  status={presence?.state === "idle" ? undefined : presence && onlineLabel(presence, nowDate)}
                   onOpen={() => { setCard({ userId: item.userId, name: item.displayName }); setCardOpen(true); }} actions={
                   <>
-                    <Link to={`/chat/with/${item.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--surface)] px-3 py-2.5 text-sm font-semibold"><MessageCircle size={16} /> {t("Nhắn tin")}</Link>
+                    <Link to={`/chat/with/${item.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-semibold"><MessageCircle size={16} /> {t("Nhắn tin")}</Link>
                     <MoreMenu label={t("Thao tác khác với {0}", item.displayName)}>
                       <Link to={`/calendar/shared/${item.userId}`}><CalendarDays size={16} /> {t("Xem lịch và bận/rảnh")}</Link>
                       <button type="button" disabled={pending} aria-pressed={sharing} onClick={() => act(() => friends.setAvailabilityShare(item.userId, !sharing))}><Share2 size={16} /> {sharing ? t("Ngừng chia sẻ bận/rảnh") : t("Chia sẻ bận/rảnh của tôi")}</button>
@@ -125,7 +181,7 @@ export function FriendsPage() {
             })}
           </div>
         )}
-      </Card>
+      </Card>}
 
       {outgoing.length > 0 && (
         <Card title={t("Đã gửi · {0}", outgoing.length)}>
@@ -183,15 +239,15 @@ export function FriendsPage() {
 
       {card && <ProfileCardDialog userId={card.userId} name={card.name} open={cardOpen} onOpenChange={setCardOpen}>
         {/* Said in full on the card: a friend who does not share this, or has been away, is "status unavailable". */}
-        <p className="w-full text-sm text-[var(--muted)]">{onlineLabel(online.get(card.userId), new Date())}</p>
+        <p className="w-full text-sm text-[var(--muted)]">{onlineLabel(online.get(card.userId), nowDate)}</p>
         {cardRelationship
           ? <>
-            <p className="w-full text-sm font-semibold">{relationshipEmoji(cardRelationship.kind)} {cardRelationship.relationship}</p>
+            <p className="inline-flex w-full items-center gap-1.5 text-sm font-semibold"><CardRelIcon size={16} aria-hidden className="shrink-0 text-[var(--brand-ink)]" /> {cardRelationship.relationship}</p>
             <Button variant="secondary" onClick={() => { setCardOpen(false); setRelationshipTarget({ ...card, current: { kind: cardRelationship.kind, customLabel: cardRelationship.customLabel } }); }}><HeartHandshake size={17} /> {t("Đổi quan hệ")}</Button>
           </>
           : <Button variant="secondary" onClick={() => { setCardOpen(false); setRelationshipTarget(card); }}><HeartHandshake size={17} /> {t("Đề nghị quan hệ")}</Button>}
-        <Link to={`/chat/with/${card.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--paper)]"><MessageCircle size={16} /> {t("Nhắn tin")}</Link>
-        <Link to={`/calendar/shared/${card.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--soft)] px-4 text-sm font-semibold"><CalendarDays size={16} /> {t("Xem lịch")}</Link>
+        <Link to={`/chat/with/${card.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--paper)]"><MessageCircle size={16} /> {t("Nhắn tin")}</Link>
+        <Link to={`/calendar/shared/${card.userId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-4 text-sm font-semibold"><CalendarDays size={16} /> {t("Xem lịch")}</Link>
       </ProfileCardDialog>}
       {relationshipTarget && <RelationshipInviteDialog friendId={relationshipTarget.userId} friendName={relationshipTarget.name} current={relationshipTarget.current} open onOpenChange={open => { if (!open) setRelationshipTarget(null); }} />}
     </div>
@@ -199,20 +255,20 @@ export function FriendsPage() {
 }
 
 /** One person with what can be done about them. With `onOpen`, the picture and the name open the person's card. */
-function PersonRow({ name, username, avatarUrl, status, onOpen, actions }: { name: string; username: string | null; avatarUrl?: string | null; status?: string; onOpen?(): void; actions: ReactNode }) {
+const PersonRow = memo(function PersonRow({ name, username, avatarUrl, status, onOpen, actions }: { name: string; username: string | null; avatarUrl?: string | null; status?: string; onOpen?(): void; actions: ReactNode }) {
   const who = <>
     <Avatar name={name} src={avatarUrl} className="size-11 shrink-0 bg-[var(--ink)] font-bold text-[var(--paper)]" />
     <span className="min-w-0 flex-1">
       <span className="block truncate font-bold">{name}</span>
-      <span className="block truncate text-xs text-[var(--muted)]">{username ? `@${username}` : t("Chưa có username")}{status && <> · <span className="font-semibold text-emerald-600 dark:text-emerald-400">{status}</span></>}</span>
+      <span className="block truncate text-xs text-[var(--muted)]">{username ? `@${username}` : t("Chưa có username")}{status && <> · <span className="font-semibold text-[var(--ok)]">{status}</span></>}</span>
     </span>
   </>;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--soft)] p-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3">
       {/* The name keeps a width of its own. Beside two wide buttons it used to shrink to nothing on a phone; now the buttons go to the next line. */}
-      {onOpen ? <button type="button" aria-label={t("Xem hồ sơ của {0}", name)} onClick={onOpen} className="flex min-w-[7.5rem] flex-1 items-center gap-3 rounded-xl text-left">{who}</button>
+      {onOpen ? <button type="button" aria-label={t("Xem hồ sơ của {0}", name)} onClick={onOpen} className="flex min-h-11 min-w-[7.5rem] flex-1 items-center gap-3 rounded-xl text-left">{who}</button>
         : <div className="flex min-w-[7.5rem] flex-1 items-center gap-3">{who}</div>}
-      <div className="flex flex-wrap items-center gap-1">{actions}</div>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>
   );
-}
+});

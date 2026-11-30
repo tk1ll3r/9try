@@ -12,11 +12,8 @@ test("statistics: each part of the app counts the last days, and the period can 
   const task = (id: string, completed: string | null, due: string | null = null) => ({ id, title: id, priority: "medium", due_at: due, completed_at: completed, tags: [] });
   await page.route("**/rest/v1/**", route => {
     const url = new URL(route.request().url()); const path = url.pathname;
-    if (path.endsWith("/personal_tasks")) return route.fulfill({ json: url.searchParams.get("recurrence")?.startsWith("in.")
-      ? [{ id: "h1", title: "Đọc 20 phút", recurrence: "daily" }]
-      : [task("a", at(8, 9)), task("b", at(8, 9, 30)), task("c", at(6, 20)), task("d", at(1, 20)), task("open", null), task("overdue", null, at(7, 12))] });
+    if (path.endsWith("/personal_tasks")) return route.fulfill({ json: [task("a", at(8, 9)), task("b", at(8, 9, 30)), task("c", at(6, 20)), task("d", at(1, 20)), task("open", null), task("overdue", null, at(7, 12))] });
     if (path.endsWith("/profiles")) return route.fulfill({ json: { id: user.id, display_name: "Vy", username: "vy", timezone: zone, bio: "", birthday: null } });
-    if (path.endsWith("/routine_completions")) return route.fulfill({ json: ["2026-10-08", "2026-10-07", "2026-10-06", "2026-10-04"].map(day => ({ task_id: "h1", completion_date: day })) });
     if (path.endsWith("/calendar_events")) return route.fulfill({ json: [{ id: "class", owner_id: user.id, title: "Cấu trúc dữ liệu", event_kind: "timed", start_at: at(1, 7, 30), end_at: at(1, 9, 30),
       all_day_start: null, all_day_end_exclusive: null, timezone: zone, visibility: "only_me", recurrence_rule: "weekly", recurrence_until: "2026-12-31", calendar_event_exceptions: [], category: "class", place: null }] });
     if (path.endsWith("/meetup_invitees")) return route.fulfill({ json: [
@@ -45,8 +42,8 @@ test("statistics: each part of the app counts the last days, and the period can 
   expect(Math.abs(heights[4] * 2 - heights[6])).toBeLessThanOrEqual(2);
   expect(heights[5]).toBe(0);
 
-  await expect(card("Thói quen")).toContainText("4/7 ngày");
-  await expect(card("Thói quen")).toContainText("57%lần giữ được");
+  // Habits left the app, and their card with them.
+  await expect(card("Thói quen")).toHaveCount(0);
   // Two class hours on each Thursday of the seven days: only 8 October.
   await expect(card("Lịch")).toContainText("2giờ học");
   await expect(card("Hoạt động")).toContainText("1buổi đã diễn ra");
@@ -58,7 +55,6 @@ test("statistics: each part of the app counts the last days, and the period can 
   await page.getByRole("group", { name: "Khoảng thời gian" }).getByRole("button", { name: "30 ngày qua" }).click();
   await expect(card("Việc")).toContainText("4việc đã xong");
   await expect(done).toHaveCount(30);
-  await expect(card("Thói quen")).toContainText("4/30 ngày");
   await expect(card("Lịch")).toContainText("4giờ học");
 
   await page.setViewportSize({ width: 390, height: 844 });

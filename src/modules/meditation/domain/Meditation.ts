@@ -1,4 +1,6 @@
 import { t } from "../../../kernel/i18n";
+import type { BlessAnswer, BodhiTreeData, HangWishAnswer, WishRibbon, WishVisibility } from "./BodhiTree";
+import type { PracticeKind, RingBellAnswer, SanctuarySeat, SutraId } from "./Chanting";
 
 /** What a phone tells the server about a sit: on the meditation screen and untouched, or away from it. */
 export type SitState = "focus" | "paused";
@@ -7,7 +9,10 @@ export type BoardScope = "all" | "friends" | "group";
 
 export interface StartAnswer { sessionId: string; startedAt: string; serverNow: string }
 export interface BeatAnswer { state: SitState | "ended"; creditedSeconds: number; plannedSeconds: number; done: boolean; serverNow: string }
-export interface OpenSit { sessionId: string; groupId: string | null; state: SitState; plannedSeconds: number; creditedSeconds: number; startedAt: string; serverNow: string }
+export interface OpenSit {
+  sessionId: string; groupId: string | null; state: SitState; plannedSeconds: number; creditedSeconds: number; startedAt: string; serverNow: string;
+  kind?: PracticeKind; sutra?: SutraId | null; beads?: number;
+}
 export interface SitSummary {
   creditedSeconds: number; plannedSeconds: number; completed: boolean; todaySeconds: number; streak: number;
   rankBefore: number | null; rankAfter: number | null; newBadges: string[];
@@ -24,6 +29,7 @@ export interface RoomMember {
   userId: string; name: string; avatarUrl: string | null; state: SitState; startedAt: string; liveSince: string;
   creditedSeconds: number; plannedSeconds: number; isMe: boolean; serverNow: string;
   level: Level; dharmaName: string | null;
+  kind?: PracticeKind; sutra?: SutraId | null; beads?: number;
 }
 export interface HallPerson { userId: string; name: string; avatarUrl: string | null; seconds: number; day?: string }
 export interface Honor extends HallPerson { period: "week" | "month"; periodStart: string; rank: number }
@@ -36,14 +42,20 @@ export interface MeditationProfile {
 }
 
 export interface MeditationRepository {
-  start(id: string, plannedSeconds: number, groupId: string | null): Promise<StartAnswer>;
-  beat(id: string, state: SitState): Promise<BeatAnswer>;
+  start(id: string, plannedSeconds: number, groupId: string | null, options?: { kind?: PracticeKind; sutra?: SutraId | null }): Promise<StartAnswer>;
+  beat(id: string, state: SitState, beads?: number): Promise<BeatAnswer>;
   /** "Paused", sent so that it arrives even while the page is being hidden or closed. */
-  pauseNow(id: string): void;
+  pauseNow(id: string, beads?: number): void;
   end(id: string, reason: "stopped" | "completed"): Promise<SitSummary>;
   current(): Promise<OpenSit | null>;
   board(period: BoardPeriod, scope: BoardScope, groupId?: string | null): Promise<BoardRow[]>;
   room(groupId: string | null): Promise<RoomMember[]>;
+  sanctuarySeats(groupId: string | null): Promise<SanctuarySeat[]>;
+  ringBell(groupId: string | null): Promise<RingBellAnswer>;
+  bodhiTree(limit?: number): Promise<BodhiTreeData>;
+  hangWish(body: string, visibility: WishVisibility, ribbon: WishRibbon): Promise<HangWishAnswer>;
+  toggleBlessing(wishId: string): Promise<BlessAnswer>;
+  removeWish(wishId: string): Promise<void>;
   hall(): Promise<Hall>;
   profile(): Promise<MeditationProfile>;
   setOnBoard(on: boolean): Promise<void>;
@@ -75,18 +87,30 @@ export function rankLive<Row extends Pick<BoardRow, "seconds" | "liveState" | "l
 }
 
 /**
- * The path of practice, from the total time counted: Phật tử (quy y) at an hour, Sa di at ten hours with a
- * Dharma name "Thích …", Đại đức at a hundred. The same thresholds are in the database (0077).
+ * The path of practice, from the total time counted, with close steps at the start: Phát tâm at 15 minutes,
+ * Quy y Tam bảo at 2 hours with a Dharma name "Thích …", Sa di at 10, up to Hòa thượng at 200. The same
+ * thresholds are in the database (0093, `private.meditation_steps`).
  */
-export type Level = 0 | 1 | 2 | 3;
-/** `rite` names the moment a level is reached; `goal` is the same as the aim ahead ("Còn 2 giờ nữa để …"). */
-export interface LevelStep { level: Level; from: number; title: string; rite: string; goal: string }
+export type Level = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+/**
+ * `rite` names the moment a level is reached and `line` says it; `goal` is the aim ahead ("Còn 2 giờ nữa để …").
+ * `tier`: lay, ordained, or elder, for the colour of the ring. `honorific`: the title goes before the Dharma name.
+ */
+export interface LevelStep { level: Level; from: number; title: string; rite: string; goal: string; line: string; tier: "lay" | "ordained" | "elder"; honorific?: boolean }
 export const levels: readonly LevelStep[] = [
-  { level: 0, from: 0, title: "", rite: "", goal: "" },
-  { level: 1, from: 3_600, title: t("Phật tử"), rite: t("Quy y"), goal: t("quy y") },
-  { level: 2, from: 36_000, title: t("Sa di"), rite: t("Vào tu"), goal: t("vào tu") },
-  { level: 3, from: 360_000, title: t("Đại đức"), rite: t("Lên Đại đức"), goal: t("lên Đại đức") },
+  { level: 0, from: 0, title: "", rite: "", goal: "", line: "", tier: "lay" },
+  { level: 1, from: 900, title: t("Sơ tâm"), rite: t("Phát tâm"), goal: t("phát tâm"), line: t("15 phút đầu tiên: bạn đã phát tâm tu tập."), tier: "lay" },
+  { level: 2, from: 3_600, title: t("Thiện tín"), rite: t("Tìm về Tam bảo"), goal: t("tìm về Tam bảo"), line: t("Đủ 1 giờ thiền: bạn tìm về Tam bảo."), tier: "lay" },
+  { level: 3, from: 7_200, title: t("Phật tử"), rite: t("Quy y Tam bảo"), goal: t("quy y Tam bảo"), line: t("Đủ 2 giờ thiền: bạn quy y Tam bảo và nhận pháp danh."), tier: "lay" },
+  { level: 4, from: 18_000, title: t("Cư sĩ"), rite: t("Thọ Ngũ giới"), goal: t("thọ Ngũ giới"), line: t("Đủ 5 giờ thiền: bạn thọ Ngũ giới."), tier: "lay" },
+  { level: 5, from: 36_000, title: t("Sa di"), rite: t("Xuất gia"), goal: t("xuất gia"), line: t("Đủ 10 giờ thiền: bạn xuất gia, thành Sa di."), tier: "ordained" },
+  { level: 6, from: 72_000, title: t("Tỳ kheo"), rite: t("Thọ Cụ túc giới"), goal: t("thọ Cụ túc giới"), line: t("Đủ 20 giờ thiền: bạn thọ Cụ túc giới, thành Tỳ kheo."), tier: "ordained" },
+  { level: 7, from: 180_000, title: t("Đại đức"), rite: t("Lên Đại đức"), goal: t("lên Đại đức"), line: t("Đủ 50 giờ thiền: bạn lên Đại đức."), tier: "elder", honorific: true },
+  { level: 8, from: 360_000, title: t("Thượng tọa"), rite: t("Tấn phong Thượng tọa"), goal: t("lên Thượng tọa"), line: t("Đủ 100 giờ thiền: bạn được tấn phong Thượng tọa."), tier: "elder", honorific: true },
+  { level: 9, from: 720_000, title: t("Hòa thượng"), rite: t("Tấn phong Hòa thượng"), goal: t("lên Hòa thượng"), line: t("Đủ 200 giờ thiền: bạn được tấn phong Hòa thượng."), tier: "elder", honorific: true },
 ];
+/** The level from which a Dharma name is chosen (the database's `private.dharma_name_level`). */
+export const nameLevel: Level = 3;
 
 export function levelOf(totalSeconds: number): Level {
   return [...levels].reverse().find(step => totalSeconds >= step.from)?.level ?? 0;
@@ -101,7 +125,8 @@ export function toNextLevel(totalSeconds: number): { step: LevelStep; left: numb
 /** How a person is called on the meditation screens: their Dharma name once they have one. */
 export function meditationName(person: { name: string; level?: Level; dharmaName?: string | null }): string {
   if (!person.dharmaName) return person.name;
-  return person.level === 3 ? `${levels[3].title} ${person.dharmaName}` : person.dharmaName;
+  const step = person.level ? levels[person.level] : undefined;
+  return step?.honorific ? `${step.title} ${person.dharmaName}` : person.dharmaName;
 }
 
 /**
@@ -138,6 +163,10 @@ export function duration(seconds: number): string {
 
 /** The lengths offered for one tap, in minutes. */
 export const quickLengths = [5, 10, 20] as const;
+/** Focus: a pomodoro, or two. */
+export const studyLengths = [25, 50] as const;
+/** The rest between two focus sessions, kept on the device only. */
+export const studyBreakMinutes = 5;
 export const allLengths = [3, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 
 export type BreathStep = "in" | "hold" | "out";

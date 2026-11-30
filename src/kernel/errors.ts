@@ -18,7 +18,6 @@ const known: [code: string, text: string][] = [
   ["conversation closed", t("Cuộc trò chuyện này đã đóng, không gửi thêm được.")],
   ["room unavailable", t("Phòng này không mở được cho bạn.")],
   ["removed from room", t("Người mở phòng đã mời bạn ra khỏi phòng này.")],
-  ["routine not found", t("Không tìm thấy thói quen này.")],
   ["not friends", t("Chỉ ghim được người đã là bạn của bạn.")],
   ["invalid activity mode or duration", t("Hoạt động hoặc thời hạn này không dùng được.")],
   ["custom mode name already exists", t("Tên mode này đã được bạn dùng.")],
@@ -60,7 +59,23 @@ const known: [code: string, text: string][] = [
   ["invalid reaction", t("Cảm xúc này không dùng được.")],
   ["photo not uploaded", t("Ảnh chưa được tải lên. Hãy thử đăng lại.")],
   ["viewer not a friend", t("Chỉ gửi ảnh được cho người đã là bạn của bạn.")],
+  ["group unavailable", t("Nhóm này không còn hoặc bạn không còn ở trong nhóm.")],
+  ["invalid nickname", t("Biệt danh tối đa 40 ký tự.")],
+  ["invalid audience", t("Ảnh chỉ dành cho một nhóm hoặc cho những người được chọn, không cả hai.")],
+  ["relationship person must see the photo", t("Người có nhãn quan hệ phải nằm trong số người xem ảnh.")],
   ["photo not found", t("Ảnh này không còn nữa.")],
+  ["cannot repost", t("Bài và ảnh của chính mình không đăng lại được.")],
+  ["too many reposts", t("Bạn đã đăng lại 30 lần trong 24 giờ qua.")],
+  // The Home feed.
+  ["post not found", t("Bài viết này không còn, hoặc không dành cho bạn.")],
+  ["post is empty", t("Bài viết cần có chữ, ảnh hoặc nhạc.")],
+  ["post too long", t("Bài viết dài quá 1.000 ký tự.")],
+  ["too many posts", t("Bạn đã đăng 30 bài trong 24 giờ qua. Hãy thử lại sau.")],
+  ["invalid music", t("Bài nhạc này không gắn được. Hãy chọn bài khác.")],
+  ["comment not found", t("Bình luận này không còn nữa.")],
+  ["comment is empty", t("Bình luận đang trống.")],
+  ["comment too long", t("Bình luận dài quá 500 ký tự.")],
+  ["too many comments", t("Bạn đã bình luận quá nhiều trong 24 giờ qua. Hãy thử lại sau.")],
   ["too many events", t("Mỗi lần nhập được tối đa 1.000 sự kiện.")],
   ["invalid import", t("Có một sự kiện trong file không lưu được, nên chưa có gì được nhập. Hãy xuất lại file rồi thử lần nữa.")],
   ["bet already placed", t("Bạn đã cược trận này; cược không đổi được.")],
@@ -87,11 +102,24 @@ const known: [code: string, text: string][] = [
   ["invalid relationship", t("Kiểu quan hệ này không dùng được.")],
   ["group not found", t("Không có nhóm này hoặc bạn không ở trong nhóm.")],
   ["already named", t("Bạn đã có pháp danh.")],
-  ["not eligible", t("Cần đủ 10 giờ thiền để nhận pháp danh.")],
+  ["not eligible", t("Cần đủ 2 giờ thiền để nhận pháp danh.")],
   ["name taken", t("Pháp danh này vừa có người chọn. Hãy chọn tên khác.")],
-  ["invalid dharma name", t("Pháp danh này không dùng được.")],
+  ["invalid dharma name", t("Pháp danh gồm 1 đến 3 chữ sau \"Thích\", mỗi chữ chỉ có chữ cái.")],
+  ["dharma name not allowed", t("Pháp danh này không dùng được. Hãy đặt tên khác.")],
   ["invalid board", t("Bảng xếp hạng này không có.")],
   ["lock betting before result", t("Khóa cược trước khi chốt kết quả trận có cược.")],
+  // The public channel and pins.
+  ["slow down", t("Bạn gửi hơi nhanh. Chờ vài giây rồi gửi tiếp nhé.")],
+  ["daily upload limit", t("Hôm nay bạn đã đăng 30 ảnh, mức tối đa của một ngày. Mai đăng tiếp nhé.")],
+  ["challenge overlaps", t("Đã có một mùa thử thách trong những ngày này.")],
+  ["invalid challenge", t("Ngày bắt đầu phải từ hôm nay tới 60 ngày nữa.")],
+  ["public chat muted", t("Bạn đang bị tạm khóa gửi tin ở Kênh chung. Bạn vẫn nhắn riêng và nhắn nhóm được.")],
+  ["report limit reached", t("Bạn đã gửi nhiều báo cáo hôm nay. Hãy thử lại vào ngày mai.")],
+  ["report target not found", t("Nội dung này không còn để báo cáo.")],
+  ["invalid report", t("Báo cáo này chưa hợp lệ. Hãy chọn một lý do.")],
+  ["not allowed to pin", t("Bạn không ghim được tin nhắn ở đây.")],
+  ["too many pins", t("Mỗi cuộc trò chuyện ghim được tối đa 10 tin.")],
+  ["too many feed pins", t("Bạn đã ghim đủ số bài: tối đa 5 bài cho mình, 3 bài cho mọi người. Bỏ ghim một bài trước.")],
   // What the Supabase client says when a server function cannot be called, or refuses without a reason.
   // A function that is not deployed looks like a lost connection to a browser: its preflight request fails.
   ["Failed to send a request to the Edge Function", t("Chưa gọi được máy chủ cho việc này. Kiểm tra mạng rồi thử lại. Nếu vẫn không được, tính năng này chưa được bật trên máy chủ.")],
@@ -110,6 +138,11 @@ const refusals: Record<string, string> = {
 
 // The database answers with these codes when a function, table or column of a newer migration is missing.
 const serverTooOld = ["PGRST202", "PGRST204", "PGRST205", "42883", "42P01", "42703"];
+
+/** Codes of a feature that loads later (a game), added when its screens load. They keep the first screen small. */
+export function addErrorTexts(entries: readonly [code: string, text: string][]): void {
+  for (const entry of entries) if (!known.some(([code]) => code === entry[0])) known.push(entry);
+}
 
 /** Text to show for a failed operation. Supabase errors can be plain objects with a `message`. */
 export function errorMessage(error: unknown, fallback: string): string {

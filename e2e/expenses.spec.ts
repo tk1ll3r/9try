@@ -34,6 +34,8 @@ async function ledgerServer(page: Page, granted: boolean): Promise<Book> {
     if (path === "/rpc/my_features") return route.fulfill({ json: granted ? book.features : [] });
     if (path === "/rpc/list_friend_connections") return route.fulfill({ json: book.friends });
     if (path === "/group_memberships") return route.fulfill({ json: book.groups });
+    // Since 0108 the list comes from list_my_groups, with the photo and the badge.
+    if (path === "/rpc/list_my_groups") return route.fulfill({ json: book.groups.map(row => ({ ...row.group, role: row.role, avatar_url: null, badge_tier: "none" })) });
     // An account without the capability and without a book gets what the real server gives it: a refusal, and no rows.
     if (!granted) return path === "/rpc/open_expense_book" ? route.fulfill({ status: 400, json: { code: "P0001", message: "feature not granted" } }) : route.fulfill({ json: [] });
     if (path === "/rpc/list_expense_books") return route.fulfill({ json: book.books });
@@ -262,7 +264,7 @@ test("expenses stay out of product navigation even for an account with the dorma
   const book = await ledgerServer(page, true);
   await page.goto("/");
   const sidebar = page.getByRole("complementary").getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Thói quen", "Ghi chú", "Quan hệ", "Nhóm", "Hội thao", "Góp ý admin", "Menu"]);
+  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Thiền", "Quan hệ", "Nhóm", "Tiến Lên", "Góp ý admin", "Menu"]);
   await page.goto("/menu");
   await expect(page.getByRole("region", { name: "Của bạn" })).toHaveCount(0);
   await expect(page.getByText("Chi tiêu", { exact: true })).toHaveCount(0);

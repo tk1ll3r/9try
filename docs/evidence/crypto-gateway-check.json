@@ -1,15 +1,15 @@
 {
-  "run_id": "a073f575-9dc4-4ab6-8ea8-7ee48cfb012d",
+  "run_id": "bb421ab5-3dff-4564-b224-b89e8f2ad1bc",
   "suite": "crypto-gateway-check",
-  "commit": "1f744bd",
+  "commit": "d358a5f",
   "worker_url": "http://127.0.0.1:8787",
   "supabase_url": "http://127.0.0.1:54321",
-  "started_at": "2026-10-23T04:09:33.300Z",
-  "finished_at": "2026-10-23T04:09:33.301Z",
+  "started_at": "2026-11-18T04:19:36.209Z",
+  "finished_at": "2026-11-18T04:19:36.209Z",
   "summary": {
-    "passed": 12,
+    "passed": 35,
     "failed": 0,
-    "total": 12
+    "total": 35
   },
   "checks": [
     {
@@ -20,7 +20,7 @@
       "observed": "200 DPoP",
       "passed": true,
       "evidence": {
-        "session_id": "08fc4dcb-ae1c-4060-8cbc-b55be474657c"
+        "session_id": "32fe22f9-6c5d-4fc0-8c39-2c1a354c737f"
       }
     },
     {
@@ -31,8 +31,8 @@
       "observed": "300 seconds",
       "passed": true,
       "evidence": {
-        "exp": 1792728872,
-        "iat": 1792728572
+        "exp": 1794975870,
+        "iat": 1794975570
       }
     },
     {
@@ -44,9 +44,9 @@
       "passed": true,
       "evidence": {
         "chain": {
-          "head_hash": "4c9dc53282c72046f984f7711823fd8bc120384d6ec965637940ea2c61637129",
-          "updated_at": "2026-10-23T04:09:32.99546+00:00",
-          "head_event_id": 52
+          "head_hash": "455398edb360a54a1cdcbad2f2de49be818d01511230ddcb0b34bae7f560271f",
+          "updated_at": "2026-11-18T04:19:30.19024+00:00",
+          "head_event_id": 440
         }
       }
     },
@@ -59,8 +59,9 @@
       "passed": true,
       "evidence": {
         "error": "dpop_replayed",
+        "reason": null,
         "message": "dpop_replayed",
-        "request_id": "d956741c-b977-4dff-88e5-757b5f7c597a"
+        "request_id": "be53b8a9-6d6a-440c-ae8b-a42b9e40e966"
       }
     },
     {
@@ -72,8 +73,9 @@
       "passed": true,
       "evidence": {
         "error": "dpop_key_mismatch",
+        "reason": null,
         "message": "dpop_key_mismatch",
-        "request_id": "2378410a-7527-474e-a3ac-241f44b5a1c2"
+        "request_id": "43de7b6d-774d-4854-a927-271363b88053"
       }
     },
     {
@@ -85,8 +87,9 @@
       "passed": true,
       "evidence": {
         "error": "dpop_required",
+        "reason": null,
         "message": "dpop_required",
-        "request_id": "605eb710-b044-47f9-b06b-064e20b1bb84"
+        "request_id": "ef1df3eb-0b86-45f9-bd50-8eb6253b5136"
       }
     },
     {
@@ -98,8 +101,9 @@
       "passed": true,
       "evidence": {
         "error": "admin_role_required",
+        "reason": "non_admin_token_request",
         "message": "This account is not a CryptoTrust admin.",
-        "request_id": "d44db168-2e34-4a6b-b908-ba1ba0e98457"
+        "request_id": "6c64aecb-5327-4479-b7fe-b67a75caccca"
       }
     },
     {
@@ -107,7 +111,7 @@
       "requirement": "SR-08",
       "scenario": "The token endpoint is burst beyond ten requests per minute",
       "expected": "at least one 429",
-      "observed": "200,200,200,200,200,200,200,200,200,429,429,429",
+      "observed": "200,200,200,200,200,200,429,429,429,429,429,429",
       "passed": true,
       "evidence": {
         "statuses": [
@@ -117,9 +121,9 @@
           200,
           200,
           200,
-          200,
-          200,
-          200,
+          429,
+          429,
+          429,
           429,
           429,
           429
@@ -136,13 +140,14 @@
       "evidence": {
         "revoke": {
           "ok": true,
-          "session_id": "08fc4dcb-ae1c-4060-8cbc-b55be474657c",
+          "session_id": "32fe22f9-6c5d-4fc0-8c39-2c1a354c737f",
           "result": null
         },
         "after": {
           "error": "not_authorized",
+          "reason": "session_ended",
           "message": "session expired",
-          "request_id": "bed17d1a-f155-41da-88c5-3e2049a61797"
+          "request_id": "4bdfec3d-6c83-481f-bbbb-2dee269201de"
         }
       }
     },
@@ -155,8 +160,9 @@
       "passed": true,
       "evidence": {
         "error": "crypto_route_not_found",
+        "reason": null,
         "message": "crypto_route_not_found",
-        "request_id": "0a98d8a7-b442-4067-9158-91406863b423"
+        "request_id": "7ef3255e-6450-463d-879a-bb37c0852883"
       }
     },
     {
@@ -168,11 +174,11 @@
       "passed": true,
       "evidence": {
         "ok": true,
-        "checked": 39,
-        "stored_head": "4c9dc53282c72046f984f7711823fd8bc120384d6ec965637940ea2c61637129",
-        "verified_at": "2026-10-23T04:09:33.060329+00:00",
-        "computed_head": "4c9dc53282c72046f984f7711823fd8bc120384d6ec965637940ea2c61637129",
-        "head_event_id": 52,
+        "checked": 260,
+        "stored_head": "455398edb360a54a1cdcbad2f2de49be818d01511230ddcb0b34bae7f560271f",
+        "verified_at": "2026-11-18T04:19:30.387325+00:00",
+        "computed_head": "455398edb360a54a1cdcbad2f2de49be818d01511230ddcb0b34bae7f560271f",
+        "head_event_id": 440,
         "first_bad_event_id": null
       }
     },
@@ -181,13 +187,569 @@
       "requirement": "SR-10",
       "scenario": "The admin audit view contains recorded events",
       "expected": "at least one event",
-      "observed": "200 events=39",
+      "observed": "200 events=100",
       "passed": true,
       "evidence": {
         "counts": {
-          "keys": 1,
-          "events": 39,
-          "batches": 1
+          "keys": 6,
+          "events": 260,
+          "batches": 5
+        }
+      }
+    },
+    {
+      "id": "pep.trace",
+      "requirement": "T9-SR-06",
+      "scenario": "A valid sandbox request reports every enforcement step",
+      "expected": "200, six steps",
+      "observed": "200 steps=guard:pass,token:pass,proof:pass,quota:pass,policy:pass,backend:pass",
+      "passed": true,
+      "evidence": {
+        "trace": [
+          {
+            "step": "guard",
+            "result": "pass",
+            "ms": 8
+          },
+          {
+            "step": "token",
+            "result": "pass",
+            "ms": 0
+          },
+          {
+            "step": "proof",
+            "result": "pass",
+            "ms": 8
+          },
+          {
+            "step": "quota",
+            "result": "pass",
+            "ms": 6
+          },
+          {
+            "step": "policy",
+            "result": "pass",
+            "ms": 0
+          },
+          {
+            "step": "backend",
+            "result": "pass",
+            "ms": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "sender.bearer_profile_replay",
+      "requirement": "T9-SR-04",
+      "scenario": "A stolen token is replayed as a bearer token under profile p0",
+      "expected": "200 (the weakness of the bearer profile)",
+      "observed": "200",
+      "passed": true,
+      "evidence": {
+        "item": {
+          "id": 1,
+          "owner": "alice",
+          "zone": "a"
+        },
+        "persona": "alice",
+        "profile": "p0",
+        "policy": {
+          "allow": true,
+          "reason": "allowed",
+          "policy_id": "crypto-gateway",
+          "policy_version": "crypto-gateway-v2",
+          "mode": "rebac"
+        },
+        "backend_object_authz": "allow"
+      }
+    },
+    {
+      "id": "sender.dpop_profile_replay",
+      "requirement": "T9-SR-04",
+      "scenario": "The same stolen token is replayed under profile p1",
+      "expected": "401",
+      "observed": "401 admin_token_required",
+      "passed": true,
+      "evidence": {
+        "error": "admin_token_required",
+        "reason": null,
+        "message": "admin_token_required",
+        "request_id": "530cedaf-19ea-41c7-af0e-ed4647d58c4e"
+      }
+    },
+    {
+      "id": "token.algorithm_confusion",
+      "requirement": "T9-SR-02",
+      "scenario": "The token header claims HS256",
+      "expected": "401 admin_token_invalid:algorithm_not_allowed",
+      "observed": "401 admin_token_invalid:algorithm_not_allowed",
+      "passed": true,
+      "evidence": {
+        "error": "admin_token_invalid",
+        "reason": "algorithm_not_allowed",
+        "message": "The access token was refused.",
+        "request_id": "83175deb-b271-40fd-bb34-eb04efba3d5f"
+      }
+    },
+    {
+      "id": "token.algorithm_key_binding",
+      "requirement": "T9-SR-02",
+      "scenario": "The header names a supported algorithm that is not the key's",
+      "expected": "401 admin_token_invalid:algorithm_key_mismatch",
+      "observed": "401 admin_token_invalid:algorithm_key_mismatch",
+      "passed": true,
+      "evidence": {
+        "error": "admin_token_invalid",
+        "reason": "algorithm_key_mismatch",
+        "message": "The access token was refused.",
+        "request_id": "5a729167-0c5d-411d-9f22-f22d0405a7bb"
+      }
+    },
+    {
+      "id": "token.unknown_kid",
+      "requirement": "T9-SR-02",
+      "scenario": "The header names an unpublished key",
+      "expected": "401 admin_token_invalid:unknown_kid",
+      "observed": "401 admin_token_invalid:unknown_kid",
+      "passed": true,
+      "evidence": {
+        "error": "admin_token_invalid",
+        "reason": "unknown_kid",
+        "message": "The access token was refused.",
+        "request_id": "6e93fd34-17ec-4987-89ef-bfeb23a376dd"
+      }
+    },
+    {
+      "id": "token.bad_signature",
+      "requirement": "T9-SR-02",
+      "scenario": "The signature was changed",
+      "expected": "401 admin_token_invalid:bad_signature",
+      "observed": "401 admin_token_invalid:bad_signature",
+      "passed": true,
+      "evidence": {
+        "error": "admin_token_invalid",
+        "reason": "bad_signature",
+        "message": "The access token was refused.",
+        "request_id": "7e65f5bf-c10c-46dc-8995-bfbaa955ebab"
+      }
+    },
+    {
+      "id": "authz.rbac_gateway_allows_backend_denies",
+      "requirement": "T9-SR-06",
+      "scenario": "Mallory asks for Alice's item under a role-only gateway policy",
+      "expected": "403 object_access_denied (gateway allowed, backend refused)",
+      "observed": "403 object_access_denied:backend_not_owner_or_shared",
+      "passed": true,
+      "evidence": {
+        "body": {
+          "error": "object_access_denied",
+          "reason": "backend_not_owner_or_shared",
+          "message": "The resource server refused this object.",
+          "request_id": "d1eb14c1-0e6c-4cd4-86e4-ae43b73bc691"
+        },
+        "trace": [
+          {
+            "step": "guard",
+            "result": "pass",
+            "ms": 3
+          },
+          {
+            "step": "token",
+            "result": "pass",
+            "ms": 1
+          },
+          {
+            "step": "proof",
+            "result": "pass",
+            "ms": 5
+          },
+          {
+            "step": "quota",
+            "result": "pass",
+            "ms": 3
+          },
+          {
+            "step": "policy",
+            "result": "pass",
+            "ms": 0
+          },
+          {
+            "step": "backend",
+            "result": "fail",
+            "ms": 1,
+            "reason": "object_access_denied:backend_not_owner_or_shared"
+          }
+        ]
+      }
+    },
+    {
+      "id": "authz.rebac_gateway_denies",
+      "requirement": "T9-SR-06",
+      "scenario": "The same request under the relationship policy",
+      "expected": "403 policy_denied:not_owner_or_shared",
+      "observed": "403 policy_denied:not_owner_or_shared",
+      "passed": true,
+      "evidence": {
+        "body": {
+          "error": "policy_denied",
+          "reason": "not_owner_or_shared",
+          "message": "The policy does not allow this request.",
+          "request_id": "cbe713f0-b4c0-444f-aeb8-5d66fdd1d2e5"
+        },
+        "trace": [
+          {
+            "step": "guard",
+            "result": "pass",
+            "ms": 2
+          },
+          {
+            "step": "token",
+            "result": "pass",
+            "ms": 1
+          },
+          {
+            "step": "proof",
+            "result": "pass",
+            "ms": 9
+          },
+          {
+            "step": "quota",
+            "result": "pass",
+            "ms": 4
+          },
+          {
+            "step": "policy",
+            "result": "fail",
+            "ms": 0,
+            "reason": "policy_denied:not_owner_or_shared"
+          },
+          {
+            "step": "backend",
+            "result": "skip",
+            "ms": 1,
+            "reason": "not_reached"
+          }
+        ]
+      }
+    },
+    {
+      "id": "authz.abac_zone",
+      "requirement": "T9-SR-06",
+      "scenario": "Bob (zone b) asks for an item of zone a under the attribute policy",
+      "expected": "403 policy_denied:zone_mismatch",
+      "observed": "403 policy_denied:zone_mismatch",
+      "passed": true,
+      "evidence": {
+        "error": "policy_denied",
+        "reason": "zone_mismatch",
+        "message": "The policy does not allow this request.",
+        "request_id": "8dfcb5c5-01a6-4a02-b5ce-6cdb4c6a9ce2"
+      }
+    },
+    {
+      "id": "guard.flood_blocked",
+      "requirement": "T9-SR-11",
+      "scenario": "75 broken tokens from one address",
+      "expected": "401 until the limit, then 429 blocked at the guard step only",
+      "observed": "first 429 at request 62; last 429 blocked; steps=guard",
+      "passed": true,
+      "evidence": {
+        "statuses": "401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,401,429,429,429,429,429,429,429,429,429,429,429,429,429,429",
+        "retry_after": "60"
+      }
+    },
+    {
+      "id": "guard.block_listed_and_lifted",
+      "requirement": "T9-SR-12",
+      "scenario": "The admin sees the automatic block and lifts it",
+      "expected": "block listed; lift ok; the caller is refused on its token again (401)",
+      "observed": "listed=true lift=200 ok=true then 401 admin_token_invalid:malformed",
+      "passed": true,
+      "evidence": {
+        "block": {
+          "key": "sandbox:7751f4930866ea63",
+          "reason": "auto_failed_checks",
+          "until": 1794975632,
+          "level": 1,
+          "created": 1794975572,
+          "by": "gateway",
+          "refused": 14
+        }
+      }
+    },
+    {
+      "id": "keys.rotation_overlap",
+      "requirement": "T9-SR-08",
+      "scenario": "The signing key is rotated to EdDSA",
+      "expected": "200; the old token still verifies; both keys are published without private parts",
+      "observed": "200 kid=gw-eddsa-20261118041932; old token 200; published=gw-eddsa-20261118041932,gw-es256-20261118040530",
+      "passed": true,
+      "evidence": {
+        "rotated": {
+          "ok": true,
+          "kid": "gw-eddsa-20261118041932",
+          "alg": "EdDSA",
+          "verify_until": 1794975932
+        },
+        "published": [
+          "gw-eddsa-20261118041932",
+          "gw-es256-20261118040530"
+        ]
+      }
+    },
+    {
+      "id": "guard.block_self_refused",
+      "requirement": "T9-SR-12",
+      "scenario": "The admin tries to block the address the console calls from",
+      "expected": "409 block_self",
+      "observed": "409 block_self",
+      "passed": true,
+      "evidence": {
+        "error": "block_self",
+        "reason": null,
+        "message": "This is the address this console uses; blocking it would lock you out.",
+        "request_id": "58e15d7a-27b2-455c-b833-c15c7efe9b44"
+      }
+    },
+    {
+      "id": "detect.sweep_raises",
+      "requirement": "T9-SR-16",
+      "scenario": "One sweep over the gateway log after this run's misuse",
+      "expected": "rules H1, H3, H4, H5, H11, H12, H13 match",
+      "observed": "200 matched=H1,H3,H4,H5,H11,H12,H13 inserted=4 edge=811",
+      "passed": true,
+      "evidence": {
+        "sweep": {
+          "swept_at": "2026-11-18T04:19:35.301Z",
+          "edge_available": true,
+          "scanned": {
+            "edge_events": 811,
+            "edge_truncated": false,
+            "chain_events": 108,
+            "window_seconds": 86400
+          },
+          "found": 21,
+          "matched": [
+            "H1",
+            "H3",
+            "H4",
+            "H5",
+            "H11",
+            "H12",
+            "H13"
+          ],
+          "inserted": 4,
+          "updated": 4,
+          "skipped": 17,
+          "rules": [
+            "H1",
+            "H5",
+            "H12",
+            "H13"
+          ],
+          "ids": [
+            728,
+            734,
+            740,
+            746
+          ],
+          "chain": {
+            "ok": true,
+            "checked": 273,
+            "first_bad_event_id": null
+          },
+          "sealed": 0
+        }
+      }
+    },
+    {
+      "id": "detect.recorded_once",
+      "requirement": "T9-SR-16",
+      "scenario": "A second sweep right after the first",
+      "expected": "none of these rules recorded again",
+      "observed": "200 rules=none",
+      "passed": true,
+      "evidence": {
+        "sweep": {
+          "swept_at": "2026-11-18T04:19:35.399Z",
+          "edge_available": true,
+          "scanned": {
+            "edge_events": 812,
+            "edge_truncated": false,
+            "chain_events": 109,
+            "window_seconds": 86400
+          },
+          "found": 21,
+          "matched": [
+            "H1",
+            "H3",
+            "H4",
+            "H5",
+            "H11",
+            "H12",
+            "H13"
+          ],
+          "inserted": 0,
+          "updated": 0,
+          "skipped": 21,
+          "rules": [],
+          "ids": [],
+          "chain": {
+            "ok": true,
+            "checked": 274,
+            "first_bad_event_id": null
+          },
+          "sealed": 0
+        }
+      }
+    },
+    {
+      "id": "audit.seal_verify",
+      "requirement": "T9-SR-14",
+      "scenario": "Seal the pending events and verify the batch",
+      "expected": "sealed; signature, range, root and head pass",
+      "observed": "200 sealed=1; verify ok=true",
+      "passed": true,
+      "evidence": {
+        "batch": {
+          "id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
+          "kid": "audit-es256-20261118040411",
+          "count": 19,
+          "root_hash": "1bb8caa1d1aebac97385cbb73502af38cbb5d6f8cbaf7aab32f112d2c455c6ac",
+          "to_event_id": 454,
+          "from_event_id": 436
+        },
+        "check": {
+          "batch_id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
+          "from_event_id": 436,
+          "to_event_id": 454,
+          "kid": "audit-es256-20261118040411",
+          "ok": true,
+          "checks": {
+            "signature": true,
+            "range": true,
+            "root": true,
+            "head": true
+          },
+          "problem": null,
+          "count": 19,
+          "detection_id": null
+        }
+      }
+    },
+    {
+      "id": "audit.changed_hash_detected",
+      "requirement": "T9-SR-14",
+      "scenario": "One stored event hash in the batch is replaced, then restored",
+      "expected": "verify fails on the Merkle root and raises H6; passes again once restored",
+      "observed": "tampered ok=false root=false detection=768; restored ok=true",
+      "passed": true,
+      "evidence": {
+        "tampered": {
+          "batch_id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
+          "from_event_id": 436,
+          "to_event_id": 454,
+          "kid": "audit-es256-20261118040411",
+          "ok": false,
+          "checks": {
+            "signature": true,
+            "range": true,
+            "root": false,
+            "head": true
+          },
+          "problem": null,
+          "count": 19,
+          "detection_id": 768
+        },
+        "restored": {
+          "batch_id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
+          "from_event_id": 436,
+          "to_event_id": 454,
+          "kid": "audit-es256-20261118040411",
+          "ok": true,
+          "checks": {
+            "signature": true,
+            "range": true,
+            "root": true,
+            "head": true
+          },
+          "problem": null,
+          "count": 19,
+          "detection_id": null
+        }
+      }
+    },
+    {
+      "id": "correlation.request_id",
+      "requirement": "T9-SR-15",
+      "scenario": "The chained event written by the seal carries the gateway's request id",
+      "expected": "audit_batch_sealed.request_id = X-Request-Id of the seal",
+      "observed": "header=1e98cd9b-5676-40c0-aee7-24c3bb7ff5f1 chained=1e98cd9b-5676-40c0-aee7-24c3bb7ff5f1",
+      "passed": true,
+      "evidence": {
+        "event_id": 455
+      }
+    },
+    {
+      "id": "evidence.recorded",
+      "requirement": "T9-SR-14",
+      "scenario": "A report's SHA-256 is recorded through the gateway; a malformed digest is refused",
+      "expected": "200 with a chained event id; 400 evidence_checksum_invalid",
+      "observed": "200 event=459; 400 evidence_checksum_invalid",
+      "passed": true,
+      "evidence": {
+        "recorded": {
+          "id": "9667ea70-1290-40c9-b415-233c2050a678",
+          "event_id": 459
+        },
+        "sha256": "826ee4f55ad05920f21eb094eddf30e1cbf2f5cb2285f52fc25f5adb55629ef6"
+      }
+    },
+    {
+      "id": "keys.retire_now",
+      "requirement": "T9-SR-08",
+      "scenario": "The previous key is retired before its overlap ends; the signing key cannot be",
+      "expected": "200; a token of the retired key 401 unknown_kid; retiring the signing key 409",
+      "observed": "200; old token 401 admin_token_invalid:unknown_kid; signing key 409 key_still_signing",
+      "passed": true,
+      "evidence": {
+        "retired": {
+          "ok": true,
+          "kid": "gw-es256-20261118040530"
+        }
+      }
+    },
+    {
+      "id": "sessions.revoke_others",
+      "requirement": "T9-SR-03",
+      "scenario": "End every other admin session from one console",
+      "expected": "the other session is refused (session_ended); this one still works",
+      "observed": "revoked=10; other 403 not_authorized:session_ended; this 200",
+      "passed": true,
+      "evidence": {
+        "revoked": 10
+      }
+    },
+    {
+      "id": "attestation.no_bypass",
+      "requirement": "T9-SR-15",
+      "scenario": "With attestation on, the evidence functions are called directly with a live admin session",
+      "expected": "direct 403 (no header and a forged header); through the gateway 200, attestation enforced",
+      "observed": "direct 403 not authorized: gateway attestation missing; forged 403; gateway 200 enforced",
+      "passed": true,
+      "evidence": {
+        "direct": {
+          "code": "42501",
+          "details": null,
+          "hint": null,
+          "message": "not authorized: gateway attestation missing"
+        },
+        "forged": {
+          "code": "42501",
+          "details": null,
+          "hint": null,
+          "message": "not authorized: gateway attestation missing"
         }
       }
     }
@@ -199,9 +761,9 @@
     200,
     200,
     200,
-    200,
-    200,
-    200,
+    429,
+    429,
+    429,
     429,
     429,
     429

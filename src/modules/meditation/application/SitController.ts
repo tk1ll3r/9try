@@ -1,4 +1,5 @@
 import type { PageWatch } from "../../../kernel/page";
+import type { PracticeKind, SutraId } from "../domain/Chanting";
 import type { MeditationRepository, SitState, SitSummary } from "../domain/Meditation";
 
 /**
@@ -11,6 +12,9 @@ export interface SitView {
   readonly phase: Phase;
   readonly sessionId: string | null;
   readonly groupId: string | null;
+  readonly kind: PracticeKind;
+  readonly sutra: SutraId | null;
+  readonly beads: number;
   readonly plannedSeconds: number;
   /** What the server has counted, and when (on this phone's clock) that answer came. */
   readonly creditedSeconds: number;
@@ -35,7 +39,10 @@ export interface SitDependencies {
 const beatMs = 30_000;
 /** A return within this long goes on by itself, as if the person had not left. */
 export const graceMs = 10_000;
-const idle: SitView = { phase: "idle", sessionId: null, groupId: null, plannedSeconds: 0, creditedSeconds: 0, syncedAt: 0, summary: null, problem: null };
+const idle: SitView = {
+  phase: "idle", sessionId: null, groupId: null, kind: "sit", sutra: null, beads: 0,
+  plannedSeconds: 0, creditedSeconds: 0, syncedAt: 0, summary: null, problem: null,
+};
 
 /**
  * One sit at a time for the signed-in person. The phone says "focus" every 30 s while the meditation screen is
@@ -50,6 +57,7 @@ export class SitController {
   private watching: (() => void) | null = null;
   private onScreen = false;
   private beating = false;
+  private syncedBeads = 0;
   private leaveTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly now: () => number;
   private readonly newId: () => string;
@@ -85,12 +93,16 @@ export class SitController {
     }, 0);
   }
 
-  async start(plannedSeconds: number, groupId: string | null): Promise<void> {
+  async start(plannedSeconds: number, groupId: string | null, options?: { kind?: PracticeKind; sutra?: SutraId | null }): Promise<void> {
     if (this.view.phase === "starting" || this.view.phase === "sitting") return;
     const id = this.newId();
-    this.set({ ...idle, phase: "starting", sessionId: id, groupId, plannedSeconds, syncedAt: this.now() });
+    const kind: PracticeKind = options?.kind === "chant" || options?.kind === "study" ? options.kind : "sit";
+    const sutra: SutraId | null = kind === "chant" ? (options?.sutra ?? "bat_nha") : null;
+    this.syncedBeads = 0;
+    this.set({ ...idle, phase: "starting", sessionId: id, groupId, kind, sutra, beads: 0, plannedSeconds, syncedAt: this.now() });
     try {
-      await this.deps.repository.start(id, plannedSeconds, groupId);
+      if (kind !== "sit") await this.deps.repository.start(id, plannedSeconds, groupId, { kind, sutra });
+      else await this.deps.repository.start(id, plannedSeconds, groupId);
     } catch (error) {
       this.set({ ...idle, problem: message(error) });
       throw error;
@@ -101,13 +113,31 @@ export class SitController {
     void this.holdScreen();
   }
 
+  /** Counts one wooden-fish tap / mala bead locally; synced to the server on the next beat. */
+  tapBead(step = 1): number {
+    if (this.view.phase !== "sitting") return this.view.beads;
+    const next = Math.min(10_800, this.view.beads + Math.max(1, Math.floor(step)));
+    if (next !== this.view.beads) this.set({ ...this.view, beads: next });
+    return next;
+  }
+
   /** Picks up a sit that is still open on the server, after a reload or on another tab: it waits, paused. */
   async recover(): Promise<void> {
     if (this.view.phase !== "idle") return;
     const open = await this.deps.repository.current().catch(() => null);
     if (!open || this.view.phase !== "idle") return;
-    this.set({ ...idle, phase: "away", sessionId: open.sessionId, groupId: open.groupId, plannedSeconds: open.plannedSeconds, creditedSeconds: open.creditedSeconds, syncedAt: this.now() });
-    if (open.state === "focus") this.deps.repository.pauseNow(open.sessionId);
+    const kind: PracticeKind = open.kind === "chant" || open.kind === "study" ? open.kind : "sit";
+    const beads = open.beads ?? 0;
+    this.syncedBeads = beads;
+    this.set({
+      ...idle, phase: "away", sessionId: open.sessionId, groupId: open.groupId, kind,
+      sutra: kind === "chant" ? (open.sutra ?? "bat_nha") : null, beads,
+      plannedSeconds: open.plannedSeconds, creditedSeconds: open.creditedSeconds, syncedAt: this.now(),
+    });
+    if (open.state === "focus") {
+      if (kind === "chant") this.deps.repository.pauseNow(open.sessionId, beads);
+      else this.deps.repository.pauseNow(open.sessionId);
+    }
     this.watch();
   }
 
@@ -116,6 +146,7 @@ export class SitController {
     if (this.view.phase !== "away" && this.view.phase !== "paused") return;
     this.set({ ...this.view, phase: "sitting", syncedAt: this.now() });
     await this.beat("focus");
+    if (this.snapshot().phase !== "sitting") return;
     this.beatEvery();
     void this.holdScreen();
   }
@@ -129,6 +160,7 @@ export class SitController {
   /** Back to no sit, after the summary. */
   dismiss(): void {
     this.cleanUp();
+    this.syncedBeads = 0;
     this.set(idle);
   }
 
@@ -138,14 +170,23 @@ export class SitController {
     const id = this.view.sessionId;
     if (!id) return;
     this.beating = true;
+    const beadsAtCall = this.view.beads;
     try {
-      const answer = await this.deps.repository.beat(id, state);
+      const answer = this.view.kind === "chant"
+        ? await this.deps.repository.beat(id, state, beadsAtCall)
+        : await this.deps.repository.beat(id, state);
       if (this.view.sessionId !== id) return;
+      this.syncedBeads = Math.max(this.syncedBeads, beadsAtCall);
       if (answer.done || answer.state === "ended") { await this.finish(id, "completed"); return; }
       this.set({ ...this.view, creditedSeconds: answer.creditedSeconds, syncedAt: this.now(), problem: null });
     } catch (error) {
       if (this.view.sessionId !== id) return;
-      if (/session not found/.test(message(error))) { this.cleanUp(); this.set({ ...idle, problem: message(error) }); return; }
+      // The reaper may already have closed a sit that was left open. Show what it saved, instead of an empty error.
+      if (/session not found/.test(message(error))) {
+        await this.finish(id, "stopped");
+        if (this.view.sessionId === id && this.view.phase !== "done") { this.cleanUp(); this.set({ ...idle, problem: message(error) }); }
+        return;
+      }
       this.set({ ...this.view, problem: message(error) });
     } finally {
       this.beating = false;
@@ -155,6 +196,11 @@ export class SitController {
   private async finish(id: string, reason: "stopped" | "completed"): Promise<void> {
     this.stopBeating();
     try {
+      if (this.view.kind === "chant" && this.view.beads > this.syncedBeads) {
+        const sent = this.view.beads;
+        await this.deps.repository.beat(id, this.view.phase === "sitting" ? "focus" : "paused", sent).catch(() => undefined);
+        this.syncedBeads = sent;
+      }
       const summary = await this.deps.repository.end(id, reason);
       if (this.view.sessionId !== id) return;
       this.cleanUp();
@@ -192,7 +238,8 @@ export class SitController {
     this.hiddenAt = this.now();
     // What counted up to this moment is counted by the server from its own clock.
     this.set({ ...this.view, phase: "paused", creditedSeconds: this.elapsed(), syncedAt: this.now() });
-    this.deps.repository.pauseNow(id);
+    if (this.view.kind === "chant") this.deps.repository.pauseNow(id, this.view.beads);
+    else this.deps.repository.pauseNow(id);
     this.letScreenGo();
   }
 

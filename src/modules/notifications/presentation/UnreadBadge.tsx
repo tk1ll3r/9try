@@ -12,5 +12,5 @@ export function UnreadBadge() {
   // The realtime "notifications" event reloads this at once. The timer only covers an event that was missed.
   const { data: count = 0 } = useQuery({ queryKey: unreadKey, queryFn: () => inbox.countUnread(), refetchInterval: missedEventMs, staleTime: missedEventMs });
   if (!count) return null;
-  return <span key={count} aria-label={t("{0} thông báo chưa đọc", count)} className="animate-pop absolute -right-2 -top-1.5 grid min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4.5 text-white">{count > 9 ? "9+" : count}</span>;
+  return <span key={count} aria-label={t("{0} thông báo chưa đọc", count)} data-dense className="animate-pop absolute -right-2 -top-1.5 grid min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-4.5 text-white">{count > 9 ? "9+" : count}</span>;
 }

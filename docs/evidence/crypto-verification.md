@@ -179,3 +179,36 @@ checks, and hunt results are recorded in
 [`topic09-ctgan-run.json`](topic09-ctgan-run.json). The generator compares
 against the held-out partition of its deterministic simulator; this does not
 measure fidelity to real production attack traffic.
+
+## 9. 2026-11-14: gateway steps, account administration and the lab experiments
+
+Local stack: Supabase at 0088, `wrangler dev`, Vite, the Topic 09 Docker lab with the port bridge.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck`, `npm test` | pass; Worker tests cover the six steps, the guard, policy modes, rotation and account routes |
+| `npm run test:db` | `crypto_trust` 39/39, `crypto_runs` 17/17, `crypto_accounts` 32/32 |
+| `node scripts/crypto-gateway-check.mjs` | 25/25 (`docs/evidence/crypto-gateway-check.json`) |
+| Console in Chromium against the local stack | Request Studio 24/24 variants as expected; DDoS Shield (300 forged tokens: blocked after 0.9 s); account administration (edit, feature, friendship, suspend → sign-in refused `user_banned`, lift, self-lockout refused); a normal account at `/crypto` lands on `/` |
+| Console experiments | E1, E2, E8 (3/3), E9 (4/4), E10, security-suite 24/24, saved and bundled |
+| Lab experiments, 30 repetitions | PKCE 4/4, E1-cycles 2/2, E2-cert 4/4, E3 3/3, E4 4/4, E5 3/3, E6 5/5, E7 5/5, E11 4/4, E12 2/3 — [`topic09-lab-results.md`](topic09-lab-results.md) |
+
+E12's failed check is a quality target set for this study (F1 ≥ 0.8 for every hunt on held-out data), not a
+requirement: six hunts fall below it on generated corpora, and the results file lists the labels behind their
+false positives. Corrections made while measuring are kept in the run history: a first E3 run used a 1 ms
+budget that a fast OPA answer could meet (replaced by a PDP that answers after 500 ms); a first E5 run measured
+a Node client setting (`maxSockets` without keep-alive) rather than the handshake; a first E12 run keyed events
+by a field one corpus lacks. The report uses the newest run of each experiment.
+
+## 10. 2026-11-18: detection, signed batches, attestation and the console's operations
+
+Local stack: Supabase at 0090, `wrangler dev` with `CRYPTO_DB_GATEWAY_SECRET` in `.dev.vars`, Vite.
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck`, `npm test` | pass, 349 tests; new: `worker/crypto/detect.test.js` (each rule on its signal, silence on ordinary traffic, stable fingerprints, H10 both directions), `worker/crypto/audit.test.js` (Merkle root against the Certificate Transparency vectors and an independent implementation; four batch checks; ES256 and EdDSA), five gateway tests (sweep, seal and verify, retire, attestation header, `session_ended`), `src/modules/crypto/crypto.test.ts` (reasons, attention, demo progress, zip CRC-32, CSV, checklist, flood bounds) |
+| `npm run test:db` and `test:db:local` | `crypto_operations` 43/43 (fingerprints, growing bursts update, rule switch, close with a reason, request id in the hashed payload, batch gap/overlap/head/private-key refusals, H6 from a changed event, key registry, other sessions, evidence checksum, attestation: missing, other function, older than a minute); `crypto_trust` 39/39, `crypto_runs` 17/17, `crypto_accounts` 32/32 on both PGlite and the local Postgres |
+| `node scripts/crypto-gateway-check.mjs` | 35/35: the 25 earlier checks plus own address not blockable (409), one sweep matches H1 H3 H4 H5 H11 H12 H13, a second records none again, seal and verify, a replaced event hash fails the batch on its root and raises H6 then passes once restored, the sealed event carries the gateway request id, report checksum recorded, previous key retired (its token `unknown_kid`, the signing key 409), other sessions ended (`session_ended`), attestation on: direct call 403, forged header 403, through the gateway 200 |
+| Console in Chromium | status bar, Needs attention, demonstration path with marks; Request Studio replay → explanation and Open in Telemetry by request id; Detections with growing evidence; Audit seal → verify 4/4; Access, Keys; F6 4/4 saved; no horizontal scroll at 360 px on any of the 14 sections |
+| `npx playwright test e2e/crypto-*.spec.ts` | 4/4 (gateway unreachable shown, old section addresses redirected, 14 sections) |
+| `scripts/bundle-budget.mjs --check` | 306.7 kB gzip to the first screen (budget 310): the gateway client now loads with the console, not with the app |

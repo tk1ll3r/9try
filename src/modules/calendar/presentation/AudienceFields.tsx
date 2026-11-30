@@ -41,6 +41,6 @@ export function AudienceFields({ value, onChange, people = true }: { value: Audi
         {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
       </select>
     </label>}
-    {value.visibility === "public" && <p className="rounded-2xl bg-amber-100 p-3 text-sm leading-6 text-amber-950 md:col-span-2">{t("Ai dùng Gnouht và mở lịch của bạn cũng thấy tên và giờ của sự kiện này. Địa điểm không được gửi đi.")}</p>}
+    {value.visibility === "public" && <p className="rounded-2xl border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] bg-[var(--warn-bg)] p-3 text-sm leading-6 text-[var(--ink)] md:col-span-2">{t("Ai dùng Gnouht và mở lịch của bạn cũng thấy tên và giờ của sự kiện này. Địa điểm không được gửi đi.")}</p>}
   </>;
 }

@@ -1,12 +1,12 @@
 import { ChevronDown } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../../../kernel/ui/Button";
 import { divisionOf, splitEvenly, splitOnPayer, splitProblem, type Book, type Expense, type ExpenseDraft, type Split, type SplitMode } from "../domain/Ledger";
 import { formatMoney, parseAmount } from "../domain/money";
 import { categoryIcon } from "./icons";
 import { t } from "../../../kernel/i18n";
 
-const chip = (on: boolean) => `inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-3.5 text-sm font-semibold transition-colors duration-200 ${on ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--soft)] text-[var(--muted)]"}`;
+const chip = (on: boolean) => `pressable inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 px-3.5 text-sm font-semibold transition-colors duration-200 ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--border)] bg-[var(--soft)] text-[var(--muted)]"}`;
 const modes: [SplitMode, string][] = [["equal", t("Chia đều")], ["payer", t("Người trả chịu hết")], ["custom", t("Tự chia")]];
 /** The outing field's value for "a new one, named below". */
 const newOuting = "new";
@@ -21,6 +21,8 @@ const newOuting = "new";
 export function ExpenseForm({ book, initial, today, pending, error, onSave }: {
   book: Book; initial?: Expense; today: string; pending: boolean; error: string; onSave(draft: ExpenseDraft, outingTitle?: string): void;
 }) {
+  const generatedAmountId = useId();
+  const amountReadId = initial ? generatedAmountId : "amount-read";
   const people = book.participants;
   const ids = people.map(person => person.id);
   const me = people.find(person => person.isMe) ?? people[0];
@@ -60,8 +62,8 @@ export function ExpenseForm({ book, initial, today, pending, error, onSave }: {
 
   return <form onSubmit={save} className="grid grid-cols-1 gap-4" aria-busy={pending}>
     <label className="grid gap-1 text-sm font-semibold">{t("Số tiền")}
-      <input className="field w-full min-w-0 text-2xl font-black tabular-nums" inputMode="decimal" autoComplete="off" required value={amountText} onChange={event => setAmountText(event.target.value)} placeholder="600k" aria-describedby="amount-read" />
-      <span id="amount-read" className="min-h-5 text-xs font-normal text-[var(--muted)]">{amount !== null ? formatMoney(amount, book.currency) : amountText.trim() ? t("Chưa đọc được số tiền này.") : t("Gõ 600000, 600.000, 600k hoặc 1tr2.")}</span>
+      <input className="field w-full min-w-0 text-2xl font-black tabular-nums" inputMode="decimal" autoComplete="off" required value={amountText} onChange={event => setAmountText(event.target.value)} placeholder="600k" aria-describedby={amountReadId} />
+      <span id={amountReadId} className="min-h-5 text-xs font-normal text-[var(--muted)]">{amount !== null ? formatMoney(amount, book.currency) : amountText.trim() ? t("Chưa đọc được số tiền này.") : t("Gõ 600000, 600.000, 600k hoặc 1tr2.")}</span>
     </label>
 
     <div role="group" aria-label={t("Ai trả?")} className={people.length > 3 ? "flex flex-wrap gap-2" : "grid gap-2"} style={people.length > 3 ? undefined : { gridTemplateColumns: `repeat(${people.length}, minmax(0, 1fr))` }}>
@@ -70,7 +72,7 @@ export function ExpenseForm({ book, initial, today, pending, error, onSave }: {
       </button>)}
     </div>
 
-    <div className="rounded-2xl bg-[var(--soft)]">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--soft)]">
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-sm font-semibold">
         {t("Thêm chi tiết")} <ChevronDown size={17} className={`transition-transform duration-200 ${more ? "rotate-180" : ""}`} />
       </button>
@@ -81,7 +83,7 @@ export function ExpenseForm({ book, initial, today, pending, error, onSave }: {
         <div role="group" aria-label={t("Hạng mục")} className="flex flex-wrap gap-2">
           {book.categories.map(category => { const Icon = categoryIcon(category.icon); const on = categoryId === category.id;
             return <button key={category.id} type="button" aria-pressed={on} onClick={() => setCategoryId(on ? "" : category.id)}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${on ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--surface)] text-[var(--muted)]"}`}><Icon size={15} /> {category.name}</button>; })}
+              className={`pressable inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-semibold ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"}`}><Icon size={15} /> {category.name}</button>; })}
         </div>
         <label className="grid gap-1 text-sm font-semibold">{t("Chuyến đi (tùy chọn)")}
           <select className="field" value={outingId} onChange={event => setOutingId(event.target.value)}>
@@ -96,26 +98,26 @@ export function ExpenseForm({ book, initial, today, pending, error, onSave }: {
         <label className="grid gap-1 text-sm font-semibold">{t("Ghi chú (tùy chọn)")}
           <input className="field" maxLength={500} value={note} onChange={event => setNote(event.target.value)} />
         </label>
-        <div role="group" aria-label={t("Chia thế nào?")} className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--surface)] p-1">
+        <div role="group" aria-label={t("Chia thế nào?")} className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1">
           {modes.map(([value, label]) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
-            className={`min-h-10 rounded-xl px-1.5 text-xs font-semibold leading-tight ${mode === value ? "bg-[var(--ink)] text-[var(--paper)]" : "text-[var(--muted)]"}`}>{label}</button>)}
+            className={`pressable min-h-11 rounded-xl px-1.5 text-xs font-semibold leading-tight ${mode === value ? "bg-[var(--ink)] text-[var(--paper)]" : "text-[var(--muted)]"}`}>{label}</button>)}
         </div>
         {mode === "equal" && people.length > 2 && <div role="group" aria-label={t("Chia cho ai?")} className="flex flex-wrap gap-2">
           {people.map(person => { const on = sharers.includes(person.id);
             return <button key={person.id} type="button" aria-pressed={on} onClick={() => setSharers(on ? sharers.filter(id => id !== person.id) : ids.filter(id => id === person.id || sharers.includes(id)))}
-              className={`inline-flex min-h-10 items-center rounded-full px-3 text-sm font-semibold ${on ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--surface)] text-[var(--muted)]"}`}>{person.name}</button>; })}
+              className={`pressable inline-flex min-h-11 items-center rounded-full border-2 px-3.5 text-sm font-semibold ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"}`}>{person.name}</button>; })}
         </div>}
         {mode === "custom" && <div className="grid gap-2 sm:grid-cols-2">
           {people.slice(0, -1).map((person, index) => <label key={person.id} className="grid gap-1 text-sm font-semibold">{t("Phần của {0}", person.name)}
             <input className="field tabular-nums" inputMode="decimal" value={typedParts[index]} onChange={event => setTypedParts(typedParts.map((text, at) => at === index ? event.target.value : text))} placeholder="0" />
           </label>)}
-          <p className="self-end rounded-2xl bg-[var(--surface)] p-3 text-sm">{t("Phần của {0}", people[people.length - 1].name)}: <b className="tabular-nums">{rest !== null && rest >= 0 ? formatMoney(rest, book.currency) : "—"}</b></p>
+          <p className="self-end rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm">{t("Phần của {0}", people[people.length - 1].name)}: <b className="tabular-nums">{rest !== null && rest >= 0 ? formatMoney(rest, book.currency) : "—"}</b></p>
         </div>}
         {splits && mode !== "custom" && amount !== null && <p className="text-xs text-[var(--muted)]">{people.map(person => `${person.name} ${formatMoney(splits.find(part => part.participantId === person.id)?.amount ?? 0, book.currency)}`).join(" · ")}</p>}
       </div>}
     </div>
 
-    {(problem || error) && <p role="alert" className="text-sm leading-6 text-[var(--danger)]">{problem || error}</p>}
+    {(problem || error) && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold leading-6 text-[var(--danger)]">{problem || error}</p>}
     <Button type="submit" className="w-full" disabled={pending}>{pending ? t("Đang lưu…") : initial ? t("Lưu thay đổi") : t("Lưu khoản chi")}</Button>
   </form>;
 }

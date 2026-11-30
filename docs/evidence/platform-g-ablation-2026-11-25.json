@@ -1,0 +1,326 @@
+{
+  "recorded_at": "2026-11-25T03:09:21.414Z",
+  "product": "https://9try.gnouht.space",
+  "scope": {
+    "attestation": "Live database switch, one direct call, then the previous secret is put back before anything else.",
+    "guard": "Not removed from the live Worker. Local timing of the same P-256 verify the Worker uses, with the production cutoff rule of 61 verifies.",
+    "naive_jwt": "Not installed on the live Worker. Local comparison against the same accept/reject order as worker/crypto/tokens.js.",
+    "ledger": "The live chain is changed inside a transaction that aborts. The committed rows are not left modified."
+  },
+  "attestation": {
+    "while_enforced_before": {
+      "status": 403,
+      "ms": 190.8,
+      "cf_ray": "a5fd74792ccf06f0-HKG",
+      "code": "42501",
+      "message": "not authorized: gateway attestation missing",
+      "attestation": null,
+      "security_events": null,
+      "chain_head_event_id": null
+    },
+    "while_off": {
+      "status": 403,
+      "ms": 148.6,
+      "cf_ray": "a5fd74938f9106f0-HKG",
+      "code": "42501",
+      "message": "session expired",
+      "attestation": null,
+      "security_events": null,
+      "chain_head_event_id": null
+    },
+    "after_restore": [
+      {
+        "status": 403,
+        "ms": 133.6,
+        "cf_ray": "a5fd74a9ab4c06f0-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing",
+        "attestation": null,
+        "security_events": null,
+        "chain_head_event_id": null
+      },
+      {
+        "status": 403,
+        "ms": 168.1,
+        "cf_ray": "a5fd74aa7c9a06f0-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing",
+        "attestation": null,
+        "security_events": null,
+        "chain_head_event_id": null
+      },
+      {
+        "status": 403,
+        "ms": 302.5,
+        "cf_ray": "a5fd74ab8e4806f0-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing",
+        "attestation": null,
+        "security_events": null,
+        "chain_head_event_id": null
+      },
+      {
+        "status": 403,
+        "ms": 212.3,
+        "cf_ray": "a5fd74ad693006f0-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing",
+        "attestation": null,
+        "security_events": null,
+        "chain_head_event_id": null
+      }
+    ],
+    "enforced_flag": true,
+    "with_real_session_while_enforced": {
+      "status": 403,
+      "ms": 435.7,
+      "cf_ray": "a5fd79e3ac03b1bf-HKG",
+      "code": "42501",
+      "message": "not authorized: gateway attestation missing",
+      "attestation": null,
+      "security_events": null,
+      "events_last_24h": null,
+      "allow_last_24h": null,
+      "deny_last_24h": null,
+      "open_detections": null,
+      "pending_events": null,
+      "sealed_batches": null
+    },
+    "with_real_session_while_off": {
+      "status": 200,
+      "ms": 220.8,
+      "cf_ray": "a5fd79f7cc3bb1bf-HKG",
+      "code": null,
+      "message": null,
+      "attestation": "off",
+      "security_events": 253,
+      "events_last_24h": 88,
+      "allow_last_24h": 2,
+      "deny_last_24h": 0,
+      "open_detections": 2,
+      "pending_events": 18,
+      "sealed_batches": 19
+    },
+    "with_real_session_after_restore": [
+      {
+        "status": 403,
+        "ms": 184.6,
+        "cf_ray": "a5fd7a0bbc97b1bf-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      {
+        "status": 403,
+        "ms": 198,
+        "cf_ray": "a5fd7a0cdfc6b1bf-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      {
+        "status": 403,
+        "ms": 204.9,
+        "cf_ray": "a5fd7a0e0b24b1bf-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      {
+        "status": 403,
+        "ms": 141.3,
+        "cf_ray": "a5fd7a0f5f25b1bf-HKG",
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      }
+    ]
+  },
+  "ledger": {
+    "measured": {
+      "before": {
+        "ok": false,
+        "checked": 242,
+        "first_bad_event_id": 242
+      },
+      "during": {
+        "ok": false,
+        "checked": 31,
+        "head_matches": false,
+        "first_bad_event_id": 31
+      },
+      "event_id": 31,
+      "after_hash_put_back_inside_transaction": {
+        "ok": false,
+        "checked": 242,
+        "first_bad_event_id": 242
+      }
+    }
+  },
+  "attestation_left_enforced": true,
+  "ledger_committed": {
+    "checked": 242,
+    "first_bad": "242",
+    "head_event_id": 251,
+    "head_matches": false,
+    "ok": false
+  },
+  "ledger_break": {
+    "actor_cleared": true,
+    "event_type": "token_issued",
+    "id": 242,
+    "left_as_cd": false,
+    "link_matches_previous": true,
+    "source": "dashboard"
+  },
+  "naive_jwt": {
+    "where": "local process, not deployed",
+    "naive_accepts": [
+      "alg_none",
+      "hs256_public_confusion",
+      "wrong_typ"
+    ],
+    "pinned_accepts": [],
+    "rows": [
+      {
+        "vector": "alg_none",
+        "naive": "accept:alg_none",
+        "pinned": "reject:algorithm_not_allowed"
+      },
+      {
+        "vector": "hs256_public_confusion",
+        "naive": "accept:hs256_confusion",
+        "pinned": "reject:algorithm_not_allowed"
+      },
+      {
+        "vector": "wrong_typ",
+        "naive": "accept:signature",
+        "pinned": "reject:wrong_type"
+      },
+      {
+        "vector": "rs256",
+        "naive": "reject:ERR_JOSE_ALG_NOT_ALLOWED",
+        "pinned": "reject:algorithm_not_allowed"
+      },
+      {
+        "vector": "eddsa_on_es256_kid",
+        "naive": "reject:ERR_JOSE_ALG_NOT_ALLOWED",
+        "pinned": "reject:algorithm_key_mismatch"
+      },
+      {
+        "vector": "unknown_kid",
+        "naive": "reject:unknown_kid",
+        "pinned": "reject:unknown_kid"
+      },
+      {
+        "vector": "bad_signature",
+        "naive": "reject:ERR_JWS_SIGNATURE_VERIFICATION_FAILED",
+        "pinned": "reject:bad_signature"
+      },
+      {
+        "vector": "expired",
+        "naive": "reject:ERR_JWT_EXPIRED",
+        "pinned": "reject:expired"
+      },
+      {
+        "vector": "wrong_audience",
+        "naive": "reject:ERR_JWT_CLAIM_VALIDATION_FAILED",
+        "pinned": "reject:wrong_audience"
+      }
+    ]
+  },
+  "guard": {
+    "where": "local process, guard not disabled on the live Worker",
+    "tokens_per_run": 1000,
+    "replications": 5,
+    "guard_off_mean_wall_ms": 122,
+    "guard_on_mean_wall_ms": 7,
+    "guard_off_mean_verifies": 1000,
+    "guard_on_mean_verifies": 61,
+    "reps": [
+      {
+        "rep": 1,
+        "guard_off": {
+          "wall_ms": 133,
+          "cpu_ms": 148,
+          "verifies": 1000
+        },
+        "guard_on": {
+          "wall_ms": 9,
+          "cpu_ms": 9,
+          "verifies": 61,
+          "skipped_before_verify": 939
+        }
+      },
+      {
+        "rep": 2,
+        "guard_off": {
+          "wall_ms": 146,
+          "cpu_ms": 154,
+          "verifies": 1000
+        },
+        "guard_on": {
+          "wall_ms": 10,
+          "cpu_ms": 11,
+          "verifies": 61,
+          "skipped_before_verify": 939
+        }
+      },
+      {
+        "rep": 3,
+        "guard_off": {
+          "wall_ms": 142,
+          "cpu_ms": 149,
+          "verifies": 1000
+        },
+        "guard_on": {
+          "wall_ms": 6,
+          "cpu_ms": 10,
+          "verifies": 61,
+          "skipped_before_verify": 939
+        }
+      },
+      {
+        "rep": 4,
+        "guard_off": {
+          "wall_ms": 93,
+          "cpu_ms": 106,
+          "verifies": 1000
+        },
+        "guard_on": {
+          "wall_ms": 5,
+          "cpu_ms": 5,
+          "verifies": 61,
+          "skipped_before_verify": 939
+        }
+      },
+      {
+        "rep": 5,
+        "guard_off": {
+          "wall_ms": 98,
+          "cpu_ms": 107,
+          "verifies": 1000
+        },
+        "guard_on": {
+          "wall_ms": 6,
+          "cpu_ms": 6,
+          "verifies": 61,
+          "skipped_before_verify": 939
+        }
+      }
+    ]
+  },
+  "merkle_copy": {
+    "from_event_id": 209,
+    "to_event_id": 235,
+    "leaves": 27,
+    "kid": "audit-es256-20261119095721",
+    "intact_root_matches_signed_root": true,
+    "mutated_middle_leaf_root_matches_signed_root": false,
+    "stored_head_matches_last_leaf": true
+  },
+  "cleanup": {
+    "active_admins": 1,
+    "chain_ok": false,
+    "enforced": true,
+    "first_bad_event_id": "242",
+    "leftover_users": 0,
+    "newest_left_as_cd": false
+  }
+}

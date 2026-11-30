@@ -2,7 +2,7 @@
 -- a = a01 (10 h, takes a name), b = a02 (59 min), c = a03 (1 h), d = a04 (100 h, sits now), e = a05 (blocked by d).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(36);
 
 insert into auth.users(id, instance_id, aud, role, email) values
  ('00000000-0000-4000-8000-000000000a01','00000000-0000-0000-0000-000000000000','authenticated','authenticated','halo-a@example.invalid'),
@@ -20,10 +20,11 @@ insert into public.meditation_sessions(id, user_id, planned_seconds) values ('00
 create function pg_temp.as(p_user text) returns void language sql as $$ select set_config('request.jwt.claim.sub', p_user, true) $$;
 
 -- Levels from the total time.
-select is(private.meditation_level(3599), 0::smallint, 'under an hour there is no level');
-select is(private.meditation_level(3600), 1::smallint, 'an hour is Phật tử');
-select is(private.meditation_level(36000), 2::smallint, 'ten hours is Sa di');
-select is(private.meditation_level(360000), 3::smallint, 'a hundred hours is Đại đức');
+-- The ladder of 0093 (it replaced 0077's three levels).
+select is(private.meditation_level(899), 0::smallint, 'under fifteen minutes there is no level');
+select is(private.meditation_level(3600), 2::smallint, 'an hour is Thiện tín');
+select is(private.meditation_level(36000), 5::smallint, 'ten hours is Sa di');
+select is(private.meditation_level(360000), 8::smallint, 'a hundred hours is Thượng tọa');
 select pg_temp.as('00000000-0000-4000-8000-000000000a01');
 select ok(not exists (select 1 from generate_series(1, 30) g, unnest(public.suggest_dharma_names()) n where substr(n, 7) = any(private.dharma_blocked())),
   'no suggestion is the name of a well-known monk');
@@ -42,26 +43,34 @@ select is((select count(distinct n) from unnest(public.suggest_dharma_names()) n
 select ok((select bool_and(n ~ '^Thích [^ ]+ [^ ]+$') from unnest(public.suggest_dharma_names()) n), 'each is "Thích" and two syllables');
 
 -- A name is made of the app's syllables, is free, and is taken once.
-select throws_ok($$ select public.take_dharma_name('Thích Abc Xyz') $$, 'P0001', 'invalid dharma name', 'a name outside the syllables is refused');
-select throws_ok($$ select public.take_dharma_name('Thích Minh Tuệ') $$, 'P0001', 'invalid dharma name', 'the name of a well-known monk is refused');
-select throws_ok($$ select public.take_dharma_name('Thích Tâm Tâm') $$, 'P0001', 'invalid dharma name', 'the same syllable twice is refused');
+-- A name of one's own since 0095: "Thích" and one to three words of letters.
+select throws_ok($$ select public.take_dharma_name('Tâm An') $$, 'P0001', 'invalid dharma name', 'a name must start with Thích');
+select throws_ok($$ select public.take_dharma_name('Thích Tâm2 An') $$, 'P0001', 'invalid dharma name', 'only letters');
+select throws_ok($$ select public.take_dharma_name('Thích A B C D') $$, 'P0001', 'invalid dharma name', 'three words at most');
+select throws_ok($$ select public.take_dharma_name('Thích Minh Tuệ') $$, 'P0001', 'dharma name not allowed', 'the name of a well-known monk is refused');
+select throws_ok($$ select public.take_dharma_name('Thích Ca') $$, 'P0001', 'dharma name not allowed', 'and the Buddha''s');
+select throws_ok($$ select public.take_dharma_name('Thích Tâm đéo') $$, 'P0001', 'dharma name not allowed', 'and a rude word');
+reset role;
+select ok(private.dharma_name_problem('Thích Tâm Tâm') is null and private.dharma_name_problem('Thích Nguyên Đức Hải') is null, 'a name the app never suggested is fine');
+set local role authenticated;
 select is(public.take_dharma_name('  Thích  Tâm   An '), 'Thích Tâm An', 'the chosen name is kept, its spaces tidied');
 select throws_ok($$ select public.take_dharma_name('Thích Minh An') $$, 'P0001', 'already named', 'a name is for good');
 select throws_ok($$ select public.suggest_dharma_names() $$, 'P0001', 'already named', 'and no more names are suggested');
 select pg_temp.as('00000000-0000-4000-8000-000000000a04');
 select throws_ok($$ select public.take_dharma_name('Thích Tâm An') $$, 'P0001', 'name taken', 'two people never share a name');
+select throws_ok($$ select public.take_dharma_name('Thích tâm an') $$, 'P0001', 'name taken', 'not even in other capitals');
 select is(public.take_dharma_name('Thích Hạnh Liên'), 'Thích Hạnh Liên', 'another free name is taken');
 
 -- My level, my name, and the way to the next level.
 select pg_temp.as('00000000-0000-4000-8000-000000000a01');
-select is((public.get_meditation_profile()->>'level')::integer, 2, 'ten hours shows as Sa di');
+select is((public.get_meditation_profile()->>'level')::integer, 5, 'ten hours shows as Sa di');
 select is(public.get_meditation_profile()->>'dharma_name', 'Thích Tâm An', 'with the chosen name');
-select is((public.get_meditation_profile()->>'next_level_seconds')::integer, 324000, 'and ninety hours to Đại đức');
+select is((public.get_meditation_profile()->>'next_level_seconds')::integer, 36000, 'and ten hours to Tỳ kheo');
 select pg_temp.as('00000000-0000-4000-8000-000000000a03');
-select is((public.get_meditation_profile()->>'next_level_seconds')::integer, 32400, 'an hour is nine hours from Sa di');
+select is((public.get_meditation_profile()->>'next_level_seconds')::integer, 3600, 'an hour is an hour from Quy y Tam bảo');
 
 -- Rooms, the board and the hall carry the level and the name.
-select is((select level from public.list_meditation_room(null) where user_id = '00000000-0000-4000-8000-000000000a04'), 3::smallint, 'the room shows the level of who sits');
+select is((select level from public.list_meditation_room(null) where user_id = '00000000-0000-4000-8000-000000000a04'), 8::smallint, 'the room shows the level of who sits');
 select is((select dharma_name from public.list_meditation_room(null) where user_id = '00000000-0000-4000-8000-000000000a04'), 'Thích Hạnh Liên', 'and their name');
 select is((select dharma_name from public.list_meditation_board('all', 'all') where user_id = '00000000-0000-4000-8000-000000000a01'), 'Thích Tâm An', 'the board shows the name');
 select is(jsonb_array_length(public.get_meditation_hall()->'sangha'), 2, 'the hall lists everyone with a name');
@@ -82,7 +91,7 @@ update public.meditation_sessions set last_beat_at = now() - interval '40 second
 set local role authenticated;
 select pg_temp.as('00000000-0000-4000-8000-000000000a02');
 select is(public.meditation_end('00000000-0000-4000-8000-000000000ab2', 'stopped') - array['credited_seconds', 'planned_seconds', 'completed', 'today_seconds', 'streak', 'rank_before', 'rank_after', 'new_badges'],
-  '{"level_before": 0, "level_after": 1, "needs_name": false}'::jsonb, 'the sit that passes an hour says so');
+  '{"level_before": 1, "level_after": 2, "needs_name": false}'::jsonb, 'the sit that passes an hour says so');
 
 select * from finish();
 rollback;

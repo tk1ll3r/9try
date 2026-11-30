@@ -23,7 +23,7 @@ export const calendarModule: FeatureModule<SupabaseCalendarRepository> = {
     : { title: event.title, kind: t("Sự kiện"), to: "/calendar", keywords: event.place ?? "" }),
   navigation: [
     // The badge counts the friends who asked to see the schedule and wait for an answer.
-    { tab: "plan", to: "/calendar", label: t("Lịch"), icon: CalendarDays, order: 10, primary: 2, badge: ScheduleBadge },
+    { tab: "plan", to: "/calendar", label: t("Lịch"), icon: CalendarDays, order: 10, badge: ScheduleBadge, primary: 2 },
     { tab: "plan", to: "/timetable", label: t("Thời khóa biểu"), icon: GraduationCap, order: 15, parent: "/calendar" },
     { tab: "plan", to: "/calendar/requests", label: t("Chia sẻ lịch"), icon: Share2, order: 16, parent: "/calendar", badge: ScheduleBadge },
   ],

@@ -13,6 +13,21 @@ export const captionLength = 80;
 
 export interface MomentRelationshipTag { userId: string; name: string; relationship: string }
 
+/** Every friend, the friends chosen, or everyone in one group (friends or not). */
+export type MomentAudience = "friends" | "selected" | "group";
+
+/** One of a group's photos, for the group's page. */
+export interface GroupMoment {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  path: string;
+  caption: string;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
 /** A photo someone posted for their friends. It is gone 24 hours after it was posted. */
 export interface Moment {
   id: string;
@@ -32,7 +47,10 @@ export interface Moment {
   height: number;
   createdAt: string;
   expiresAt: string;
-  audience: "friends" | "selected";
+  audience: MomentAudience;
+  /** The group a photo is for, when its audience is "group". */
+  groupId?: string | null;
+  groupName?: string | null;
   /** Mutual relationship the owner chose to show on this photo. */
   relationshipTag: MomentRelationshipTag | null;
   mine: boolean;
@@ -42,6 +60,12 @@ export interface Moment {
   /** For one's own photo: how many people looked, and how many reacted with what. */
   views: number;
   reactions: Partial<Record<Reaction, number>>;
+  /** Set when this row is someone sharing the photo again. The photo id is still `id`. */
+  repostId: string | null;
+  reposterId: string | null;
+  reposterName: string | null;
+  /** The signed-in person has shared this photo again, on this row or on the photo's own row. */
+  mineRepost: boolean;
 }
 
 export interface MomentViewer {
@@ -67,7 +91,7 @@ export interface ArchivedMoment {
   width: number;
   height: number;
   createdAt: string;
-  audience: "friends" | "selected";
+  audience: MomentAudience;
   relationshipTag: MomentRelationshipTag | null;
   mine: boolean;
 }
@@ -83,6 +107,8 @@ export interface MomentArchivePerson {
 }
 
 export interface MomentDraft {
+  /** Made by the caller, so trying again after a lost answer cannot post the photo twice. */
+  id?: string;
   blob: Blob;
   width: number;
   height: number;
@@ -90,6 +116,8 @@ export interface MomentDraft {
   caption: string;
   /** The friends it is for, or null for every friend. A list is never widened: an empty one is for nobody. */
   viewerIds: string[] | null;
+  /** The group it is for instead, whose chat is then told. Never together with `viewerIds`. */
+  groupId?: string | null;
   /** The accepted shared relationship to show on the photo, if the owner chooses one. */
   relationshipUserId: string | null;
   /** Activate a newly attached activity in the same transaction as posting the photo. */
@@ -109,9 +137,15 @@ export interface MomentRepository {
   /** Downloads a photo the signed-in person is allowed to see. */
   download(path: string): Promise<Blob>;
   post(draft: MomentDraft): Promise<void>;
+  /** A group's photos, newest first, for a member of it. */
+  groupPhotos(groupId: string): Promise<GroupMoment[]>;
   see(id: string): Promise<void>;
   /** One reaction per person per photo; null takes it back. */
   react(id: string, reaction: Reaction | null): Promise<void>;
+  /** Shares a friend's photo again. `id` is chosen on the device, so a retry adds nothing. */
+  repost(id: string, momentId: string): Promise<void>;
+  /** Takes the signed-in person's share of this photo off the story. */
+  unrepost(momentId: string): Promise<void>;
   /** Removes one's own photo for everyone, and its file. */
   remove(id: string): Promise<void>;
   /** For the owner of a photo: who looked at it. */
@@ -123,9 +157,20 @@ export interface MomentRepository {
 /** The photos that are not over at `now`. The server stops showing a photo at the same moment. */
 export const live = (moments: readonly Moment[], now: number) => moments.filter(moment => Date.parse(moment.expiresAt) > now);
 
+/** A photo and a share of that photo are two slides. The share's id keeps the two apart. */
+export const slideKey = (moment: Pick<Moment, "id" | "repostId">) => moment.repostId ?? moment.id;
+
+/** "Lan đã đăng lại", or "Bạn đã đăng lại" once the signed-in person has shared it. Empty when nobody has. */
+export function repostLine(moment: Pick<Moment, "repostId" | "reposterId" | "reposterName" | "mineRepost">, me: string): string {
+  const name = moment.repostId
+    ? (moment.reposterId === me ? t("Bạn") : moment.reposterName || "")
+    : moment.mineRepost ? t("Bạn") : "";
+  return name ? t("{0} đã đăng lại", name) : "";
+}
+
 /** Newest first, with an ID tie-break so equal server timestamps never shuffle between reads. */
 export function frameOrder(moments: readonly Moment[], now: number): Moment[] {
-  return live(moments, now).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+  return live(moments, now).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || slideKey(b).localeCompare(slideKey(a)));
 }
 
 export interface PersonMoments {
@@ -142,6 +187,8 @@ export interface PersonMoments {
 export function byPerson(moments: readonly Moment[], now: number): PersonMoments[] {
   const people = new Map<string, PersonMoments>();
   for (const moment of live(moments, now).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id))) {
+    // A share is its own slide on the Mode frame. It is not a second photo in the author's reel.
+    if (moment.repostId) continue;
     const person = people.get(moment.ownerId) ?? { ownerId: moment.ownerId, ownerName: moment.ownerName, ownerAvatarUrl: moment.ownerAvatarUrl, mine: moment.mine, unseen: 0, moments: [] };
     person.moments.push(moment);
     if (!moment.seen) person.unseen++;

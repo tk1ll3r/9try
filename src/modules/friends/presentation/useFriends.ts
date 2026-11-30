@@ -9,9 +9,8 @@ export const friendsKey = ["friends"] as const;
 
 export function useFriendConnections() {
   const friends = useModule(friendsModule);
-  // The list carries each friend's picture, so a screen that opens does not fetch it again within a minute.
-  // A change the user makes, and a "friends" event from the server, reload it at once.
-  return useQuery({ queryKey: [...friendsKey, "list"], queryFn: () => friends.list(), staleTime: 60_000 });
+  // The list carries each friend's profile; Realtime "friends" reloads it immediately when anything changes.
+  return useQuery({ queryKey: [...friendsKey, "list"], queryFn: () => friends.list(), staleTime: 300_000 });
 }
 
 /** Accepted friends only; empty while loading. The same list until the friends change, so what is built from it is not rebuilt on every render. */
@@ -27,12 +26,12 @@ export const sharedRelationshipsKey = [...friendsKey, "shared-relationships"] as
 
 export function useRelationshipInvites() {
   const friends = useModule(friendsModule);
-  return useQuery({ queryKey: relationshipInvitesKey, queryFn: () => friends.relationshipInvites(), staleTime: 20_000 });
+  return useQuery({ queryKey: relationshipInvitesKey, queryFn: () => friends.relationshipInvites(), staleTime: 60_000 });
 }
 
 export function useSharedRelationships() {
   const friends = useModule(friendsModule);
-  return useQuery({ queryKey: sharedRelationshipsKey, queryFn: () => friends.sharedRelationships(), staleTime: 60_000 });
+  return useQuery({ queryKey: sharedRelationshipsKey, queryFn: () => friends.sharedRelationships(), staleTime: 300_000 });
 }
 
 /** The friends the user pinned, and a way to pin or unpin one. `available` is false on a database without pins. */

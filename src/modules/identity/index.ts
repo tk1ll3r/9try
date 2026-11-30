@@ -1,5 +1,7 @@
 // The only file other features may import from this module.
-export { ProfileReminder } from "./presentation/ProfileReminder";
+import { lazyWidget } from "../../kernel/lazyRoute";
+export const ProfileReminder = lazyWidget(() => import("./presentation/ProfileReminder").then(m => m.ProfileReminder));
 export { AccountMenu } from "./presentation/AccountMenu";
-export { ProfileCardDialog } from "./presentation/ProfileCardDialog";
+export const ProfileCardDialog = lazyWidget(() => import("./presentation/ProfileCardDialog").then(m => m.ProfileCardDialog));
+export const QuickProfileSetup = lazyWidget(() => import("./presentation/QuickProfileSetup").then(m => m.QuickProfileSetup));
 export { useProfile } from "./presentation/useProfile";

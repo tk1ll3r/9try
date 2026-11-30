@@ -3,7 +3,7 @@
 -- e = d05 a friend who is then blocked, s = d06 a stranger.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(101);
 
 insert into auth.users(id, instance_id, aud, role, email)
 select ('00000000-0000-4000-8000-000000000d0' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'moment-' || n || '@example.invalid'
@@ -157,9 +157,91 @@ select pg_temp.as('00000000-0000-4000-8000-000000000d03');
 select is((select count(*) from public.list_moments()), 0::bigint, 'so no friend sees it');
 reset role;
 
+-- Sharing a friend's photo again on the Mode story. The author gets one note that opens the photo.
+select pg_temp.upload('00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-0000000000f6');
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d01');
+select lives_ok($$select public.post_moment('00000000-0000-4000-8000-0000000000f6', 1080, 1350, null, 'Đăng lại được')$$, 'a photo friends may share again');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b0', '00000000-0000-4000-8000-0000000000f6')$$, 'P0001', 'cannot repost', 'the author cannot repost their own photo');
+select pg_temp.as('00000000-0000-4000-8000-000000000d06');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f6')$$, 'P0001', 'photo not found', 'a stranger cannot repost a photo');
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f5')$$, 'P0001', 'photo not found', 'a photo for chosen people cannot be reposted by anyone else');
+select throws_ok($$select * from public.moment_reposts$$, '42501', null, 'nobody reads the repost table itself');
+reset role;
+select set_config('test.notes', (select count(*)::text from public.notifications), true);
+delete from realtime.messages;
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select lives_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f6')$$, 'a friend reposts');
+select lives_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f6')$$, 'reposting it again after a lost answer is no error');
+select lives_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000f6')$$, 'posting the same one under another id adds nothing');
+reset role;
+update public.moment_reposts set created_at = created_at + interval '1 second' where id = '00000000-0000-4000-8000-0000000000b1';
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select is((select count(*)::text || ' ' || coalesce(max(reposter_name), '') from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f6'), '2 Bình', 'the friend sees the photo and their repost');
+select is((select repost_id is not null from (select * from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f6' order by created_at desc limit 1) newest), true, 'the repost is the newer line');
+select is((select mine_repost from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f6' and repost_id is null), true, 'the photo itself remembers that this person reposted it');
+select is((select bool_and(shared.expires_at = original.expires_at) from public.list_moments() shared join public.list_moments() original on original.id = shared.id and original.repost_id is null where shared.id = '00000000-0000-4000-8000-0000000000f6' and shared.repost_id is not null), true, 'a repost ends when the photo ends');
+select pg_temp.as('00000000-0000-4000-8000-000000000d01');
+select is((select count(*)::text || ' ' || coalesce(max(reposter_name), '') from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f6' and repost_id is not null), '1 Bình', 'the author sees that repost on their story');
+select pg_temp.as('00000000-0000-4000-8000-000000000d03');
+select is((select count(*)::text || ' ' || count(*) filter (where repost_id is not null)::text from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f6'), '1 0', 'a friend of the author who is not a friend of the reposter does not see the repost');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f6')$$, 'P0001', 'photo not found', 'someone else cannot take the repost id');
+reset role;
+select is((select count(*) from public.notifications where category = 'moment_repost' and user_id = '00000000-0000-4000-8000-000000000d01' and title = 'Bình đã đăng lại ảnh của bạn' and action_path = '/moments/00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-0000000000f6'), 1::bigint, 'the author gets one note that opens the photo');
+select is((select count(*) from public.notifications where category = 'moment_repost' and user_id <> '00000000-0000-4000-8000-000000000d01'), 0::bigint, 'nobody else gets that note');
+select is((select count(*) from public.notifications), current_setting('test.notes')::bigint + 1, 'the repost adds that one note and no other');
+select is((select count(*) from realtime.messages where topic = 'user:00000000-0000-4000-8000-000000000d01' and event = 'notifications') > 0, true, 'the author''s bell was told');
+select is((select count(*) from realtime.messages where topic = 'user:00000000-0000-4000-8000-000000000d01' and event = 'moments') > 0, true, 'the author''s screen was told');
+select is((select count(*) from realtime.messages where topic = 'user:00000000-0000-4000-8000-000000000d03' and event = 'moments'), 0::bigint, 'a friend who cannot see the repost was not told');
+update public.moments set expires_at = now() - interval '1 minute' where id = '00000000-0000-4000-8000-0000000000f6';
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select is((select count(*) from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f6'), 0::bigint, 'an ended photo and its repost leave the story');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b4', '00000000-0000-4000-8000-0000000000f6')$$, 'P0001', 'photo not found', 'an ended photo cannot be shared again');
+select lives_ok($$select public.unrepost_moment('00000000-0000-4000-8000-0000000000f6')$$, 'the repost comes off');
+reset role;
+select is((select count(*) from public.moment_reposts where moment_id = '00000000-0000-4000-8000-0000000000f6'), 0::bigint, 'and the row is gone');
+select is((select count(*) from public.notifications where dedupe_key like 'momentrepost:00000000-0000-4000-8000-0000000000f6:%'), 0::bigint, 'and the note leaves the bell');
+select pg_temp.upload('00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-0000000000f9');
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d01');
+select lives_ok($$select public.post_moment('00000000-0000-4000-8000-0000000000f9', 1080, 810, null, '', array['00000000-0000-4000-8000-000000000d03']::uuid[])$$, 'a photo for one chosen friend');
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-0000000000f9')$$, 'P0001', 'photo not found', 'a friend the photo was not for cannot repost it');
+select pg_temp.as('00000000-0000-4000-8000-000000000d03');
+select lives_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000f9')$$, 'the chosen friend reposts it');
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select is((select count(*) from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f9'), 0::bigint, 'reposting it does not show the photo to anyone new');
+select pg_temp.as('00000000-0000-4000-8000-000000000d01');
+select is((select reposter_id from public.list_moments() where id = '00000000-0000-4000-8000-0000000000f9' and repost_id is not null), '00000000-0000-4000-8000-000000000d03'::uuid, 'the author sees that chosen friend''s repost');
+select is(public.delete_moment('00000000-0000-4000-8000-0000000000f9'), '00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-0000000000f9.jpg', 'deleting the photo gives back its file');
+reset role;
+select is((select count(*) from public.moment_reposts where moment_id = '00000000-0000-4000-8000-0000000000f9'), 0::bigint, 'and drops the repost with it');
+select is((select count(*) from public.notifications where dedupe_key like 'momentrepost:00000000-0000-4000-8000-0000000000f9:%'), 0::bigint, 'and drops the note with it');
+select pg_temp.upload('00000000-0000-4000-8000-000000000d01', '00000000-0000-4000-8000-0000000000f8');
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d01');
+select lives_ok($$select public.post_moment('00000000-0000-4000-8000-0000000000f8', 1080, 1080)$$, 'one more photo, for the rate check');
+reset role;
+delete from public.moment_reposts;
+insert into public.moments(id, owner_id, path, width, height)
+select gen_random_uuid(), '00000000-0000-4000-8000-000000000d01', 'rate/' || n, 8, 8 from generate_series(1, 30) n;
+insert into public.moment_reposts(id, user_id, moment_id)
+select gen_random_uuid(), '00000000-0000-4000-8000-000000000d02', m.id from public.moments m where m.path like 'rate/%';
+set local role authenticated;
+select pg_temp.as('00000000-0000-4000-8000-000000000d02');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b6', '00000000-0000-4000-8000-0000000000f8')$$, 'P0001', 'too many reposts', 'thirty shares in a day is the limit');
+reset role;
+select is((select count(*) from public.moment_reposts where user_id = '00000000-0000-4000-8000-000000000d02'), 30::bigint, 'the refused share is not kept');
+
 set local role anon;
 select throws_ok($$select public.list_moments()$$, '42501', null, 'an anonymous visitor cannot call any of it');
 select throws_ok($$select * from public.list_moment_archive_people()$$, '42501', null, 'an anonymous visitor cannot list archive albums');
+select throws_ok($$select public.repost_moment('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f8')$$, '42501', null, 'an anonymous visitor cannot repost a photo');
+select throws_ok($$select public.unrepost_moment('00000000-0000-4000-8000-0000000000f8')$$, '42501', null, 'an anonymous visitor cannot take a repost off');
 reset role;
 select * from finish();
 rollback;

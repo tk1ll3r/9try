@@ -41,7 +41,7 @@ export function layoutRelationshipGraph(
   const columns = width >= 960 ? 4 : width >= 640 ? 3 : width >= 300 ? 2 : 1;
   const rows = Math.max(1, Math.ceil(friends.length / columns));
   const cellWidth = width / columns;
-  const nodeWidth = Math.max(128, Math.min(248, cellWidth - 12));
+  const nodeWidth = Math.max(124, Math.min(248, cellWidth - 16));
   const self = { x: width / 2, y: 52 };
   const nodes = friends.map((friend, index) => ({
     ...friend,

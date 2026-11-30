@@ -1,0 +1,145 @@
+{
+  "recorded_at": "2026-11-24T18:41:53.107Z",
+  "target": "https://9try.gnouht.space",
+  "edge_colo": "SIN",
+  "t6_gateway_attestation_before_after": {
+    "before": {
+      "gateway_overview_status": 200,
+      "gateway_overview_ms": 787,
+      "attestation_mode": "off",
+      "external_direct_rpc_no_header_status": 200,
+      "external_direct_rpc_no_header_ms": 311.2,
+      "external_direct_rpc_returned_events_count": 227,
+      "bypass_succeeded": true
+    },
+    "after": {
+      "gateway_overview_status": 200,
+      "gateway_overview_ms": 1330.9,
+      "attestation_mode": "enforced",
+      "external_direct_rpc_missing_header": {
+        "status": 403,
+        "ms": 131.2,
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      "external_direct_rpc_forged_mac": {
+        "status": 403,
+        "ms": 101.8,
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      "external_direct_rpc_stale_timestamp": {
+        "status": 403,
+        "ms": 117.6,
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      "external_direct_rpc_wrong_function_mac": {
+        "status": 403,
+        "ms": 393.2,
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing"
+      },
+      "all_4_bypass_vectors_blocked": true
+    }
+  },
+  "post_hardening_siem_and_audit": {
+    "sweep1_status": 200,
+    "sweep1_found": 4,
+    "sweep1_inserted": 4,
+    "sweep1_matched_rules": [
+      "H1",
+      "H11",
+      "H12",
+      "H13"
+    ],
+    "sweep2_inserted_duplicates": 0,
+    "closed_qa_detections": 27,
+    "seal_status": 200,
+    "sealed_batches_count": 1,
+    "offline_merkle_audit": {
+      "batch_id": "0291a958-1e18-4d1d-8d05-ceca7ae0c329",
+      "from_event_id": 209,
+      "to_event_id": 235,
+      "event_count": 27,
+      "kid": "audit-es256-20261119095721",
+      "online_batch_verify_ok": true,
+      "public_audit_keys_has_private_d": false,
+      "signature_verified_offline": true,
+      "range_matches_claims": true,
+      "recomputed_rfc6962_root_matches": true,
+      "head_hash_matches": true
+    },
+    "full_chain_verify": {
+      "status": 200,
+      "ms": 381.7,
+      "ok": true,
+      "checked": 237,
+      "head_event_id": 237,
+      "first_bad_event_id": null
+    }
+  },
+  "cleanup": {
+    "admin_role_revoked_status": 204,
+    "qa_account_banned_status": 200,
+    "production_gateway_attestation_left_enabled": true
+  },
+  "part2_recorded_at": "2026-11-25T02:28:05.017Z",
+  "live_external_compliance_checks": {
+    "attestation_verified_enforced": true,
+    "t1_bearer_without_dpop": {
+      "status": 401,
+      "error": "admin_token_required",
+      "reason": null,
+      "ms": 290.9
+    },
+    "t1_mismatched_client_key": {
+      "status": 401,
+      "error": "dpop_key_mismatch",
+      "reason": null,
+      "ms": 109.3
+    },
+    "t2_alg_none": {
+      "status": 401,
+      "error": "admin_token_invalid",
+      "reason": "algorithm_not_allowed",
+      "ms": 600.7
+    },
+    "t2_hs256_alg_mismatch": {
+      "status": 401,
+      "error": "admin_token_invalid",
+      "reason": "algorithm_not_allowed",
+      "ms": 101.7
+    },
+    "t4_jti_first_use": {
+      "status": 200,
+      "ms": 503.8
+    },
+    "t4_jti_duplicate_use": {
+      "status": 401,
+      "error": "dpop_replayed",
+      "reason": null,
+      "ms": 211.9
+    }
+  },
+  "t8_bounded_live_resilience": {
+    "total_invalid_sent": 111,
+    "pre_lock_401_count": 61,
+    "post_lock_429_count": 50,
+    "first_429_at_request": 62,
+    "first_429_trace": "[{\"step\":\"guard\",\"result\":\"fail\",\"ms\":45,\"reason\":\"blocked\"}]",
+    "retry_after_s": "60",
+    "pre_lock_p50_ms": 106.2,
+    "pre_lock_p95_ms": 212.4,
+    "post_lock_p50_ms": 102.1,
+    "post_lock_p95_ms": 114.9,
+    "signature_checks_avoided_pct": 45,
+    "valid_admin_calls_during_active_lock": {
+      "sent": 10,
+      "ok_200": 10,
+      "p50_ms": 520.7,
+      "p95_ms": 911.9
+    },
+    "testbed_unblock_status": 200
+  }
+}

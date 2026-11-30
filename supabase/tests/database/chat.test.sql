@@ -2,7 +2,7 @@
 -- a = 901, b = 902 (friend of a), c = 903 (stranger), d = 904 (in a's group, not a friend).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 insert into auth.users(id, instance_id, aud, role, email)
 values
@@ -30,16 +30,16 @@ select is(public.open_direct_conversation('00000000-0000-4000-8000-000000000902'
 select public.send_message('00000000-0000-4000-8000-0000000009e1',current_setting('test.direct')::uuid,' Chào ');
 select public.send_message('00000000-0000-4000-8000-0000000009e1',current_setting('test.direct')::uuid,'Chào');
 select public.send_message('00000000-0000-4000-8000-0000000009e2',current_setting('test.direct')::uuid,'Đi cà phê không?');
-select is((select unread_count from public.list_conversations()),0,'the sender has nothing unread');
+select is((select unread_count from public.list_conversations() where kind <> 'public'),0,'the sender has nothing unread');
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000902',true);
 select is((select count(*) from public.list_messages(current_setting('test.direct')::uuid)),2::bigint,'sending the same id twice stores one message');
 select is((select body from public.list_messages(current_setting('test.direct')::uuid) order by created_at limit 1),'Chào','the text is trimmed');
-select is((select unread_count from public.list_conversations()),2,'the recipient sees two unread messages');
-select is((select title from public.list_conversations()),'An','a direct conversation is titled with the other person');
+select is((select unread_count from public.list_conversations() where kind <> 'public'),2,'the recipient sees two unread messages');
+select is((select title from public.list_conversations() where kind <> 'public'),'An','a direct conversation is titled with the other person');
 reset role;
 select is((select count(*) from public.notifications where user_id='00000000-0000-4000-8000-000000000902' and category='chat_message'),1::bigint,'two messages make one notification');
-select is((select body from public.notifications where user_id='00000000-0000-4000-8000-000000000902' and category='chat_message'),'','the notification carries no message text');
+select is((select body from public.notifications where user_id='00000000-0000-4000-8000-000000000902' and category='chat_message'),'Đi cà phê không?','the notification says what the newest message says (0107; a private preview hides it on the lock screen)');
 select is((select count(*) from realtime.messages where event='chat' and topic='user:00000000-0000-4000-8000-000000000902'),2::bigint,'the recipient gets a realtime event per message');
 
 -- Read in the inbox without opening the conversation, and pushed already: the next message is told again.
@@ -55,9 +55,11 @@ select is((select status from public.reminders where user_id='00000000-0000-4000
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000902',true);
 select public.mark_conversation_read(current_setting('test.direct')::uuid);
-select is((select unread_count from public.list_conversations()),0,'reading clears the unread count');
+select is((select unread_count from public.list_conversations() where kind <> 'public'),0,'reading clears the unread count');
 reset role;
 select is((select count(*) from public.notifications where user_id='00000000-0000-4000-8000-000000000902' and category='chat_message'),0::bigint,'reading removes the notification');
+select is((select count(*) from realtime.messages where event='chat-read' and topic='user:00000000-0000-4000-8000-000000000902'),1::bigint,'reading tells the reader''s other screens with chat-read (0110)');
+select is((select count(*) from realtime.messages where event='chat' and topic='user:00000000-0000-4000-8000-000000000902'),3::bigint,'and not with chat: still one per message, three of them');
 
 -- Other people have no access.
 set local role authenticated;
@@ -72,7 +74,7 @@ select public.remove_friend('00000000-0000-4000-8000-000000000902');
 select throws_ok($$ select public.send_message('00000000-0000-4000-8000-0000000009e4',current_setting('test.direct')::uuid,'x') $$,'P0001','conversation closed','nothing can be sent after the friendship ends');
 select is((select count(*) from public.list_messages(current_setting('test.direct')::uuid)),3::bigint,'the history stays readable');
 select public.block_user('00000000-0000-4000-8000-000000000902');
-select is((select count(*) from public.list_conversations()),0::bigint,'a block hides the conversation');
+select is((select count(*) from public.list_conversations() where kind <> 'public'),0::bigint,'a block hides the conversation');
 
 -- Group conversations follow group membership.
 select set_config('test.group',public.open_group_conversation('00000000-0000-4000-8000-0000000009a1')::text,true);

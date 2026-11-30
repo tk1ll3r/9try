@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Archive, ArrowLeft, Copy, Crown, Link2, LogOut, MessageCircle, Share2, ShieldCheck, UserMinus } from "lucide-react";
-import { useState } from "react";
+import { Archive, ArrowLeft, Copy, Crown, Link2, LogOut, MessageCircle, Pencil, Share2, ShieldCheck, UserMinus, UserPlus, UsersRound } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
 import { useModule, useUserId } from "../../../kernel/session";
@@ -12,13 +12,16 @@ import { Avatar } from "../../../kernel/ui/Avatar";
 import { useConfirm } from "../../../kernel/ui/Confirm";
 import { MoreMenu } from "../../../kernel/ui/MoreMenu";
 import { GroupBookLink } from "../../expenses";
+import { GroupPhotos } from "../../moments";
+import { GroupBadgePill, GroupBadgeProgressCard } from "./GroupBadge";
+import { AddMembersDialog, EditGroupDialog, EditGroupProfileDialog } from "./GroupDialogs";
 import { Membership } from "../domain/Group";
 import { groupsModule } from "../groups.module";
 import { roleLabel } from "./GroupsPage";
 import { groupsKey, useMyGroups } from "./useGroups";
 import { locale, t } from "../../../kernel/i18n";
 
-/** One group: its members, invite links, what the user shares with it, and leaving or archiving. */
+/** One group: its avatar & badge, its photos, its members (added by name or by a link), what the user shares with it, and leaving or archiving. */
 export function GroupPage() {
   const { groupId = "" } = useParams();
   const userId = useUserId();
@@ -35,8 +38,16 @@ export function GroupPage() {
   const [inviteUrl, setInviteUrl] = useState("");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const memberIds = useMemo(() => new Set((members.data ?? []).map(member => member.userId)), [members.data]);
   const problem = error || (members.isError ? errorMessage(members.error, t("Không thể tải nhóm.")) : "");
-  const shown = (members.data ?? []).filter(member => !search.trim() || matchesSearch(`${member.displayName} ${member.username ?? ""}`, search.trim()));
+  const shown = useMemo(() => {
+    const query = search.trim();
+    const list = members.data ?? [];
+    return query ? list.filter(member => matchesSearch(`${member.displayName} ${member.username ?? ""}`, query)) : list;
+  }, [members.data, search]);
 
   function act(job: () => Promise<unknown>, success = "", after?: () => void) {
     setMessage("");
@@ -52,23 +63,48 @@ export function GroupPage() {
     <div className="space-y-5">
       <header>
         <Link to="/groups" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--muted)]"><ArrowLeft size={16} /> {t("Quay lại nhóm")}</Link>
-        <h1 className="text-4xl font-black tracking-[-.045em]">{group?.name ?? t("Nhóm")}</h1>
-        {group?.description && <p className="mt-2 text-[var(--muted)]">{group.description}</p>}
+        <div className="flex items-start gap-3">
+          {group?.avatarUrl
+            ? <Avatar name={group.name} src={group.avatarUrl} className="size-16 shrink-0 bg-[var(--ink)] text-2xl font-black text-[var(--paper)]" />
+            : <span className="grid size-16 shrink-0 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--soft)] text-[var(--ink)]"><UsersRound size={28} /></span>}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 break-words text-3xl font-black tracking-[-.04em] sm:text-4xl">{group?.name ?? t("Nhóm")}</h1>
+              <GroupBadgePill tier={group?.badgeTier} />
+            </div>
+            {group?.description && <p className="mt-1.5 text-[var(--muted)]">{group.description}</p>}
+          </div>
+          {me.isAdmin && group && <Button id="edit-group" variant="ghost" aria-label={t("Sửa tên, ảnh và mô tả nhóm")} onClick={() => setEditing(true)}><Pencil size={17} /></Button>}
+          {!me.isAdmin && me.canEditProfile && group && <Button id="edit-group-profile" variant="ghost" aria-label={t("Đổi tên và ảnh nhóm")} onClick={() => setEditingProfile(true)}><Pencil size={17} /></Button>}
+        </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Link to={`/chat/group/${groupId}`} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[var(--lime)] px-4 text-sm font-semibold text-[var(--ink)]"><MessageCircle size={17} /> {t("Trò chuyện nhóm")}</Link>
+          <Link to={`/chat/group/${groupId}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--lime)] px-4 text-sm font-semibold text-[#160f14]"><MessageCircle size={17} /> {t("Trò chuyện nhóm")}</Link>
           <GroupBookLink groupId={groupId} />
         </div>
       </header>
 
-      {problem && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{problem} <Button variant="ghost" disabled={members.isFetching} onClick={() => void members.refetch()}>{t("Thử tải lại")}</Button></div>}
-      {message && <div role="status" className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{message}</div>}
+      {problem && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{problem}</span> <Button variant="ghost" disabled={members.isFetching} onClick={() => void members.refetch()}>{t("Thử tải lại")}</Button></div>}
+      {message && <div role="status" className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 text-sm font-semibold">{message}</div>}
 
-      <Card title={t("Thành viên · {0}", members.data?.length ?? 0)}>
-        {members.isPending && <p role="status">{t("Đang tải thành viên…")}</p>}
+      {group && <GroupBadgeProgressCard group={group} />}
+
+      <GroupPhotos groupId={groupId} />
+
+      <Card title={t("Thành viên · {0}", members.data?.length ?? 0)}
+        action={me.isAdmin ? <Button id="add-group-members" variant="secondary" onClick={() => setAdding(true)}><UserPlus size={17} /> {t("Thêm")}</Button> : undefined}>
+        {members.isPending && <div role="status" aria-label={t("Đang tải thành viên…")} className="space-y-2">
+          {[0, 1, 2].map(index => <div key={index} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3">
+            <span aria-hidden className="skeleton size-11 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <span aria-hidden className="skeleton block h-4 w-2/5 rounded-lg" />
+              <span aria-hidden className="skeleton block h-3 w-1/3 rounded-lg" />
+            </div>
+          </div>)}
+        </div>}
         <div className="space-y-2">
           {(members.data?.length ?? 0) > 8 && <input type="search" className="field mb-1 w-full" aria-label={t("Tìm thành viên")} placeholder={t("Tìm thành viên…")} value={search} onChange={event => setSearch(event.target.value)} />}
           {shown.map((member) => (
-            <div key={member.userId} className="flex items-center gap-3 rounded-2xl bg-[var(--soft)] p-3">
+            <div key={member.userId} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3">
               <Avatar name={member.displayName} src={member.avatarUrl} className="size-11 shrink-0 bg-[var(--ink)] font-bold text-[var(--paper)]" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{member.displayName}{member.userId === userId ? t(" · Bạn") : ""}</p>
@@ -109,12 +145,13 @@ export function GroupPage() {
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input className="field min-w-0 flex-1" aria-label={t("Liên kết mời")} readOnly value={inviteUrl} onFocus={e => e.target.select()} />
               <Button variant="secondary" onClick={() => void copyInvite()}><Copy size={17} /> {t("Sao chép")}</Button>
+              {"share" in navigator && <Button variant="ghost" onClick={() => void navigator.share({ title: "Gnouht Together", text: t("Vào nhóm của mình trên Gnouht Together nhé:"), url: inviteUrl }).catch(() => undefined)}><Share2 size={17} /> {t("Gửi qua ứng dụng")}</Button>}
             </div>
           )}
           {(invites.data?.length ?? 0) > 0 && (
             <ul className="mt-4 space-y-2">
               {invites.data!.map(invite => (
-                <li key={invite.id} className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--soft)] p-3 text-sm">
+                <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3 text-sm">
                   <span>{t("Còn {0} lượt · hết hạn {1}", invite.usesLeft, new Date(invite.expiresAt).toLocaleString(locale))}</span>
                   <Button variant="ghost" className="shrink-0" disabled={pending} onClick={() => act(() => groups.revokeInvite(invite.id), t("Đã thu hồi liên kết."))}>{t("Thu hồi")}</Button>
                 </li>
@@ -133,6 +170,13 @@ export function GroupPage() {
           </Button>
         </div>
       </Card>
+
+      {me.isAdmin && <AddMembersDialog groupId={groupId} open={adding} onOpenChange={setAdding} memberIds={memberIds}
+        onAdded={count => setMessage(count ? t("Đã thêm {0} người vào nhóm.", count) : t("Những người này đã ở trong nhóm."))} />}
+      {me.isAdmin && group && <EditGroupDialog group={group} open={editing} onOpenChange={setEditing} onSaved={() => setMessage(t("Đã lưu thông tin nhóm."))} />}
+      {!me.isAdmin && me.canEditProfile && group && (
+        <EditGroupProfileDialog groupId={group.id} initialName={group.name} initialAvatarUrl={group.avatarUrl} open={editingProfile} onOpenChange={setEditingProfile} onSaved={() => setMessage(t("Đã cập nhật tên và ảnh nhóm."))} />
+      )}
 
       <Card title={t("Rời hoặc lưu trữ")}>
         <div className="flex flex-wrap gap-3">

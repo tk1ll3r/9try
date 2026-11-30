@@ -68,6 +68,8 @@ export interface ProfileRepository {
   usernameAvailable(username: string): Promise<boolean>;
   /** A friend's card, or null when this person is not a friend. */
   card(userId: string): Promise<ProfileCard | null>;
+  /** Makes the small copy of the profile picture that notifications show, when there is a picture and no copy yet. */
+  ensureAvatarThumb(): Promise<void>;
   /** Everything the app stores about the user, as JSON. */
   exportData(): Promise<unknown>;
   deleteAccount(): Promise<void>;

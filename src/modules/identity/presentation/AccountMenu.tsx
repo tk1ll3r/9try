@@ -27,7 +27,7 @@ export function AccountMenu({ items, cryptoWorkspace, active }: { items: readonl
   // Before the profile has a name: the one the account came with, then the part of the email before "@".
   const given = auth.user?.user_metadata?.full_name;
   const name = profile.data?.displayName || (typeof given === "string" && given.trim()) || email.split("@")[0] || t("Bạn");
-  const initial = <Avatar name={name} src={profile.data?.avatarUrl} className="size-full bg-[var(--lime)] font-black text-[var(--ink)]" />;
+  const initial = <Avatar name={name} src={profile.data?.avatarUrl} className="size-full bg-[var(--lime)] font-black text-[#160f14]" />;
 
   return <Popover label={t("Tài khoản và cài đặt")} trigger={initial} panelClassName="w-72 max-w-[calc(100vw-2rem)]"
     triggerClassName={`block size-11 rounded-full ${active ? "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--paper)]" : ""}`}>
@@ -42,8 +42,8 @@ export function AccountMenu({ items, cryptoWorkspace, active }: { items: readonl
     {cryptoWorkspace && <div className="mt-1 border-t border-[var(--border)] pt-2">
       <p className="px-2.5 pb-1 text-xs font-bold text-[var(--muted)]">{t("Không gian quản trị")}</p>
       <Link to={cryptoWorkspace.to} state={{ returnTo: pathname }} {...warmHandlers(routes, cryptoWorkspace.to)}
-        className="flex min-h-12 items-center gap-2 rounded-xl bg-violet-500/10 px-3 text-sm font-semibold text-violet-800 transition hover:bg-violet-500/15 dark:text-violet-200">
-        <cryptoWorkspace.icon size={18} /> <span>{t("Chuyển sang CryptoTrust")}<small className="block text-xs font-medium text-[var(--muted)]">CryptoTrust Admin · Topic 09</small></span>
+        className="pressable flex min-h-12 items-center gap-2 rounded-xl border-2 border-[var(--ops-line)] bg-[var(--ops-bg)] px-3 text-sm font-semibold text-[var(--ops-ink)] transition-colors hover:bg-[var(--ops-card)]">
+        <cryptoWorkspace.icon size={18} /> <span>{t("Chuyển sang CryptoTrust")}<small className="block text-xs font-medium text-[var(--ops-muted)]">CryptoTrust Admin · Topic 09</small></span>
       </Link>
     </div>}
     {/* Trying the looks one after the other should not close the menu. */}

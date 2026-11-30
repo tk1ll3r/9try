@@ -30,10 +30,11 @@ if (!/^[a-z0-9]{20}$/.test(projectRef ?? "")) {
 
 // The browser needs this public key. Read it from the linked project at deploy time so a local
 // .env.local can never point the production build at localhost. Keep it in memory and off logs.
-const keyOutput = await run("npx", ["--yes", "supabase@2.120.0", "projects", "api-keys", "--project-ref", projectRef, "--output", "json"], { capture: true });
+const keyOutput = await run("npx", ["--no-install", "supabase", "projects", "api-keys", `--remote=${projectRef}`, "--output", "json"], { capture: true });
 let publishableKey;
 try {
-  publishableKey = JSON.parse(keyOutput).find(item => item.type === "publishable")?.api_key;
+  const start = keyOutput.search(/[\[{]/);
+  publishableKey = JSON.parse(start >= 0 ? keyOutput.slice(start) : keyOutput).find(item => item.type === "publishable")?.api_key;
 } catch { /* Report a generic configuration error below. */ }
 if (!publishableKey) throw new Error("Supabase did not return a publishable API key for the linked project.");
 

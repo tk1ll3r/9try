@@ -47,7 +47,22 @@ async function photoServer(page: Page, start: Row[]) {
       const filtered = state.moments.filter(item => !body.p_owner_id || item.owner_id === body.p_owner_id);
       return route.fulfill({ json: filtered.slice(0, Number(body.p_limit ?? 30)) });
     }
-    if (["post_moment", "see_moment", "react_to_moment", "delete_moment", "set_my_activity_mode", "create_my_custom_activity_mode"].includes(name)) state.calls.push({ name, body });
+    if (["post_moment", "see_moment", "react_to_moment", "delete_moment", "set_my_activity_mode", "create_my_custom_activity_mode", "repost_moment", "unrepost_moment"].includes(name)) state.calls.push({ name, body });
+    if (name === "repost_moment" || name === "unrepost_moment") {
+      const momentId = String(body.p_moment_id ?? "");
+      if (name === "repost_moment") {
+        const target = state.moments.find(moment => moment.id === momentId && !moment.repost_id);
+        const already = state.moments.some(moment => moment.id === momentId && moment.repost_id && moment.reposter_id === user.id);
+        if (target && target.owner_id !== user.id && !already) {
+          for (const moment of state.moments) if (moment.id === momentId) moment.mine_repost = true;
+          state.moments.push({ ...target, repost_id: body.p_id, reposter_id: user.id, reposter_name: "Vy", mine_repost: true, created_at: new Date().toISOString(), seen: true });
+        }
+      } else {
+        state.moments = state.moments.filter(moment => !(moment.id === momentId && moment.repost_id && moment.reposter_id === user.id));
+        for (const moment of state.moments) if (moment.id === momentId) moment.mine_repost = false;
+      }
+      return route.fulfill({ json: null });
+    }
     if (name === "create_my_custom_activity_mode") {
       const mode = `custom_${String(body.p_id).replaceAll("-", "")}`;
       const custom = { mode, label: body.p_label, icon: body.p_icon, color: body.p_color };
@@ -139,7 +154,8 @@ test("photos on a phone: friends' photos in a frame on Mode, turned by the edges
   const frame = page.getByRole("region", { name: "Khoảnh khắc" });
   await expect(frame.getByRole("img", { name: "Ảnh của Kha: Quán mới gần trường" })).toBeVisible();
   await expect(frame.getByText("12 phút trước")).toBeVisible();
-  await expect(frame.getByText("Cà phê")).toBeVisible();
+  // The photo's mode, on the photo; the person's own mode is in the stage's foot below.
+  await expect(frame.getByText("Cà phê").first()).toBeVisible();
   await expect(frame.getByText("Ảnh 1/3 trong story 24 giờ.")).toBeVisible();
   // One request signs the photo on screen and the ones a swipe or a tap can reach next.
   expect(server.signed).toBe(1);
@@ -168,7 +184,9 @@ test("photos on a phone: friends' photos in a frame on Mode, turned by the edges
   await expect(dialog.getByText("Mode này sẽ được bật cho bạn khi đăng ảnh.")).toBeVisible();
   await fits(page);
   await dialog.getByRole("button", { name: "Đăng", exact: true }).click();
+  // The form closes at once; the photo goes up in the background, with a pill that says how it went.
   await expect(dialog).toBeHidden();
+  await expect(page.getByText("Đã đăng ảnh")).toBeVisible();
 
   const sent = await page.evaluate(() => (window as unknown as { uploads: { size: number; type: string; start: number[]; exif: boolean; secret: boolean }[] }).uploads);
   expect(["image/jpeg", "image/webp"]).toContain(sent[0].type);
@@ -204,6 +222,8 @@ test("one person's photos: a reaction, a reply that opens the chat with the phot
   await page.keyboard.press("ArrowLeft");
   await expect(khas.getByText(/ảnh 1\/2$/)).toBeVisible();
   await fits(page);
+  await expect(khas.getByRole("button", { name: "Đăng lại", exact: true })).toHaveCount(0);
+  await fits(page);
 
   await page.goto(`/moments/${kha}`);
   await page.getByRole("link", { name: "Trả lời" }).click();
@@ -216,11 +236,12 @@ test("one person's photos: a reaction, a reply that opens the chat with the phot
   await page.goto(`/moments/${user.id}`);
   const mine = page.getByRole("article", { name: "Ảnh của Bạn" });
   await expect(mine.getByText("Ảnh này hiện với mọi bạn bè của bạn.")).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Đăng lại", exact: true })).toHaveCount(0);
   await mine.getByRole("button", { name: "1 người đã xem" }).click();
   await expect(mine.getByRole("listitem").filter({ hasText: "Kha" })).toContainText("2 phút trước");
   await mine.getByRole("button", { name: "Xóa ảnh" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Xóa ảnh" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
   expect(server.calls.find(call => call.name === "delete_moment")!.body).toEqual({ p_id: "p-mine" });
   expect(server.removed).toEqual([`${user.id}/p-mine.jpg`]);
 });
@@ -268,7 +289,7 @@ test("custom modes can be created in Mode and activated while posting a photo", 
   await expect(page.getByRole("status").filter({ hasText: "Đi dạo" })).toBeVisible();
   expect(server.calls.find(call => call.name === "set_my_activity_mode")?.body.p_mode).toMatch(/^custom_[0-9a-f]{32}$/);
 
-  await page.getByRole("button", { name: "Chụp khoảnh khắc" }).click();
+  await page.getByRole("region", { name: "Khoảnh khắc" }).getByRole("button", { name: "Đăng ảnh" }).click();
   const composer = page.getByRole("dialog", { name: "Đăng ảnh" });
   await composer.getByLabel("Chọn ảnh có sẵn").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: pixel });
   await expect(composer.getByRole("img", { name: "Ảnh sắp đăng" })).toBeVisible();
@@ -279,6 +300,7 @@ test("custom modes can be created in Mode and activated while posting a photo", 
   await expect(composer.getByRole("button", { name: "Đọc sách" })).toHaveAttribute("aria-pressed", "true");
   await composer.getByRole("button", { name: "Đăng", exact: true }).click();
   await expect(composer).toBeHidden();
+  await expect.poll(() => server.calls.some(call => call.name === "post_moment")).toBe(true);
   const posted = server.calls.filter(call => call.name === "post_moment").at(-1)!.body;
   expect(posted).toMatchObject({ p_activate_mode: true, p_mode_minutes: 120 });
   expect(posted.p_mode).toMatch(/^custom_[0-9a-f]{32}$/);
@@ -294,23 +316,28 @@ test("a story can show an accepted relationship and includes that friend in a se
   const dialog = page.getByRole("dialog", { name: "Đăng ảnh" });
   await dialog.getByLabel("Chọn ảnh có sẵn").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: pixel });
   await expect(dialog.getByRole("img", { name: "Ảnh sắp đăng" })).toBeVisible();
+  // The relationship label is folded away until asked for.
+  await dialog.getByText("Hiện quan hệ trên ảnh (không bắt buộc)").click();
   await dialog.getByRole("button", { name: "Tình yêu · Kha" }).click();
   await dialog.getByRole("button", { name: "Chỉ những người tôi chọn" }).click();
   await expect(dialog.getByRole("checkbox", { name: "Kha" })).toBeChecked();
   await dialog.getByRole("button", { name: "Đăng", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await expect.poll(() => server.calls.some(call => call.name === "post_moment")).toBe(true);
   const posted = server.calls.find(call => call.name === "post_moment")!.body;
   expect(posted).toMatchObject({ p_relationship_user_id: kha, p_viewer_ids: [kha] });
   await expect(frame.getByText("Tình yêu · Kha")).toBeVisible();
 });
 
-test("without photos the frame is one line with a camera, and the privacy screen says nothing is showing", async ({ page }) => {
+test("without photos the stage invites a photo with a camera above the person's mode, and the privacy screen says nothing is showing", async ({ page }) => {
   await signIn(page);
   await photoServer(page, []);
   await page.goto("/");
   const frame = page.getByRole("region", { name: "Khoảnh khắc" });
   await expect(frame.getByText("Chưa có ảnh nào trong 24 giờ qua. Đăng một tấm để bạn bè thấy bạn đang làm gì.")).toBeVisible();
-  expect((await frame.boundingBox())!.height).toBeLessThan(170);
+  // The empty stage stays shorter than one with a photo, and the person's own mode stands at its foot.
+  await expect(frame.getByRole("region", { name: "Mode của bạn" })).toBeVisible();
+  expect((await frame.boundingBox())!.height).toBeLessThan(560);
   await frame.getByRole("button", { name: "Đăng ảnh" }).click();
   await expect(page.getByRole("dialog", { name: "Đăng ảnh" }).getByText("Chụp ảnh")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -341,7 +368,7 @@ test("photos for chosen people: someone chosen last time who is no longer a frie
   await dialog.getByRole("checkbox", { name: "Kha" }).check();
   await dialog.getByRole("button", { name: "Đăng", exact: true }).click();
   await expect(dialog).toBeHidden();
-  expect(server.calls.find(call => call.name === "post_moment")!.body.p_viewer_ids).toEqual([kha]);
+  await expect.poll(() => server.calls.find(call => call.name === "post_moment")?.body.p_viewer_ids).toEqual([kha]);
 });
 
 test("photos in English: the frame, a person's photos and the form to post one keep no Vietnamese of the app", async ({ page }) => {
@@ -359,4 +386,53 @@ test("photos in English: the frame, a person's photos and the form to post one k
   await page.goto(`/moments/${user.id}`);
   await expect(page.getByRole("button", { name: "2 people looked" })).toBeVisible();
   expect((await texts()).filter(text => vietnamese.test(text))).toEqual([]);
+});
+
+test("one tap on the camera of the bottom bar opens the camera; the form comes with the picture and closes at once on Đăng", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const server = await photoServer(page, []);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Khoảnh khắc" })).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).last().getByRole("button", { name: "Chụp ảnh và đăng khoảnh khắc" }).click();
+  await (await chooser).setFiles({ name: "IMG_0413.png", mimeType: "image/png", buffer: pixel });
+  const dialog = page.getByRole("dialog", { name: "Đăng ảnh" });
+  await expect(dialog.getByRole("img", { name: "Ảnh sắp đăng" })).toBeVisible();
+  // The way back to the camera and to the camera roll stays on the picture.
+  await expect(dialog.getByText("Chụp lại")).toBeAttached();
+  await dialog.getByLabel("Chú thích (không bắt buộc)").fill("Sáng nay");
+  await dialog.getByLabel("Chú thích (không bắt buộc)").press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Đã đăng ảnh")).toBeVisible();
+  const posted = server.calls.find(call => call.name === "post_moment")!.body;
+  expect(posted).toMatchObject({ p_caption: "Sáng nay" });
+  expect(server.uploads).toEqual([`moments/${user.id}/${posted.p_id}.jpg`]);
+});
+
+test("a photo that could not be sent waits in the pill, and goes up on Thử lại with the same id", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const server = await photoServer(page, []);
+  let refuse = true;
+  const tried: string[] = [];
+  await page.route("**/rest/v1/rpc/post_moment", route => {
+    tried.push((route.request().postDataJSON() as { p_id: string }).p_id);
+    if (refuse) { refuse = false; return route.fulfill({ status: 503, json: { message: "upstream unavailable" } }); }
+    return route.fallback();
+  });
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).last().getByRole("button", { name: "Chụp ảnh và đăng khoảnh khắc" }).click();
+  await (await chooser).setFiles({ name: "a.png", mimeType: "image/png", buffer: pixel });
+  const dialog = page.getByRole("dialog", { name: "Đăng ảnh" });
+  await expect(dialog.getByRole("img", { name: "Ảnh sắp đăng" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Đăng", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Thử lại" }).click();
+  await expect(page.getByText("Đã đăng ảnh")).toBeVisible();
+  // Both tries carry the same id, so a first try that did arrive cannot post the photo twice.
+  expect(tried).toHaveLength(2);
+  expect(tried[1]).toBe(tried[0]);
+  expect(server.calls.filter(call => call.name === "post_moment")).toHaveLength(1);
 });

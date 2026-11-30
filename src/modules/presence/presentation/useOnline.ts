@@ -16,6 +16,6 @@ export const onlineKey = [...presenceKey, "online"] as const;
 export function useFriendPresence(): ReadonlyMap<string, OnlineFriend> {
   const { online } = useModule(presenceModule);
   // A server without presence has nobody to show, which is what "status unavailable" already says.
-  const list = useQuery({ queryKey: [...onlineKey, "friends"], queryFn: () => online.friends().catch(() => []), refetchInterval: 90_000, staleTime: 60_000 });
+  const list = useQuery({ queryKey: [...onlineKey, "friends"], queryFn: () => online.friends().catch(() => []), refetchInterval: 180_000, refetchIntervalInBackground: false, staleTime: 120_000 });
   return useMemo(() => new Map((list.data ?? []).map(friend => [friend.userId, friend])), [list.data]);
 }

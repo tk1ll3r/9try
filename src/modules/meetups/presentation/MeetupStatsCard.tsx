@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
 import { useModule, useUserId } from "../../../kernel/session";
@@ -14,9 +15,13 @@ export function MeetupStatsCard({ days }: { days: number }) {
   const meetups = useModule(meetupsModule);
   const userId = useUserId();
   const list = useQuery({ queryKey: [...meetupsKey, "list"], queryFn: () => meetups.list() });
-  const stats = meetupStats(list.data ?? [], userId, days);
+  const stats = useMemo(() => meetupStats(list.data ?? [], userId, days), [list.data, userId, days]);
   return <Card title={t("Hoạt động")} action={<Link to="/meetups" className="card-link">{t("Mở hoạt động")}</Link>}>
-    {list.isError ? <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(list.error, t("Không thể tải hoạt động."))}</p>
+    {list.isPending ? <div role="status" aria-label={t("Đang tải hoạt động…")} className="grid grid-cols-3 gap-2">
+      <span aria-hidden className="skeleton block h-20 rounded-2xl" />
+      <span aria-hidden className="skeleton block h-20 rounded-2xl" />
+      <span aria-hidden className="skeleton block h-20 rounded-2xl" />
+    </div> : list.isError ? <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{errorMessage(list.error, t("Không thể tải hoạt động."))}</p>
       : <div className="grid grid-cols-3 gap-2">
         <StatTile value={stats.went} label={t("buổi đã diễn ra")} />
         <StatTile value={stats.coming} label={t("buổi sắp tới")} />

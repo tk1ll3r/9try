@@ -1,14 +1,15 @@
-import { Radio } from "lucide-react";
+import { Users } from "lucide-react";
+import { t } from "../../kernel/i18n";
 import { lazyPart, lazyRoute } from "../../kernel/lazyRoute";
+import { lazyService } from "../../kernel/lazyService";
 import type { FeatureModule } from "../../kernel/module";
+import { browserPage } from "../../kernel/page";
 import { requireSupabase, restApi } from "../../kernel/supabase";
 import { OnlineHeartbeat } from "./application/OnlineHeartbeat";
 import type { PresenceRepository } from "./domain/ActivityMode";
 import type { OnlineRepository } from "./domain/Online";
-import { browserPage } from "../../kernel/page";
-import { SupabaseOnlineRepository } from "./infrastructure/SupabaseOnlineRepository";
-import { SupabasePresenceRepository } from "./infrastructure/SupabasePresenceRepository";
 import { PresenceBeacon } from "./presentation/PresenceBeacon";
+
 const PresencePrivacy = lazyPart(() => import("./presentation/PresencePrivacy").then(m => m.PresencePrivacy));
 
 export interface PresenceServices {
@@ -24,13 +25,28 @@ export interface PresenceServices {
 export const presenceModule: FeatureModule<PresenceServices> = {
   id: "presence",
   create: ({ userId }) => {
-    const online = new SupabaseOnlineRepository(requireSupabase(), userId, restApi);
-    const heartbeat = new OnlineHeartbeat({ sessionId: crypto.randomUUID(), beat: id => online.beat(id), leave: id => online.leave(id), page: browserPage() });
-    return { modes: new SupabasePresenceRepository(requireSupabase(), userId), online, heartbeat, dispose: () => heartbeat.dispose() };
+    let loadedOnline: OnlineRepository | null = null;
+    const onlineAsync = lazyService<OnlineRepository>(async () => {
+      const { SupabaseOnlineRepository } = await import("./infrastructure/SupabaseOnlineRepository");
+      loadedOnline = new SupabaseOnlineRepository(requireSupabase(), userId, restApi);
+      return loadedOnline;
+    });
+    // `leave` runs synchronously on pagehide: fire immediately if the repository has already loaded and beaten.
+    const online: OnlineRepository = {
+      settings: () => onlineAsync.settings(),
+      save: settings => onlineAsync.save(settings),
+      friends: () => onlineAsync.friends(),
+      beat: sessionId => onlineAsync.beat(sessionId),
+      leave: sessionId => { loadedOnline?.leave(sessionId); },
+    };
+    const heartbeat = new OnlineHeartbeat({ sessionId: crypto.randomUUID(), beat: id => online.beat(id), leave: id => online.leave(id), page: browserPage(), everyMs: 45_000 });
+    const modes = lazyService<PresenceRepository>(() => import("./infrastructure/SupabasePresenceRepository").then(m => new m.SupabasePresenceRepository(requireSupabase(), userId)));
+    return { modes, online, heartbeat, dispose: () => heartbeat.dispose() };
   },
-  // The app's home screen: what each friend is doing right now.
-  navigation: [{ tab: "mode", to: "/", label: "Mode", icon: Radio, order: 1, primary: 1 }],
-  routes: [{ path: "", ...lazyRoute(() => import("./presentation/ModePage").then(m => ({ default: m.ModePage }))) }],
+  // The board of every friend, a tab of the Mode screen. The person's own mode, the photo frame and the
+  // friends who have one on are the Mode screen itself, which takes them from this module's index.
+  navigation: [{ tab: "mode", to: "/mode", label: t("Mọi người"), icon: Users, order: 1, parent: "/" }],
+  routes: [{ path: "mode", ...lazyRoute(() => import("./presentation/ModePage").then(m => ({ default: m.ModePage }))) }],
   // Draws nothing: it is on every screen so that the heartbeat runs on every screen.
   indicator: PresenceBeacon,
   privacy: PresencePrivacy,

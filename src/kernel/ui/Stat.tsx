@@ -25,7 +25,7 @@ export function BarChart({ bars, label }: { bars: Bar[]; label: string }) {
       <span className="flex min-h-0.5 flex-1 flex-col-reverse overflow-hidden rounded-md bg-[color-mix(in_srgb,var(--soft)_70%,transparent)]">
         {bar.parts.map((part, at) => part.value > 0 && <i key={at} style={{ height: `${part.value / top * 100}%`, background: part.color }} />)}
       </span>
-      <span aria-hidden className="h-4 truncate text-center text-[10px] font-semibold leading-4 text-[var(--muted)]">{bar.label}</span>
+      <span aria-hidden className="h-4 truncate text-center text-xs font-semibold leading-4 text-[var(--muted)]">{bar.label}</span>
     </li>)}
   </ul>;
 }

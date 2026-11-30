@@ -64,9 +64,9 @@ function BookBar() {
   // What the account is shown follows what it is in: after an answer the app asks the server again.
   const answer = (bookId: string, accept: boolean) => run(() => repository.answerInvite(bookId, accept), () => { if (accept) chosenBook.set(bookId); void queries.invalidateQueries({ queryKey: featuresKey }); });
   return <section aria-label={t("Sổ của bạn")} className="space-y-2">
-    {invitations.map(invite => <div key={invite.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--lime)] p-3 text-sm text-[var(--ink)]">
+    {invitations.map(invite => <div key={invite.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--lime)] p-3 text-sm text-[#160f14]">
       <p className="min-w-0 flex-1 leading-6"><b>{t("{0} mời bạn vào sổ “{1}”.", invite.invitedBy || invite.ownerName, invite.name)}</b> {invite.role === "viewer" ? t("Bạn sẽ xem được mọi khoản chi trong sổ.") : t("Bạn sẽ xem và nhập được khoản chi trong sổ.")}</p>
-      <span className="flex gap-2"><Button disabled={pending} onClick={() => answer(invite.id, true)}>{t("Vào sổ")}</Button><Button variant="ghost" disabled={pending} onClick={() => answer(invite.id, false)}>{t("Từ chối")}</Button></span>
+      <span className="flex gap-2"><Button disabled={pending} onClick={() => answer(invite.id, true)}>{t("Vào sổ")}</Button><Button variant="ghost" className="border-2 border-[#160f14] text-[#160f14]" disabled={pending} onClick={() => answer(invite.id, false)}>{t("Từ chối")}</Button></span>
     </div>)}
     {(open.length > 1 || mayCreate) && <div className="flex flex-wrap items-end gap-2">
       {open.length > 1 && <label className="grid min-w-0 gap-1 text-xs font-semibold text-[var(--muted)]">{t("Sổ đang mở")}
@@ -74,9 +74,9 @@ function BookBar() {
           {open.map(item => <option key={item.id} value={item.id}>{item.groupName ? `${item.name} · ${item.groupName}` : item.name}</option>)}
         </select>
       </label>}
-      {mayCreate && <Button id="create-book" variant="ghost" className="bg-[var(--soft)]" onClick={() => setCreating(true)}><BookPlus size={17} /> {t("Tạo sổ mới")}</Button>}
+      {mayCreate && <Button id="create-book" variant="ghost" className="border border-[var(--border)] bg-[var(--soft)]" onClick={() => setCreating(true)}><BookPlus size={17} /> {t("Tạo sổ mới")}</Button>}
     </div>}
-    {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+    {error && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
     <DialogPanel open={creating} onOpenChange={setCreating} size="sm" returnFocusId="create-book" title={t("Tạo sổ mới")} description={t("Mỗi sổ có khoản chi, người tham gia và lịch sử riêng. Chỉ những người bạn cho vào mới thấy sổ.")}>
       <CreateBook onDone={() => setCreating(false)} />
     </DialogPanel>
@@ -105,9 +105,9 @@ function Screen({ title, lead = whoIsIn, children }: { title: string; lead?(book
       <h1 className="mt-1 text-4xl font-black tracking-[-.045em]">{title}</h1>
     </header>
     <BookBar />
-    {(books.list.isPending || (books.book && ledger.isPending)) && <div role="status" aria-label={t("Đang tải sổ chi tiêu")} className="space-y-5"><div className="skeleton h-56" /><div className="skeleton h-24" /></div>}
-    {failed && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{errorMessage(failed, t("Chưa tải được sổ chi tiêu."))} <Button variant="ghost" onClick={() => void (books.list.isError ? books.list.refetch() : ledger.refetch())}>{t("Thử tải lại")}</Button></div>}
-    {books.list.isSuccess && !books.book && <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm leading-6 text-[var(--muted)]">{books.invitations.length ? t("Trả lời lời mời ở trên để mở sổ.") : t("Bạn chưa ở trong sổ chi tiêu nào.")}</p>}
+    {(books.list.isPending || (books.book && ledger.isPending)) && <div role="status" aria-label={t("Đang tải sổ chi tiêu")} className="space-y-5"><div className="skeleton h-56 rounded-[var(--r-lg)] border border-[var(--border)]" /><div className="skeleton h-24 rounded-[var(--r-lg)] border border-[var(--border)]" /></div>}
+    {failed && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{errorMessage(failed, t("Chưa tải được sổ chi tiêu."))}</span> <Button variant="ghost" onClick={() => void (books.list.isError ? books.list.refetch() : ledger.refetch())}>{t("Thử tải lại")}</Button></div>}
+    {books.list.isSuccess && !books.book && <p className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 text-sm leading-6 text-[var(--muted)]">{books.invitations.length ? t("Trả lời lời mời ở trên để mở sổ.") : t("Bạn chưa ở trong sổ chi tiêu nào.")}</p>}
     {ledger.data && books.book && children(ledger.data)}
   </div>;
 }

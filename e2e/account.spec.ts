@@ -5,7 +5,17 @@ const profile = { id: user.id, display_name: "Vy Trần", username: "vy_tran", b
 
 test("the account menu in the top right corner: who is signed in, their screens, the look of the app, and the way out", async ({ page }) => {
   await signIn(page);
-  await page.route("**/rest/v1/**", route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/profiles") ? profile : [] }));
+  // This browser is signed up for the person's pushes.
+  await page.addInitScript(() => {
+    const subscription = { endpoint: "https://push.example/this-phone", unsubscribe: async () => { (window as unknown as { pushGivenUp: boolean }).pushGivenUp = true; return true; } };
+    Object.defineProperty(navigator.serviceWorker, "getRegistration", { configurable: true, value: async () => ({ pushManager: { getSubscription: async () => subscription } }) });
+  });
+  const pushForgotten: string[] = [];
+  await page.route("**/rest/v1/**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/push_subscriptions") && route.request().method() === "DELETE") { pushForgotten.push(url.searchParams.get("endpoint") ?? ""); return route.fulfill({ status: 204, body: "" }); }
+    return route.fulfill({ json: url.pathname.endsWith("/profiles") ? profile : [] });
+  });
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/calendar");
 
@@ -21,7 +31,7 @@ test("the account menu in the top right corner: who is signed in, their screens,
   await expect(looks.getByRole("button", { name: "Tự động" })).toHaveAttribute("aria-pressed", "true");
   await looks.getByRole("button", { name: "Tối" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(22, 15, 20)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(21, 10, 15)");
   await expect(screens).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -53,6 +63,9 @@ test("the account menu in the top right corner: who is signed in, their screens,
   await page.locator("details").filter({ has: screens }).getByRole("button", { name: "Đăng xuất" }).click();
   // Signed out in a browser, a person is back at the page that says what the app is, one press from sign-in.
   await expect(page.getByRole("heading", { level: 1, name: "Biết bạn bè đang làm gì. Hẹn nhau trong vài chạm." })).toBeVisible();
+  // And this browser no longer gets that person's pushes: taken off their devices first, then given up.
+  expect(await page.evaluate(() => (window as unknown as { pushGivenUp: boolean }).pushGivenUp)).toBe(true);
+  expect(pushForgotten).toEqual(["eq.https://push.example/this-phone"]);
   await page.getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tiếp tục với Google" })).toBeVisible();
 });
@@ -69,6 +82,10 @@ test("settings: push says why it cannot be turned on here; deleting the account 
   await expect(page.getByRole("heading", { name: "Thông báo đẩy" })).toBeVisible();
   await expect(page.getByText("Bản ứng dụng này chưa bật thông báo đẩy.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Bật thông báo đẩy" })).toBeDisabled();
+  // Each kind of push can be turned off, the new ones too; a kind of a hidden feature (Board game) is not offered.
+  const kinds = page.getByRole("group", { name: "Loại thông báo được đẩy" });
+  await expect(kinds.getByLabel("Được thêm vào nhóm")).toBeVisible();
+  await expect(kinds.getByLabel("Ván Ma sói bắt đầu")).toHaveCount(0);
   await expect(page.getByText("Đang đăng nhập bằng vy@example.test.")).toBeVisible();
 
   const remove = page.getByRole("button", { name: "Xóa tài khoản", exact: true });

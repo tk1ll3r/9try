@@ -14,14 +14,14 @@ export function StatsPage() {
         <p className="text-sm font-semibold text-[var(--muted)]">{t("Đếm từ dữ liệu của riêng bạn, chỉ mình bạn thấy")}</p>
         <h1 className="mt-1 text-4xl font-black tracking-[-.045em]">{t("Thống kê")}</h1>
       </div>
-      <div role="group" aria-label={t("Khoảng thời gian")} className="flex gap-1 rounded-2xl bg-[var(--soft)] p-1">
+      <div role="group" aria-label={t("Khoảng thời gian")} className="flex gap-1 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-1">
         {periods.map(count => <button key={count} type="button" aria-pressed={days === count} onClick={() => setDays(count)}
-          className={`min-h-11 whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition-[background-color,color,box-shadow] duration-200 ${days === count ? "bg-[var(--surface)] text-[var(--ink)] shadow" : "text-[var(--muted)]"}`}>{t("{0} ngày qua", count)}</button>)}
+          className={`pressable min-h-11 whitespace-nowrap rounded-xl border-2 px-3.5 text-sm font-semibold transition-[background-color,color,border-color] duration-200 ${days === count ? "border-[var(--edge)] bg-[var(--surface)] text-[var(--ink)]" : "border-transparent text-[var(--muted)]"}`}>{t("{0} ngày qua", count)}</button>)}
       </div>
     </header>
-    {/* Two columns on a wide screen, filled top to bottom so that a short card leaves no hole beside a tall one. */}
-    <div className="space-y-5 xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid">
-      {stats.map(({ card: StatsCard }, index) => <Suspense key={index} fallback={<div className="skeleton h-32" />}><StatsCard days={days} /></Suspense>)}
+    {/* Two columns on a wide screen via CSS Grid so loading skeletons never trigger multi-column reflow. */}
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-start">
+      {stats.map(({ card: StatsCard }, index) => <Suspense key={index} fallback={<div role="status" aria-label={t("Đang tải…")} className="skeleton h-32 rounded-[var(--r-lg)] border border-[var(--border)]" />}><StatsCard days={days} /></Suspense>)}
     </div>
   </div>;
 }

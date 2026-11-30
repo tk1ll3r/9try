@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Eye, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { localDateKey } from "../../../kernel/dates";
 import { errorMessage } from "../../../kernel/errors";
@@ -61,6 +61,7 @@ export function SharedCalendarPage() {
   });
   // The name comes with the friend list, or with the events of someone who is not a friend.
   useEffect(() => { const known = friend?.displayName ?? shown.data?.owner; if (known) setName(known); }, [friend?.displayName, shown.data?.owner]);
+  const handleRange = useCallback((from: string, until: string) => setRange([from, until]), []);
 
   return <div className="space-y-5">
     <header>
@@ -69,10 +70,10 @@ export function SharedCalendarPage() {
       <h1 className="mt-1 text-4xl font-black tracking-[-.045em]">{name}</h1>
     </header>
 
-    {shown.isError && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{errorMessage(shown.error, t("Chưa tải được lịch được chia sẻ."))}</div>}
+    {shown.isError && <div role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]">{errorMessage(shown.error, t("Chưa tải được lịch được chia sẻ."))}</div>}
 
     {/* What this person may see on request, or the way to ask. Only a friend can be asked. */}
-    {friend && <section aria-label={t("Quyền xem lịch")} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--soft)] p-4 text-sm leading-6">
+    {friend && <section aria-label={t("Quyền xem lịch")} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 text-sm leading-6">
       {grant ? <p className="min-w-0 flex-1"><b>{t("{0} cho bạn xem lịch.", name)}</b> {grantSummary(grant)}</p>
         : open ? <>
           <p className="min-w-0 flex-1">{t("Bạn đã hỏi xem lịch của {0}. Đang chờ trả lời.", name)}</p>
@@ -81,7 +82,7 @@ export function SharedCalendarPage() {
           <p className="min-w-0 flex-1">{t("Muốn biết {0} bận lúc nào? Hãy hỏi. Họ chọn cho bạn xem lúc bận, cả tên sự kiện, hoặc từ chối.", name)}</p>
           <Button variant="secondary" disabled={asking.pending} onClick={() => asking.run(() => calendar.requestSchedule(ownerId, ""))}><Send size={16} /> {t("Xin xem lịch")}</Button>
         </>}
-      {asking.error && <p role="alert" className="w-full text-[var(--danger)]">{asking.error}</p>}
+      {asking.error && <p role="alert" className="w-full font-semibold text-[var(--danger)]">{asking.error}</p>}
     </section>}
 
     <p className="max-w-2xl text-sm leading-6 text-[var(--muted)]">
@@ -90,6 +91,6 @@ export function SharedCalendarPage() {
         : t("Người này chưa chia sẻ lúc bận với bạn, nên khoảng trống không có nghĩa là họ rảnh."))}
     </p>
 
-    <CalendarBoard entries={shown.data?.entries ?? []} day={day} onDay={setDay} onRange={(from, until) => setRange([from, until])} />
+    <CalendarBoard entries={shown.data?.entries ?? []} day={day} onDay={setDay} onRange={handleRange} />
   </div>;
 }

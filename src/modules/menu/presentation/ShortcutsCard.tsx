@@ -40,13 +40,13 @@ export function ShortcutsCard() {
       <ul className="flex flex-wrap gap-2">{screens.map(item => {
         const on = shown.includes(item);
         return <li key={item.to}><button type="button" aria-pressed={on} disabled={!on && shown.length >= shortcutLimit} onClick={() => toggle(item.to)}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors duration-200 disabled:opacity-40 ${on ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--soft)] text-[var(--muted)]"}`}>
+          className={`pressable inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-3.5 text-sm font-semibold transition-colors duration-200 disabled:opacity-40 ${on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--border)] bg-[var(--soft)] text-[var(--muted)]"}`}>
           <item.icon size={16} /> {item.label}
         </button></li>;
       })}</ul>
-    </> : shown.length ? <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8 xl:grid-cols-4">{shown.map(item => <li key={item.to} className="min-w-0">
-      <Link to={item.to} {...warmHandlers(routes, item.to)} className="pressable flex min-h-[4.5rem] flex-col items-center justify-start gap-1.5 rounded-2xl p-1.5 text-center text-xs font-semibold leading-tight hover:bg-[var(--soft)]">
-        <span className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--soft)]"><item.icon size={20} />{item.badge && <item.badge />}</span>
+    </> : shown.length ? <ul className="grid grid-cols-3 gap-2 min-[380px]:grid-cols-4 sm:grid-cols-8 xl:grid-cols-4">{shown.map(item => <li key={item.to} className="min-w-0">
+      <Link to={item.to} {...warmHandlers(routes, item.to)} className="pressable flex min-h-[4.5rem] flex-col items-center justify-start gap-1.5 rounded-2xl border border-transparent p-1.5 text-center text-xs font-semibold leading-tight hover:border-[var(--border)] hover:bg-[var(--soft)]">
+        <span className="relative grid size-11 shrink-0 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--soft)]"><item.icon size={20} />{item.badge && <item.badge />}</span>
         <span className="line-clamp-2 max-w-full break-words">{item.label}</span>
       </Link>
     </li>)}</ul> : <p className="text-sm text-[var(--muted)]">{t("Chưa có lối tắt nào. Bấm “Sửa” để chọn.")}</p>}

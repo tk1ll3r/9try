@@ -1,0 +1,310 @@
+/* Chánh điện đồ họa 2.5D, Lộ trình 9 cấp bậc, Mõ gỗ tụng kinh & Cây Cổ Thụ Điều Ước.
+   Only transform and opacity animate; everything respects prefers-reduced-motion and data-perf="lite". */
+
+/* ── Illustrated 2.5D Temple Sanctuary (inside /meditate/session & preview modal) ───────────────────────── */
+
+.sanctuary-scene {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: radial-gradient(125% 95% at 50% 8%, #3c1c16 0%, #1d0e16 52%, #0c0710 100%);
+  border: 2px solid rgb(251 191 36 / 0.34);
+  color: #fef3c7;
+}
+
+.sanctuary-dais {
+  position: relative;
+  border-radius: 0.9rem;
+  padding: 0.45rem 0.5rem 0.5rem;
+}
+
+.sanctuary-dais-elder {
+  background: linear-gradient(180deg, rgb(250 204 21 / 0.18) 0%, rgb(180 83 9 / 0.14) 100%);
+  border: 2px solid rgb(250 204 21 / 0.38);
+  box-shadow: inset 0 1px 0 rgb(254 249 195 / 0.24);
+}
+
+.sanctuary-dais-ordained {
+  background: linear-gradient(180deg, rgb(245 158 11 / 0.13) 0%, rgb(120 53 15 / 0.12) 100%);
+  border: 2px solid rgb(245 158 11 / 0.3);
+}
+
+.sanctuary-dais-lay {
+  background: linear-gradient(180deg, rgb(148 163 184 / 0.12) 0%, rgb(30 41 59 / 0.16) 100%);
+  border: 2px solid rgb(148 163 184 / 0.26);
+}
+
+.monk-seat-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.75rem;
+  max-width: 6.75rem;
+  min-height: 44px;
+  padding: 0.2rem 0.3rem 0.3rem;
+  border-radius: 0.85rem;
+  text-align: center;
+  transition: transform 0.18s ease, background-color 0.2s ease;
+}
+
+.monk-seat-btn:hover {
+  transform: translateY(-2px);
+  background: rgb(255 255 255 / 0.06);
+}
+
+.monk-seat-btn:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+@keyframes lantern-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+
+.temple-lantern {
+  transform-origin: 50% 0%;
+  animation: lantern-sway 5.6s ease-in-out infinite;
+}
+
+@keyframes incense-rise {
+  0% { transform: translateY(4px) scaleX(0.95); opacity: 0; }
+  30% { opacity: 0.45; }
+  100% { transform: translateY(-18px) scaleX(1.12); opacity: 0; }
+}
+
+.incense-wisp {
+  animation: incense-rise 4.8s ease-in-out infinite;
+}
+
+@keyframes chant-aura-pulse {
+  0%, 100% { opacity: 0.32; transform: scale(0.96); }
+  50% { opacity: 0.72; transform: scale(1.06); }
+}
+
+.monk-chant-aura {
+  background: radial-gradient(circle, rgb(252 211 77 / 0.34) 0%, rgb(251 191 36 / 0.14) 50%, transparent 72%);
+  animation: chant-aura-pulse 3.2s ease-in-out infinite;
+}
+
+/* ── Legacy 3-tier sanctuary cushions (kept for SanctuarySeating if needed) ─────────────────────────────── */
+
+.sanctuary-hall {
+  border-radius: var(--r-xl);
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.sanctuary-tier {
+  position: relative;
+  border-radius: var(--r-lg);
+  padding: 0.75rem 0.85rem;
+}
+
+.sanctuary-tier-elder {
+  background: linear-gradient(180deg, rgb(234 179 8 / 0.13) 0%, rgb(234 179 8 / 0.04) 100%);
+  border: 2px solid rgb(234 179 8 / 0.38);
+}
+
+.sanctuary-tier-ordained {
+  background: linear-gradient(180deg, rgb(217 119 6 / 0.11) 0%, rgb(217 119 6 / 0.03) 100%);
+  border: 2px solid rgb(217 119 6 / 0.34);
+}
+
+.sanctuary-tier-lay {
+  background: linear-gradient(180deg, rgb(120 144 178 / 0.11) 0%, rgb(120 144 178 / 0.03) 100%);
+  border: 2px solid rgb(120 144 178 / 0.32);
+}
+
+.sanctuary-cushion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 6.25rem;
+  max-width: 8.5rem;
+  padding: 0.55rem 0.5rem 0.6rem;
+  border-radius: 1rem;
+  text-align: center;
+  transition: transform 0.18s ease, background-color 0.2s ease;
+}
+
+.sanctuary-cushion:hover {
+  transform: translateY(-2px);
+}
+
+.sanctuary-cushion:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sanctuary-cushion-elder {
+  background: radial-gradient(90% 45% at 50% 95%, rgb(250 204 21 / 0.26), transparent 80%);
+}
+
+.sanctuary-cushion-ordained {
+  background: radial-gradient(90% 45% at 50% 95%, rgb(245 158 11 / 0.22), transparent 80%);
+}
+
+.sanctuary-cushion-lay {
+  background: radial-gradient(90% 45% at 50% 95%, rgb(148 163 184 / 0.22), transparent 80%);
+}
+
+.sanctuary-cushion-online {
+  opacity: 0.88;
+}
+
+.sanctuary-cushion-paused {
+  opacity: 0.62;
+}
+
+.sanctuary-mat {
+  display: block;
+  width: 2.75rem;
+  height: 0.35rem;
+  border-radius: 9999px;
+  margin-top: -0.15rem;
+  margin-bottom: 0.2rem;
+}
+
+.sanctuary-mat-elder {
+  background: linear-gradient(90deg, rgb(202 138 4 / 0.4), rgb(250 204 21 / 0.9), rgb(202 138 4 / 0.4));
+}
+
+.sanctuary-mat-ordained {
+  background: linear-gradient(90deg, rgb(180 83 9 / 0.35), rgb(245 158 11 / 0.85), rgb(180 83 9 / 0.35));
+}
+
+.sanctuary-mat-lay {
+  background: linear-gradient(90deg, rgb(100 116 139 / 0.3), rgb(148 163 184 / 0.8), rgb(100 116 139 / 0.3));
+}
+
+/* ── Chanting mode (wooden fish tap + elder sanctuary bell wave) ─────────────────────────────────────────── */
+
+.mokugyo-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6.25rem;
+  height: 6.25rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 38% 30%, #78350f 0%, #451a03 70%, #270e02 100%);
+  border: 2px solid rgb(251 191 36 / 0.48);
+  box-shadow: 0 12px 32px -12px rgb(245 158 11 / 0.55), inset 0 2px 6px rgb(254 243 199 / 0.25);
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+  touch-action: manipulation;
+}
+
+.mokugyo-btn:active,
+.mokugyo-btn[data-struck="true"] {
+  transform: scale(0.93);
+}
+
+.mokugyo-btn:focus {
+  outline: none;
+}
+
+.mokugyo-btn:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 4px;
+}
+
+@keyframes mokugyo-ring {
+  0% { transform: scale(0.92); opacity: 0.72; }
+  100% { transform: scale(1.62); opacity: 0; }
+}
+
+.mokugyo-ripple {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px solid rgb(252 211 77 / 0.8);
+  pointer-events: none;
+  animation: mokugyo-ring 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bell-sanctuary-wave {
+  0% { transform: scale(0.35); opacity: 0.75; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+.bell-wave-ring {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  width: 14rem;
+  height: 14rem;
+  margin-left: -7rem;
+  margin-top: -7rem;
+  border-radius: 9999px;
+  border: 2px solid rgb(253 224 71 / 0.75);
+  pointer-events: none;
+  animation: bell-sanctuary-wave 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ── Bodhi Wishing Tree stage & swaying silk ribbons ────────────────────────────────────────────────────── */
+
+.bodhi-stage {
+  background: radial-gradient(115% 85% at 50% 100%, #1c2e24 0%, #101b18 48%, #070b10 100%);
+  color: #f8fafc;
+}
+
+@keyframes ribbon-sway {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+
+.bodhi-ribbon {
+  transform-origin: 0px 0px;
+  cursor: pointer;
+  animation: ribbon-sway var(--sway-dur, 4.6s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.bodhi-ribbon:focus-visible {
+  outline: none;
+}
+
+.bodhi-ribbon:focus-visible rect {
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+@keyframes firefly-float {
+  0%, 100% { transform: translateY(0px); opacity: 0.3; }
+  50% { transform: translateY(-7px); opacity: 0.92; }
+}
+
+.bodhi-firefly {
+  animation: firefly-float var(--ff-dur, 5s) ease-in-out var(--ff-delay, 0s) infinite;
+}
+
+.wish-card-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mokugyo-ripple,
+  .bell-wave-ring,
+  .bodhi-ribbon,
+  .bodhi-firefly,
+  .temple-lantern,
+  .incense-wisp,
+  .monk-chant-aura {
+    animation: none;
+  }
+  .sanctuary-cushion,
+  .monk-seat-btn,
+  .mokugyo-btn {
+    transition: none;
+  }
+}
+
+:root[data-perf="lite"] .bodhi-ribbon,
+:root[data-perf="lite"] .bodhi-firefly,
+:root[data-perf="lite"] .temple-lantern,
+:root[data-perf="lite"] .incense-wisp,
+:root[data-perf="lite"] .monk-chant-aura {
+  animation: none;
+}

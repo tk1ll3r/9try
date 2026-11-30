@@ -1,4 +1,4 @@
-import { CalendarCheck2, CalendarDays, Camera, Clock, Coffee, Gamepad2, BookOpen, Heart, LayoutGrid, MessageCircle, Network, Radio, Smile } from "lucide-react";
+import { CalendarCheck2, CalendarDays, Camera, Clock, Coffee, Gamepad2, BookOpen, Heart, LayoutGrid, MessageCircle, Radio, Smile } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../kernel/i18n";
 
@@ -58,7 +58,7 @@ export function PhoneDrawing() {
         <div className="relative overflow-hidden rounded-[1.4rem]">
           <Photo className="block aspect-[4/5] w-full" />
           <div className="absolute inset-x-2 top-2 flex gap-1">{[0, 1, 2].map(tick => <span key={tick} className={`h-1 flex-1 rounded-full ${tick === 0 ? "bg-white" : "bg-white/45"}`} />)}</div>
-          <div className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-2xl bg-black/45 p-1.5 text-white backdrop-blur-sm">
+          <div className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-2xl bg-black/75 p-1.5 text-white">
             <span className="grid size-7 place-items-center rounded-full bg-white text-xs font-black text-[#24151f]">K</span>
             <span className="min-w-0 flex-1 truncate text-xs font-bold">Kha</span>
             <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: "#a16207" }}><Coffee size={10} /> {t("Cà phê")}</span>
@@ -107,7 +107,7 @@ export const MeetDrawing = () => <div aria-hidden className={`${tile} relative`}
 
 /** The bar at the bottom of the app, with a number on each of its five screens. */
 export function BarDrawing() {
-  const tabs = [Radio, CalendarDays, MessageCircle, Network, LayoutGrid];
+  const tabs = [Radio, CalendarDays, Camera, MessageCircle, LayoutGrid];
   return <div aria-hidden className="glass mx-auto flex max-w-md justify-between rounded-[1.6rem] border border-[var(--border)] px-3 py-2 shadow-lg">
     {tabs.map((Icon, index) => <span key={index} className={`relative grid size-12 place-items-center rounded-2xl ${index === 0 ? "bg-[var(--ink)] text-[var(--paper)]" : "text-[var(--muted)]"}`}>
       <Icon size={20} />
@@ -132,6 +132,11 @@ export const screenDrawings: ReactNode[] = [
       <rect x="174" y="14" width="16" height="12" rx="5" className="fill-[var(--tone-busy)]" />
     </svg>
   </div>,
+  // Camera: a photo of the day with the time it has left.
+  <div key="camera" aria-hidden className={`${tile} relative`}>
+    <span className="relative block h-24 w-20 -rotate-3 overflow-hidden rounded-2xl border-[3px] border-[var(--surface)] shadow-lg"><Photo className="size-full" /></span>
+    <span className="absolute right-4 top-3 inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2 py-1 text-[10px] font-bold shadow"><Clock size={11} /> 24h</span>
+  </div>,
   // Chat: two bubbles and a reaction.
   <div key="chat" aria-hidden className={`${tile} px-5`}>
     <div className="w-full max-w-44 space-y-1.5">
@@ -139,18 +144,6 @@ export const screenDrawings: ReactNode[] = [
       <span className="relative ml-auto block h-6 w-24 rounded-2xl rounded-br-md bg-[var(--ink)]"><span className="absolute -bottom-2 -left-2 grid size-5 place-items-center rounded-full bg-[var(--surface)] shadow"><Heart size={11} className="fill-red-500 text-red-500" /></span></span>
       <span className="block h-6 w-16 rounded-2xl rounded-bl-md bg-[var(--surface)]" />
     </div>
-  </div>,
-  // Relationships: a person connected to friends, drawn with plain lines and initials.
-  <div key="relationships" aria-hidden className={`${tile} px-4`}>
-    <svg viewBox="0 0 200 112" className="w-full max-w-52">
-      <path d="M62 56h38M100 56l38-30M100 56l38 30" fill="none" className="stroke-[var(--border)]" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="52" cy="56" r="24" className="fill-[var(--ink)]" />
-      <text x="52" y="61" textAnchor="middle" className="fill-[var(--paper)] text-[14px] font-bold">V</text>
-      <circle cx="152" cy="24" r="21" className="fill-[var(--surface)] stroke-[var(--border)]" strokeWidth="2" />
-      <text x="152" y="29" textAnchor="middle" className="fill-[var(--ink)] text-[13px] font-bold">K</text>
-      <circle cx="152" cy="88" r="21" className="fill-[var(--surface)] stroke-[var(--border)]" strokeWidth="2" />
-      <text x="152" y="93" textAnchor="middle" className="fill-[var(--ink)] text-[13px] font-bold">L</text>
-    </svg>
   </div>,
   // Menu: everything else.
   <div key="menu" aria-hidden className={tile}>
@@ -160,7 +153,7 @@ export const screenDrawings: ReactNode[] = [
 
 /** Three rings: what stays with the person, what the friends they choose see, and everyone else outside. */
 export function RingsDrawing() {
-  return <svg role="img" aria-label={t("Ba vòng tròn lồng nhau: trong cùng là bạn, vòng giữa là bạn bè bạn chọn, ngoài cùng là người khác")} viewBox="0 0 240 240" className="mx-auto w-full max-w-64">
+  return <svg role="img" aria-label={t("Ba vòng tròn lồng nhau: trong cùng là bạn, vòng giữa là bạn bè và nhóm bạn chọn, ngoài cùng là không gian chung của mọi người")} viewBox="0 0 240 240" className="mx-auto w-full max-w-64">
     <circle cx="120" cy="120" r="112" fill="none" className="stroke-[var(--border)]" strokeWidth="2" strokeDasharray="4 7" />
     <circle cx="120" cy="120" r="78" className="fill-[color-mix(in_srgb,var(--lime)_30%,var(--surface))] stroke-[var(--lime-strong)]" strokeWidth="2" />
     <circle cx="120" cy="120" r="38" className="fill-[var(--ink)]" />

@@ -1,0 +1,90 @@
+{
+  "executed_at_utc": "2026-11-24T12:09:26.909Z",
+  "experiment": "E1-browser-webcrypto",
+  "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
+  "batch": 25,
+  "batches": 40,
+  "skipped": [],
+  "benchmarks": [
+    {
+      "alg": "HS256",
+      "operation": "verify",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 4,
+      "p95_us": 8,
+      "p99_us": 12
+    },
+    {
+      "alg": "HS256",
+      "operation": "sign",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 8,
+      "p95_us": 12,
+      "p99_us": 12
+    },
+    {
+      "alg": "ES256",
+      "operation": "verify",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 56,
+      "p95_us": 72,
+      "p99_us": 132
+    },
+    {
+      "alg": "ES256",
+      "operation": "sign",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 32,
+      "p95_us": 36,
+      "p99_us": 40
+    },
+    {
+      "alg": "EdDSA",
+      "operation": "verify",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 40,
+      "p95_us": 44,
+      "p99_us": 72
+    },
+    {
+      "alg": "EdDSA",
+      "operation": "sign",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 20,
+      "p95_us": 24,
+      "p99_us": 24
+    },
+    {
+      "alg": "RS256",
+      "operation": "verify",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 16,
+      "p95_us": 16,
+      "p99_us": 20
+    },
+    {
+      "alg": "RS256",
+      "operation": "sign",
+      "valid_checked": true,
+      "tampered_rejected": true,
+      "total_ops": 1000,
+      "p50_us": 408,
+      "p95_us": 420,
+      "p99_us": 428
+    }
+  ]
+}

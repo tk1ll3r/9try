@@ -77,7 +77,7 @@ async function call(url, { method = "GET", headers = {}, body } = {}) {
   const text = await response.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = { text }; }
-  return { status: response.status, body: json };
+  return { status: response.status, body: json, headers: Object.fromEntries(response.headers) };
 }
 
 async function postgrest(path, { method = "POST", body, headers = {} } = {}) {
@@ -160,6 +160,103 @@ const audit = await call(auditUrl, {
   headers: { Authorization: `DPoP ${adminToken}`, DPoP: auditProof, "X-Supabase-Token": admin.access_token },
 });
 
+
+// ---- The enforcement steps, the sandbox, the guard and key rotation --------------------------------
+const sandboxUrl = (query = "") => `${workerUrl}/crypto/api/sandbox/items/1${query}`;
+const traceOf = response => { try { return JSON.parse(response.headers["x-decision-trace"] ?? "[]"); } catch { return []; } };
+const answer = response => `${response.status}${response.body?.error ? ` ${response.body.error}${response.body.reason ? `:${response.body.reason}` : ""}` : ""}`;
+const sandbox = async (query, { token = adminToken, scheme = "DPoP", key = keyA, proof = true, method = "GET", address } = {}) => call(sandboxUrl(query), {
+  method,
+  headers: {
+    Authorization: `${scheme} ${token}`,
+    ...(proof ? { DPoP: await dpopProof(key, method, sandboxUrl(), token) } : {}),
+    ...(address ? { "CF-Connecting-IP": address } : {}),
+  },
+});
+const reheader = (token, change) => {
+  const [header, payload] = token.split(".");
+  return `${Buffer.from(JSON.stringify(change(JSON.parse(Buffer.from(header, "base64url").toString())))).toString("base64url")}.${payload}.AAAA`;
+};
+
+const sandboxValid = await sandbox("?profile=p1");
+const stolenP0 = await sandbox("?profile=p0", { scheme: "Bearer", proof: false });
+const stolenP1 = await sandbox("?profile=p1", { scheme: "Bearer", proof: false });
+const algConfusion = await sandbox("?profile=p1", { token: reheader(adminToken, header => ({ ...header, alg: "HS256" })) });
+const algKeyMismatch = await sandbox("?profile=p1", { token: reheader(adminToken, header => ({ ...header, alg: header.alg === "ES256" ? "EdDSA" : "ES256" })) });
+const unknownKid = await sandbox("?profile=p1", { token: reheader(adminToken, header => ({ ...header, kid: "attacker-key" })) });
+const badSignature = await sandbox("?profile=p1", { token: `${adminToken.slice(0, -6)}AAAAAA` });
+const bolaRbac = await sandbox("?as=mallory&mode=rbac");
+const bolaRebac = await sandbox("?as=mallory&mode=rebac");
+const zoneAbac = await sandbox("?as=bob&mode=abac");
+
+// A flood of broken tokens from one invented address: refused, then blocked before any token is read.
+const floodAddress = `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
+const floodStatuses = [];
+let lastFlood = null;
+for (let index = 0; index < 75; index += 1) {
+  lastFlood = await sandbox("?profile=p1", { token: "not-a-token", proof: false, address: floodAddress });
+  floodStatuses.push(lastFlood.status);
+}
+const firstBlocked = floodStatuses.indexOf(429);
+const blocksUrl = `${workerUrl}/crypto/api/blocks`;
+const adminCall = async (url, method = "GET", body) => call(url, {
+  method,
+  headers: {
+    Authorization: `DPoP ${adminToken}`,
+    DPoP: await dpopProof(keyA, method, url.split("?")[0], adminToken),
+    "X-Supabase-Token": admin.access_token,
+    ...(body ? { "Content-Type": "application/json" } : {}),
+  },
+  body: body ? JSON.stringify(body) : undefined,
+});
+const blocks = await adminCall(blocksUrl);
+const autoBlock = (blocks.body?.items ?? []).find(item => item.reason === "auto_failed_checks" && item.refused > 0);
+const lifted = autoBlock ? await adminCall(`${blocksUrl}/${encodeURIComponent(autoBlock.key)}`, "DELETE") : { status: 0, body: null };
+const afterLift = await sandbox("?profile=p1", { token: "not-a-token", proof: false, address: floodAddress });
+
+// Rotation: a new key and algorithm sign; the token of the previous key still verifies.
+const previousHeader = JSON.parse(Buffer.from(adminToken.split(".")[0], "base64url").toString());
+const newAlg = previousHeader.alg === "ES256" ? "EdDSA" : "ES256";
+const rotated = await adminCall(`${workerUrl}/crypto/api/keys/rotate`, "POST", { alg: newAlg });
+const oldTokenAfterRotation = await sandbox("?profile=p1");
+const jwks = await call(`${workerUrl}/crypto/api/.well-known/jwks.json`);
+const publishedKids = (jwks.body?.keys ?? []).map(item => item.kid);
+
+// Two more sessions for the response checks below (taken before the token-endpoint burst).
+async function mintAs(key) {
+  const response = await call(tokenUrl, { method: "POST", headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: await dpopProof(key, "POST", tokenUrl) } });
+  if (!response.body?.token) throw new Error(`token endpoint: ${response.status} ${JSON.stringify(response.body)}`);
+  return { token: response.body.token, sessionId: response.body.session_id, key };
+}
+const second = await mintAs(keyA);
+const third = await mintAs(keyB);
+const callAs = async (who, url, method = "GET", body) => call(url, {
+  method,
+  headers: {
+    Authorization: `DPoP ${who.token}`,
+    DPoP: await dpopProof(who.key, method, url.split("?")[0], who.token),
+    "X-Supabase-Token": admin.access_token,
+    ...(body ? { "Content-Type": "application/json" } : {}),
+  },
+  body: body ? JSON.stringify(body) : undefined,
+});
+
+const extraChecks = [
+  { id: "pep.trace", requirement: "T9-SR-06", scenario: "A valid sandbox request reports every enforcement step", expected: "200, six steps", observed: `${answer(sandboxValid)} steps=${traceOf(sandboxValid).map(step => `${step.step}:${step.result}`).join(",")}`, passed: sandboxValid.status === 200 && traceOf(sandboxValid).length === 6 && traceOf(sandboxValid).every(step => step.result === "pass"), evidence: { trace: traceOf(sandboxValid) } },
+  { id: "sender.bearer_profile_replay", requirement: "T9-SR-04", scenario: "A stolen token is replayed as a bearer token under profile p0", expected: "200 (the weakness of the bearer profile)", observed: answer(stolenP0), passed: stolenP0.status === 200, evidence: stolenP0.body },
+  { id: "sender.dpop_profile_replay", requirement: "T9-SR-04", scenario: "The same stolen token is replayed under profile p1", expected: "401", observed: answer(stolenP1), passed: stolenP1.status === 401, evidence: stolenP1.body },
+  { id: "token.algorithm_confusion", requirement: "T9-SR-02", scenario: "The token header claims HS256", expected: "401 admin_token_invalid:algorithm_not_allowed", observed: answer(algConfusion), passed: algConfusion.status === 401 && algConfusion.body?.reason === "algorithm_not_allowed", evidence: algConfusion.body },
+  { id: "token.algorithm_key_binding", requirement: "T9-SR-02", scenario: "The header names a supported algorithm that is not the key's", expected: "401 admin_token_invalid:algorithm_key_mismatch", observed: answer(algKeyMismatch), passed: algKeyMismatch.body?.reason === "algorithm_key_mismatch", evidence: algKeyMismatch.body },
+  { id: "token.unknown_kid", requirement: "T9-SR-02", scenario: "The header names an unpublished key", expected: "401 admin_token_invalid:unknown_kid", observed: answer(unknownKid), passed: unknownKid.body?.reason === "unknown_kid", evidence: unknownKid.body },
+  { id: "token.bad_signature", requirement: "T9-SR-02", scenario: "The signature was changed", expected: "401 admin_token_invalid:bad_signature", observed: answer(badSignature), passed: badSignature.body?.reason === "bad_signature", evidence: badSignature.body },
+  { id: "authz.rbac_gateway_allows_backend_denies", requirement: "T9-SR-06", scenario: "Mallory asks for Alice's item under a role-only gateway policy", expected: "403 object_access_denied (gateway allowed, backend refused)", observed: answer(bolaRbac), passed: bolaRbac.status === 403 && bolaRbac.body?.error === "object_access_denied", evidence: { body: bolaRbac.body, trace: traceOf(bolaRbac) } },
+  { id: "authz.rebac_gateway_denies", requirement: "T9-SR-06", scenario: "The same request under the relationship policy", expected: "403 policy_denied:not_owner_or_shared", observed: answer(bolaRebac), passed: bolaRebac.body?.error === "policy_denied" && bolaRebac.body?.reason === "not_owner_or_shared", evidence: { body: bolaRebac.body, trace: traceOf(bolaRebac) } },
+  { id: "authz.abac_zone", requirement: "T9-SR-06", scenario: "Bob (zone b) asks for an item of zone a under the attribute policy", expected: "403 policy_denied:zone_mismatch", observed: answer(zoneAbac), passed: zoneAbac.body?.reason === "zone_mismatch", evidence: zoneAbac.body },
+  { id: "guard.flood_blocked", requirement: "T9-SR-11", scenario: "75 broken tokens from one address", expected: "401 until the limit, then 429 blocked at the guard step only", observed: `first 429 at request ${firstBlocked + 1}; last ${answer(lastFlood)}; steps=${traceOf(lastFlood).map(step => step.step).join(",")}`, passed: firstBlocked > 0 && lastFlood.body?.error === "blocked" && traceOf(lastFlood).length === 1 && Boolean(lastFlood.headers["retry-after"]), evidence: { statuses: floodStatuses.join(","), retry_after: lastFlood.headers["retry-after"] } },
+  { id: "guard.block_listed_and_lifted", requirement: "T9-SR-12", scenario: "The admin sees the automatic block and lifts it", expected: "block listed; lift ok; the caller is refused on its token again (401)", observed: `listed=${Boolean(autoBlock)} lift=${lifted.status} ok=${lifted.body?.ok} then ${answer(afterLift)}`, passed: Boolean(autoBlock) && lifted.body?.ok === true && afterLift.status === 401, evidence: { block: autoBlock ?? null } },
+  { id: "keys.rotation_overlap", requirement: "T9-SR-08", scenario: `The signing key is rotated to ${newAlg}`, expected: "200; the old token still verifies; both keys are published without private parts", observed: `${rotated.status} kid=${rotated.body?.kid}; old token ${answer(oldTokenAfterRotation)}; published=${publishedKids.join(",")}`, passed: rotated.status === 200 && oldTokenAfterRotation.status === 200 && publishedKids.includes(previousHeader.kid) && publishedKids.includes(rotated.body?.kid) && (jwks.body?.keys ?? []).every(item => !("d" in item)), evidence: { rotated: rotated.body, published: publishedKids } },
+];
+
 const rateStatuses = [];
 for (let index = 0; index < 12; index += 1) {
   const proof = await dpopProof(keyA, "POST", tokenUrl);
@@ -188,6 +285,96 @@ const afterRevoke = await call(overviewUrl, {
   headers: { Authorization: `DPoP ${adminToken}`, DPoP: afterRevokeProof, "X-Supabase-Token": admin.access_token },
 });
 
+// ---- Detection, sealing, retirement, sessions and attestation (migration 0090) ---------------------
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const rpcAsAdmin = (name, args, headers = {}) => call(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+  method: "POST",
+  headers: { ...baseHeaders, Authorization: `Bearer ${admin.access_token}`, ...headers },
+  body: JSON.stringify(args),
+});
+const serviceRpc = (name, args) => postgrest(`rpc/${name}`, { body: args });
+
+// The console's own address must never be blockable from the console.
+const ownKey = (await callAs(second, `${workerUrl}/crypto/api/me`)).body?.guard_key;
+const blockSelf = await callAs(second, blocksUrl, "POST", { key: ownKey, seconds: 60, reason: "self test" });
+
+// The gateway writes its log after it answers.
+await sleep(2000);
+const sweepUrl = `${workerUrl}/crypto/api/detections/sweep`;
+const sweep1 = await callAs(second, sweepUrl, "POST", { seal: false });
+const sweep2 = await callAs(second, sweepUrl, "POST", { seal: false });
+const expectedRules = ["H1", "H3", "H4", "H5", "H11", "H12", "H13"];
+const matched = sweep1.body?.matched ?? [];
+
+// Seal, verify, then change one stored event hash (what a full rewrite of the chain leaves behind).
+const seal = await callAs(second, `${workerUrl}/crypto/api/audit/seal`, "POST", {});
+const batch = seal.body?.batches?.at(-1);
+const verifyBatchUrl = id => `${workerUrl}/crypto/api/audit/batches/${id}/verify`;
+const batchOk = batch ? await callAs(second, verifyBatchUrl(batch.id), "POST", {}) : { status: 0, body: null };
+let batchTampered = { status: 0, body: null };
+let batchRestored = { status: 0, body: null };
+if (batch) {
+  const target = batch.from_event_id;
+  const [row] = await postgrest(`crypto_security_events?id=eq.${target}&select=id,event_hash`, { method: "GET" });
+  await postgrest(`crypto_security_events?id=eq.${target}`, { method: "PATCH", body: { event_hash: "f".repeat(64) }, headers: { Prefer: "return=minimal" } });
+  try {
+    batchTampered = await callAs(second, verifyBatchUrl(batch.id), "POST", {});
+  } finally {
+    await postgrest(`crypto_security_events?id=eq.${target}`, { method: "PATCH", body: { event_hash: row.event_hash }, headers: { Prefer: "return=minimal" } });
+  }
+  batchRestored = await callAs(second, verifyBatchUrl(batch.id), "POST", {});
+}
+
+// The chained event of a gateway write carries the gateway's request id.
+const auditAfter = await callAs(second, `${workerUrl}/crypto/api/audit`);
+const sealedEvent = (auditAfter.body?.events ?? []).find(event => event.event_type === "audit_batch_sealed" && event.metadata?.batch_id === batch?.id);
+
+// A report's checksum goes into the chain, under the gateway's request id.
+const reportText = JSON.stringify({ sweep: sweep1.body, batch: batchOk.body });
+const reportSha = createHash("sha256").update(reportText).digest("hex");
+const recorded = await callAs(second, `${workerUrl}/crypto/api/evidence`, "POST", { kind: "report", title: "Gateway check: sweep and batch", path: `report:gateway-check:${reportSha.slice(0, 12)}`, checksum: reportSha, metadata: { bytes: reportText.length } });
+const badChecksum = await callAs(second, `${workerUrl}/crypto/api/evidence`, "POST", { kind: "report", title: "bad", path: "report:bad", checksum: "not-a-digest" });
+
+// Retire the previous token key at once: its token (the first one) is refused from now on.
+const retired = await callAs(second, `${workerUrl}/crypto/api/keys/${encodeURIComponent(previousHeader.kid)}/retire`, "POST", {});
+const retiredToken = await sandbox("?profile=p1");
+const retireActive = await callAs(second, `${workerUrl}/crypto/api/keys/${encodeURIComponent(rotated.body?.kid ?? "none")}/retire`, "POST", {});
+
+// End every other session: the third token's session ends, the second keeps working.
+const revokeOthers = await callAs(second, `${workerUrl}/crypto/api/sessions/revoke-others`, "POST", {});
+const thirdAfter = await callAs(third, overviewUrl);
+const secondAfter = await callAs(second, overviewUrl);
+
+// Attestation: on, a direct call with a live session is refused and the gateway still passes.
+const gatewaySecret = process.env.CRYPTO_DB_GATEWAY_SECRET;
+let attestation = null;
+if (gatewaySecret) {
+  await serviceRpc("crypto_set_gateway_secret", { p_secret: gatewaySecret });
+  try {
+    const direct = await rpcAsAdmin("crypto_overview", { p_session_id: second.sessionId });
+    const forgedHeader = await rpcAsAdmin("crypto_overview", { p_session_id: second.sessionId }, { "X-Crypto-Gateway": `v1.${Math.floor(Date.now() / 1000)}.${"0".repeat(64)}` });
+    const through = await callAs(second, overviewUrl);
+    attestation = { direct, forgedHeader, through };
+  } finally {
+    await serviceRpc("crypto_set_gateway_secret", { p_secret: null });
+  }
+}
+
+const opsChecks = [
+  { id: "guard.block_self_refused", requirement: "T9-SR-12", scenario: "The admin tries to block the address the console calls from", expected: "409 block_self", observed: answer(blockSelf), passed: blockSelf.status === 409 && blockSelf.body?.error === "block_self", evidence: blockSelf.body },
+  { id: "detect.sweep_raises", requirement: "T9-SR-16", scenario: "One sweep over the gateway log after this run's misuse", expected: `rules ${expectedRules.join(", ")} match`, observed: `${sweep1.status} matched=${matched.join(",")} inserted=${sweep1.body?.inserted} edge=${sweep1.body?.scanned?.edge_events}`, passed: sweep1.status === 200 && expectedRules.every(rule => matched.includes(rule)), evidence: { sweep: sweep1.body } },
+  { id: "detect.recorded_once", requirement: "T9-SR-16", scenario: "A second sweep right after the first", expected: "none of these rules recorded again", observed: `${sweep2.status} rules=${(sweep2.body?.rules ?? []).join(",") || "none"}`, passed: sweep2.status === 200 && !expectedRules.some(rule => (sweep2.body?.rules ?? []).includes(rule)), evidence: { sweep: sweep2.body } },
+  { id: "audit.seal_verify", requirement: "T9-SR-14", scenario: "Seal the pending events and verify the batch", expected: "sealed; signature, range, root and head pass", observed: `${seal.status} sealed=${seal.body?.sealed}; verify ok=${batchOk.body?.ok}`, passed: Boolean(batch) && batchOk.body?.ok === true, evidence: { batch, check: batchOk.body } },
+  { id: "audit.changed_hash_detected", requirement: "T9-SR-14", scenario: "One stored event hash in the batch is replaced, then restored", expected: "verify fails on the Merkle root and raises H6; passes again once restored", observed: `tampered ok=${batchTampered.body?.ok} root=${batchTampered.body?.checks?.root} detection=${batchTampered.body?.detection_id}; restored ok=${batchRestored.body?.ok}`, passed: batchTampered.body?.ok === false && batchTampered.body?.checks?.root === false && Boolean(batchTampered.body?.detection_id) && batchRestored.body?.ok === true, evidence: { tampered: batchTampered.body, restored: batchRestored.body } },
+  { id: "correlation.request_id", requirement: "T9-SR-15", scenario: "The chained event written by the seal carries the gateway's request id", expected: "audit_batch_sealed.request_id = X-Request-Id of the seal", observed: `header=${seal.headers["x-request-id"]} chained=${sealedEvent?.request_id ?? "none"}`, passed: Boolean(sealedEvent) && sealedEvent.request_id === seal.headers["x-request-id"], evidence: { event_id: sealedEvent?.id ?? null } },
+  { id: "evidence.recorded", requirement: "T9-SR-14", scenario: "A report's SHA-256 is recorded through the gateway; a malformed digest is refused", expected: "200 with a chained event id; 400 evidence_checksum_invalid", observed: `${recorded.status} event=${recorded.body?.event_id}; ${answer(badChecksum)}`, passed: recorded.status === 200 && Number.isInteger(recorded.body?.event_id) && badChecksum.body?.error === "evidence_checksum_invalid", evidence: { recorded: recorded.body, sha256: reportSha } },
+  { id: "keys.retire_now", requirement: "T9-SR-08", scenario: "The previous key is retired before its overlap ends; the signing key cannot be", expected: "200; a token of the retired key 401 unknown_kid; retiring the signing key 409", observed: `${answer(retired)}; old token ${answer(retiredToken)}; signing key ${answer(retireActive)}`, passed: retired.status === 200 && retiredToken.body?.reason === "unknown_kid" && retireActive.status === 409, evidence: { retired: retired.body } },
+  { id: "sessions.revoke_others", requirement: "T9-SR-03", scenario: "End every other admin session from one console", expected: "the other session is refused (session_ended); this one still works", observed: `revoked=${revokeOthers.body?.revoked}; other ${answer(thirdAfter)}; this ${secondAfter.status}`, passed: revokeOthers.status === 200 && thirdAfter.status === 403 && thirdAfter.body?.reason === "session_ended" && secondAfter.status === 200, evidence: revokeOthers.body },
+  attestation
+    ? { id: "attestation.no_bypass", requirement: "T9-SR-15", scenario: "With attestation on, the evidence functions are called directly with a live admin session", expected: "direct 403 (no header and a forged header); through the gateway 200, attestation enforced", observed: `direct ${attestation.direct.status} ${attestation.direct.body?.message ?? ""}; forged ${attestation.forgedHeader.status}; gateway ${attestation.through.status} ${attestation.through.body?.attestation ?? ""}`, passed: attestation.direct.status === 403 && /gateway attestation/.test(attestation.direct.body?.message ?? "") && attestation.forgedHeader.status === 403 && attestation.through.status === 200 && attestation.through.body?.attestation === "enforced", evidence: { direct: attestation.direct.body, forged: attestation.forgedHeader.body } }
+    : { id: "attestation.no_bypass", requirement: "T9-SR-15", scenario: "Attestation check", expected: "CRYPTO_DB_GATEWAY_SECRET set for the Worker and this script", observed: "not run: no secret given", passed: false, evidence: {} },
+];
+
 const tokenLifetime = claims.exp - claims.iat;
 const checks = [
   { id: "gateway.admin_token", requirement: "SR-01", scenario: "An admin obtains a five-minute DPoP-bound token", expected: "200 with token", observed: `${tokenResponse.status} ${tokenResponse.body?.token_type ?? ""}`, passed: tokenResponse.status === 200 && tokenResponse.body?.token_type === "DPoP", evidence: { session_id: tokenResponse.body?.session_id } },
@@ -202,6 +389,8 @@ const checks = [
   { id: "gateway.unknown_route", requirement: "SR-07", scenario: "An unknown crypto API route is called with a valid token", expected: "404", observed: `${unknown.status} ${unknown.body?.error}`, passed: unknown.status === 404, evidence: unknown.body },
   { id: "gateway.audit_chain", requirement: "SR-06", scenario: "The database hash chain verifies through the gateway", expected: "ok true", observed: `${verify.status} ok=${verify.body?.ok}`, passed: verify.status === 200 && verify.body?.ok === true, evidence: verify.body },
   { id: "gateway.audit_events", requirement: "SR-10", scenario: "The admin audit view contains recorded events", expected: "at least one event", observed: `${audit.status} events=${audit.body?.events?.length ?? 0}`, passed: audit.status === 200 && (audit.body?.events?.length ?? 0) > 0, evidence: { counts: audit.body?.counts } },
+  ...extraChecks,
+  ...opsChecks,
 ];
 
 const passed = checks.filter(check => check.passed).length;

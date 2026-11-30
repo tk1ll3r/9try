@@ -28,7 +28,8 @@ export function CalendarFeedCard() {
 
   return <Card title={t("Xem lịch này trong Google hoặc Apple Calendar")} action={<Link2 size={18} className="text-[var(--muted)]" />}>
     <p className="text-sm leading-6 text-[var(--muted)]">{t("Tạo một liên kết riêng rồi dán vào mục “Thêm lịch từ URL” của ứng dụng lịch kia. Lịch ở đó tự cập nhật theo lịch ở đây, thường chậm vài giờ. Ai có liên kết đều đọc được toàn bộ lịch của bạn, kể cả tên sự kiện, nên đừng gửi nó cho người khác.")}</p>
-    {feed.isError && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{errorMessage(feed.error, t("Chưa kiểm tra được liên kết lịch."))}</p>}
+    {feed.isPending && <div role="status" aria-label={t("Đang tải…")} className="mt-3"><span aria-hidden className="skeleton block h-11 w-48 rounded-2xl" /></div>}
+    {feed.isError && <p role="alert" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{errorMessage(feed.error, t("Chưa kiểm tra được liên kết lịch."))}</p>}
     {address && <div className="mt-3 flex flex-col gap-2 sm:flex-row">
       <input className="field min-w-0 flex-1" aria-label={t("Liên kết lịch")} readOnly value={address} onFocus={event => event.target.select()} />
       <Button variant="secondary" onClick={() => void copy()}><Copy size={17} /> {t("Sao chép")}</Button>
@@ -45,7 +46,7 @@ export function CalendarFeedCard() {
         if (await confirm({ title: t("Thu hồi liên kết?"), body: t("Các ứng dụng lịch đang dùng nó sẽ không đọc được lịch của bạn nữa."), action: t("Thu hồi") })) run(() => calendar.revokeFeed(), () => { setAddress(""); setMessage(t("Đã thu hồi liên kết.")); });
       }}><Link2Off size={17} /> {t("Thu hồi")}</Button>}
     </div>
-    {message && <p role="status" className="mt-3 text-sm text-[var(--muted)]">{message}</p>}
-    {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
+    {message && <p role="status" className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3 text-sm font-semibold">{message}</p>}
+    {error && <p role="alert" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
   </Card>;
 }

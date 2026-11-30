@@ -19,8 +19,8 @@ export function Residents({ members, now, skew, online }: { members: readonly Ro
         {members.map(member => <li key={member.userId} className={`flex min-w-0 flex-col items-center gap-1.5 text-center ${member.state === "focus" ? "" : "opacity-60"}`}>
           <RankAvatar name={member.name} src={member.avatarUrl} level={member.level} />
           <b className="w-full truncate text-xs">{meditationName(member)}</b>
-          {(member.dharmaName || member.isMe) && <small className="-mt-1 w-full truncate text-[11px] text-[var(--muted)]">{member.isMe ? t("Bạn") : member.name}</small>}
-          <span className="text-[11px] font-semibold tabular-nums text-[var(--muted)]">{member.state === "focus" ? clock(memberSeconds(member, now, skew)) : t("tạm dừng")}</span>
+          {(member.dharmaName || member.isMe) && <small className="-mt-1 w-full truncate text-xs text-[var(--muted)]">{member.isMe ? t("Bạn") : member.name}</small>}
+          <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">{member.state === "focus" ? clock(memberSeconds(member, now, skew)) : t("tạm dừng")}</span>
         </li>)}
       </ul> : <p className="text-sm text-[var(--muted)]">{t("Chưa ai ngồi. Bạn mở đầu nhé.")}</p>}
     </div>
@@ -30,8 +30,8 @@ export function Residents({ members, now, skew, online }: { members: readonly Ro
         {online.map(person => <li key={person.userId} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
           <span className="relative"><Avatar name={person.name} src={person.avatarUrl} className="size-11 bg-[var(--soft)] text-sm font-bold text-[var(--ink)] opacity-75" />
             <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-[var(--paper)] bg-emerald-400" aria-hidden /></span>
-          <b className="w-full truncate text-[11px]">{person.name}</b>
-          <small className="text-[10px] text-[var(--muted)]">{t("chưa vào thiền")}</small>
+          <b className="w-full truncate text-xs">{person.name}</b>
+          <small className="text-xs text-[var(--muted)]">{t("chưa vào thiền")}</small>
         </li>)}
       </ul> : <p className="text-sm text-[var(--muted)]">{t("Bạn bè chia sẻ trạng thái online sẽ hiện ở đây khi mở app.")}{" "}
         <Link to="/me/privacy" className="inline-flex min-h-11 items-center font-semibold text-[var(--ink)] underline">{t("Chia sẻ của tôi")}</Link></p>}

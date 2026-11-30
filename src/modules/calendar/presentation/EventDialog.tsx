@@ -98,7 +98,7 @@ export function EventDialog({ occurrence, open, onOpenChange, onDone, onDuplicat
       </label>
       <AudienceFields value={audience} onChange={next => { setAudience(next); setAudienceChanged(true); }} />
       {recurring && <p className="text-xs leading-5 text-[var(--muted)] md:col-span-2">{t("Tên và giờ lưu được cho riêng buổi này hoặc cho mọi buổi. Địa điểm và người được xem luôn áp dụng cho mọi buổi.")}</p>}
-      {(problem || error) && <p role="alert" className="text-sm leading-6 text-[var(--danger)] md:col-span-2">{problem || error}</p>}
+      {(problem || error) && <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold leading-6 text-[var(--danger)] md:col-span-2">{problem || error}</p>}
       <div className="flex flex-wrap gap-2 md:col-span-2">
         <Button type="submit" disabled={pending}>{pending ? t("Đang lưu…") : recurring ? t("Lưu riêng buổi này") : t("Lưu")}</Button>
         {recurring && <Button variant="secondary" disabled={pending} onClick={() => save(true)}><Repeat2 size={17} /> {t("Lưu cho mọi buổi")}</Button>}

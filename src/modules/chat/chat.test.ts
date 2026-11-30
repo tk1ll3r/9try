@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canEdit, canUnsend, chatSignals, layoutThread, readBy, roomSourcePath, roomTitle, type ChatMessage, type Conversation, type Room } from "./domain/Chat";
+import { canEdit, canUnsend, chatSignals, isJumbo, layoutThread, publicFirst, readBy, roomSourcePath, roomTitle, tabUnread, withNewest, type ChatMessage, type Conversation, type Room } from "./domain/Chat";
 import { roomTime } from "./presentation/roomTime";
 
 const now = new Date("2026-10-07T10:00:00Z");
@@ -103,5 +103,60 @@ describe("the layout of a thread", () => {
     const marks = [{ userId: "kha", name: "Kha", avatarUrl: null, lastReadAt: at(10) }, { userId: "lan", name: "Lan", avatarUrl: null, lastReadAt: at(3) }, { userId: "thu", name: "Thu", avatarUrl: null, lastReadAt: null }];
     expect(readBy(marks, message("a", "me", 5)).map(mark => mark.name)).toEqual(["Kha"]);
     expect(readBy(marks, message("a", "me", 3)).map(mark => mark.name)).toEqual(["Kha", "Lan"]);
+  });
+});
+
+describe("a message of signs only", () => {
+  it("is shown large when it is one to three signs, and nothing else is", () => {
+    for (const body of ["👍", "❤️", "😂😂", "👨‍👩‍👧 🎉 🔥"]) expect(isJumbo(body)).toBe(true);
+    for (const body of ["", "ok 👍", "12", "😂😂😂😂", "#"]) expect(isJumbo(body)).toBe(false);
+  });
+});
+
+describe("the public channel", () => {
+  const conversation = (id: string, kind: "direct" | "public", unreadCount: number) => ({
+    id, kind, title: id, otherUserId: null, recentMessages: 0, lastMessageAt: null, lastMessageBody: null, unreadCount, closed: false, groupId: null, ownerId: null, muted: false, mutedUntil: null,
+  });
+  it("stands first in the list and keeps its unread lines off the chat tab", () => {
+    const list = [conversation("a", "direct", 2), conversation("p", "public", 40), conversation("b", "direct", 1)];
+    expect(publicFirst(list).map(item => item.id)).toEqual(["p", "a", "b"]);
+    expect(tabUnread(list)).toBe(3);
+  });
+});
+
+describe("the newest page put in place", () => {
+  // Message n was sent n minutes after 08:00; pages are newest first, as the server gives them.
+  const sent = (n: number, fields: Partial<ChatMessage> = {}): ChatMessage => ({
+    id: `m${n}`, senderId: "kha", senderName: "Kha", body: `${n}`, createdAt: new Date(Date.UTC(2026, 9, 7, 8, n)).toISOString(), replyTo: null, reactions: {}, myReaction: null,
+    edited: false, deleted: false, photos: [], card: null, ...fields,
+  });
+  const range = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, index) => sent(from - index));
+  const ids = (pages: ChatMessage[][] | null) => pages?.map(page => `${page[0]?.id}…${page.at(-1)?.id} (${page.length})`);
+
+  it("puts what came in at the top of the first page and keeps the messages it pushed out of that page", () => {
+    // Three pages of four were read (12 down to 1), then 13 and 14 came.
+    const merged = withNewest([range(12, 9), range(8, 5), range(4, 1)], range(14, 11), 4);
+    expect(ids(merged)).toEqual(["m14…m9 (6)", "m8…m5 (4)", "m4…m1 (4)"]);
+  });
+  it("keeps the older pages as the same objects, and takes what the new page says about the messages it covers", () => {
+    const older = range(8, 5);
+    const merged = withNewest([range(12, 9), older], [sent(12, { edited: true, body: "đã sửa" }), ...range(11, 9)], 4)!;
+    expect(merged[1]).toBe(older);
+    expect(merged[0][0]).toMatchObject({ id: "m12", edited: true, body: "đã sửa" });
+    expect(merged[0]).toHaveLength(4);
+  });
+  it("drops from the first page a message the new page no longer has where it should be", () => {
+    // 11 went away on the server: the new page reads 12, 10, 9, 8.
+    const merged = withNewest([range(12, 9), range(8, 5)], [sent(12), sent(10), sent(9), sent(8)], 4);
+    expect(merged).toBeNull();
+    const kept = withNewest([[sent(13), sent(12), sent(11), sent(10), sent(9)], range(8, 5)], [sent(14), sent(13), sent(12), sent(10)], 4)!;
+    expect(kept[0].map(message => message.id)).toEqual(["m14", "m13", "m12", "m10", "m9"]);
+  });
+  it("reads every page again when more than a page came in, so nothing between the two is missed", () => {
+    expect(withNewest([range(12, 9), range(8, 5)], range(20, 17), 4)).toBeNull();
+  });
+  it("takes a page shorter than a full one as the whole conversation", () => {
+    expect(ids(withNewest([range(3, 1)], range(4, 1), 50))).toEqual(["m4…m1 (4)"]);
+    expect(ids(withNewest([range(3, 1)], [], 50))).toEqual(["undefined…undefined (0)"]);
   });
 });

@@ -8,10 +8,10 @@ export function TodayPage() {
   const { today } = useRegistry();
   return <div className="space-y-5">
     <header><p className="text-sm font-semibold text-[var(--muted)]">{new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
-      <h1 className="mt-1 text-4xl font-black tracking-[-.045em] sm:text-5xl">{t("Hôm nay mình có gì?")}</h1></header>
+      <h1 className="mt-1.5 text-4xl font-black leading-[1.16] tracking-[-.035em] sm:text-5xl">{t("Hôm nay mình có gì?")}</h1></header>
     <ProfileReminder />
-    {/* Two columns on a wide screen, filled top to bottom so that a short card leaves no hole beside a tall one. */}
-    <div className="space-y-5 xl:columns-2 xl:gap-5 xl:space-y-0 xl:*:mb-5 xl:*:break-inside-avoid">
+    {/* Two columns on a wide screen via CSS Grid so expanding a card never triggers multi-column reflow. */}
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-start">
       {today.map(({ card: TodayCard }, index) => <Suspense key={index} fallback={null}><TodayCard /></Suspense>)}
     </div>
   </div>;

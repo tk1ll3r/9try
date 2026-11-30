@@ -40,13 +40,13 @@ test("presence: the app says it is open on every screen, says goodbye when it is
   await signIn(page);
   const sharing = await presenceServer(page, { audience: "friends", show_last_active: false });
   // Any screen, not only Mode: the heartbeat belongs to the signed-in app.
-  await page.goto("/notes");
+  await page.goto("/groups");
   await expect.poll(() => named(sharing, "presence_heartbeat")).toBe(1);
   const session = sharing.calls[0].body.p_session_id;
   expect(session).toMatch(/^[0-9a-f-]{36}$/);
 
-  // Every 30 seconds while the app is on screen, with the same session.
-  await page.clock.fastForward(30_000);
+  // Every 45 seconds while the app is on screen, with the same session.
+  await page.clock.fastForward(45_000);
   await expect.poll(() => named(sharing, "presence_heartbeat")).toBe(2);
 
   // Another app in front: one goodbye, then silence.
@@ -65,7 +65,7 @@ test("presence: a person who does not share is asked about once and never again"
   await page.clock.install();
   await signIn(page);
   const quiet = await presenceServer(page, null);
-  await page.goto("/notes");
+  await page.goto("/groups");
   await expect.poll(() => named(quiet, "presence_heartbeat")).toBe(1);
   await page.clock.fastForward(180_000);
   await show(page, false);
@@ -104,7 +104,7 @@ test("presence: chosen on the privacy screen, shown on Mode and on a friend's ca
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // Mode: the friend whose app is open is marked so. A friend who does not share has no mark at all.
-  await page.goto("/");
+  await page.goto("/mode");
   const rows = page.locator('section[aria-label="Mọi người"] > ul > li');
   await expect(rows).toHaveText([/Kha.*Chưa bật mode · Đang mở ứng dụng/, /Lan.*Chưa bật mode$/]);
 

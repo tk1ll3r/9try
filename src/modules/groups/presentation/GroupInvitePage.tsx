@@ -26,10 +26,10 @@ export function GroupInvitePage() {
     <div className="mx-auto max-w-xl pt-10">
       <Card>
         <div className="py-8 text-center">
-          {claim.isSuccess ? <CheckCircle2 className="mx-auto text-emerald-600" size={42} /> : claim.isError ? <Link2Off className="mx-auto text-red-500" size={42} /> : <div className="mx-auto size-10 animate-pulse rounded-full bg-[var(--soft)]" />}
+          {claim.isSuccess ? <CheckCircle2 className="mx-auto text-[var(--ok)]" size={42} /> : claim.isError ? <Link2Off className="mx-auto text-[var(--danger)]" size={42} /> : <div aria-hidden className="skeleton mx-auto size-11 rounded-full" />}
           <h1 className="mt-5 text-2xl font-black">{claim.isSuccess ? t("Xong rồi!") : claim.isError ? t("Lời mời không dùng được") : t("Đang tham gia nhóm")}</h1>
           <p className="mt-2 text-[var(--muted)]">{claim.isSuccess ? t("Bạn đã tham gia nhóm.") : claim.isError ? reason(claim.error) : t("Đang kiểm tra lời mời…")}</p>
-          {!claim.isPending && <Link to={claim.isSuccess ? `/groups/${claim.data}` : "/groups"} className="mt-6 inline-flex min-h-11 items-center rounded-2xl bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--paper)]">{claim.isSuccess ? t("Mở nhóm") : t("Mở danh sách nhóm")}</Link>}
+          {!claim.isPending && <Link to={claim.isSuccess ? `/groups/${claim.data}` : "/groups"} className="pressable mt-6 inline-flex min-h-11 items-center rounded-2xl border border-[var(--border)] bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--paper)]">{claim.isSuccess ? t("Mở nhóm") : t("Mở danh sách nhóm")}</Link>}
         </div>
       </Card>
     </div>

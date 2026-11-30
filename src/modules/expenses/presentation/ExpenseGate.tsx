@@ -11,6 +11,6 @@ import { t } from "../../../kernel/i18n";
  */
 export function ExpenseGate({ children }: { children: ReactNode }) {
   const features = useFeatures();
-  if (!features.ready) return <div role="status" aria-label={t("Đang tải trang")} className="space-y-5"><div className="skeleton h-12 w-3/4" /><div className="skeleton h-44" /></div>;
+  if (!features.ready) return <div role="status" aria-label={t("Đang tải trang")} className="space-y-5"><div className="skeleton h-12 w-3/4 rounded-[var(--r-lg)] border border-[var(--border)]" /><div className="skeleton h-44 rounded-[var(--r-lg)] border border-[var(--border)]" /></div>;
   return features.has(ledgerFeature) ? <>{children}</> : <Navigate to="/" replace />;
 }

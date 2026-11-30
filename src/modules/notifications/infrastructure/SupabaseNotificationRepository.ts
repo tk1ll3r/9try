@@ -7,12 +7,14 @@ export class SupabaseNotificationRepository implements NotificationRepository {
 
   async list(from: number, pageSize: number): Promise<AppNotification[]> {
     const { data, error } = await this.db.from("notifications")
-      .select("id,title,body,read_at,created_at,action_path")
+      // "*" and not a list of columns: a database without the newer ones (the face, 0107) still answers.
+      .select("*")
       .eq("user_id", this.userId).order("created_at", { ascending: false })
       .range(from, from + pageSize - 1);
     if (error) throw error;
     return (data ?? []).map(row => ({
-      id: row.id, title: row.title, body: row.body, readAt: row.read_at, createdAt: row.created_at, actionPath: row.action_path,
+      id: row.id, category: row.category ?? "", title: row.title, body: row.body, readAt: row.read_at, createdAt: row.created_at, actionPath: row.action_path,
+      icon: typeof row.icon === "string" && row.icon.startsWith("data:image/") ? row.icon : null,
     }));
   }
 

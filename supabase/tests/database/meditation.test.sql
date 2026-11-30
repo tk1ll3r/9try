@@ -3,7 +3,7 @@
 -- now() does not move inside a transaction, so time passes here by moving the session's clocks back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(46);
 
 insert into auth.users(id, instance_id, aud, role, email) values
  ('00000000-0000-4000-8000-000000000901','00000000-0000-0000-0000-000000000000','authenticated','authenticated','med-a@example.invalid'),
@@ -45,16 +45,16 @@ select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus
 reset role;
 update public.meditation_sessions set last_beat_at = now() - interval '100 seconds' where id = '00000000-0000-4000-8000-0000000009b1';
 set local role authenticated;
-select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus')->>'credited_seconds')::integer, 30, 'a phone that went quiet for 100 s earns nothing');
+select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus')->>'credited_seconds')::integer, 130, 'a focus sit that goes quiet for 100 s still counts them');
 reset role;
-select is((select interruptions from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b1'), 1, 'and that counts as an interruption');
+select is((select interruptions from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b1'), 0, 'and that quiet stretch is not thrown away');
 update public.meditation_sessions set last_beat_at = now() - interval '20 seconds' where id = '00000000-0000-4000-8000-0000000009b1';
 set local role authenticated;
-select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'paused')->>'credited_seconds')::integer, 50, 'leaving the app counts the focus up to that moment');
+select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'paused')->>'credited_seconds')::integer, 150, 'leaving the app counts the focus up to that moment');
 reset role;
 update public.meditation_sessions set paused_at = now() - interval '8 seconds', last_beat_at = now() - interval '8 seconds' where id = '00000000-0000-4000-8000-0000000009b1';
 set local role authenticated;
-select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus')->>'credited_seconds')::integer, 58, 'coming back within the 10 s grace counts the short leave');
+select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus')->>'credited_seconds')::integer, 158, 'coming back counts the short leave');
 reset role;
 update public.meditation_sessions set last_beat_at = now() - interval '6 seconds' where id = '00000000-0000-4000-8000-0000000009b1';
 set local role authenticated;
@@ -62,14 +62,14 @@ select public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'paused');
 reset role;
 update public.meditation_sessions set paused_at = now() - interval '60 seconds', last_beat_at = now() - interval '60 seconds' where id = '00000000-0000-4000-8000-0000000009b1';
 set local role authenticated;
-select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus')->>'credited_seconds')::integer, 64, 'a minute away earns nothing');
+select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b1', 'focus')->>'credited_seconds')::integer, 224, 'a minute away while the sit is still open still counts');
 reset role;
-select is((select seconds from public.meditation_days where user_id = '00000000-0000-4000-8000-000000000901'), 64, 'the day holds what the sit counted');
+select is((select seconds from public.meditation_days where user_id = '00000000-0000-4000-8000-000000000901'), 224, 'the day holds what the sit counted');
 
 -- Who sees a on the board.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000903',true);
-select is((select seconds from public.list_meditation_board('day', 'all') where user_id = '00000000-0000-4000-8000-000000000901'), 64, 'a stranger sees a on the whole-app board');
+select is((select seconds from public.list_meditation_board('day', 'all') where user_id = '00000000-0000-4000-8000-000000000901'), 224, 'a stranger sees a on the whole-app board');
 select is((select live_state from public.list_meditation_board('day', 'all') where user_id = '00000000-0000-4000-8000-000000000901'), 'focus', 'with a live sit to tick');
 select is((select count(*) from public.list_meditation_board('day', 'friends') where user_id = '00000000-0000-4000-8000-000000000901'), 0::bigint, 'but not among their friends');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000904',true);
@@ -116,17 +116,23 @@ select lives_ok($$ select public.meditation_start('00000000-0000-4000-8000-00000
 reset role;
 select is((select end_reason from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b3'), 'replaced', 'replaces the open one');
 
--- A phone that goes quiet, and the day's cap.
+-- A phone that goes quiet. The plan keeps counting; a day keeps counting past four hours.
 update public.meditation_sessions set last_beat_at = now() - interval '3 minutes' where id = '00000000-0000-4000-8000-0000000009b4';
 select private.meditation_reap();
-select is((select end_reason from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b4'), 'abandoned', 'the reaper ends a sit whose phone went quiet');
+select is((select ended_at is null from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b4'), true, 'a focus sit inside its plan stays open while the machine is quiet');
+update public.meditation_sessions
+  set state = 'paused', paused_at = now() - interval '20 minutes', last_beat_at = now() - interval '20 minutes', credited_seconds = 100
+  where id = '00000000-0000-4000-8000-0000000009b4';
+select private.meditation_reap();
+select is((select end_reason from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b4'), 'completed', 'the reaper completes a paused sit once its plan has run');
+select is((select credited_seconds from public.meditation_sessions where id = '00000000-0000-4000-8000-0000000009b4'), 600, 'and counts the hang up to the plan');
 update public.meditation_days set seconds = 14390 where user_id = '00000000-0000-4000-8000-000000000901';
 set local role authenticated;
 select public.meditation_start('00000000-0000-4000-8000-0000000009b5', 600);
 reset role;
 update public.meditation_sessions set last_beat_at = now() - interval '30 seconds' where id = '00000000-0000-4000-8000-0000000009b5';
 set local role authenticated;
-select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b5', 'focus')->>'credited_seconds')::integer, 10, 'a day counts at most four hours');
+select is((public.meditation_beat('00000000-0000-4000-8000-0000000009b5', 'focus')->>'credited_seconds')::integer, 30, 'a day keeps counting past four hours');
 reset role;
 
 -- The hall of fame.

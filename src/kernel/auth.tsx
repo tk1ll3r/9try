@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { forgetPrivateData, stopPushHere } from "./privateData";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { googleClientId, leaveForGoogle, takeGoogleToken } from "./google";
 import { isSupabaseConfigured, signInProviders, supabase } from "./supabase";
@@ -30,6 +31,8 @@ interface Auth {
    * start page when Google returns straight to this app. Resolves with the failure when it could not start.
    */
   signInWithGoogle(redirectTo: string): Promise<AuthFailure | null>;
+  /** Signs in with email and password (for local development). Resolves with error message if failed, or null. */
+  signInWithPassword?(email: string, password: string): Promise<string | null>;
   /** Set when the page was opened by a sign-in that did not finish. */
   failed: SignInFailure | null;
   /** Ends the session on this device. The sign-in screen comes back. */
@@ -102,8 +105,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
     // Until the exchange ends the screen keeps waiting, so the sign-in form does not flash by.
     let exchanging = true;
-    const { data } = client.auth.onAuthStateChange((_event, session) => {
+    const { data } = client.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      // Also when the session ends without the button (expired, signed out in another tab).
+      if (event === "SIGNED_OUT") void forgetPrivateData();
       if (session) setFailed(null);
       if (!exchanging) setLoading(false);
     });
@@ -147,8 +152,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase!.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
       return error;
     },
+    async signInWithPassword(email, password) {
+      if (!supabase) return "Supabase not configured";
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return error ? error.message : null;
+    },
     async signOut() {
+      // A shared phone: the next person must not get this one's messages on the lock screen.
+      await stopPushHere(endpoint => Promise.resolve(supabase!.from("push_subscriptions").delete().eq("endpoint", endpoint)));
       await supabase!.auth.signOut();
+      // A shared phone: the next person must not find this one's photos, drafts or recent names.
+      await forgetPrivateData();
     },
   }), [user, loading, failed, google]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

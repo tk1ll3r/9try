@@ -1,0 +1,168 @@
+// Shared HTTP helpers of the CryptoTrust gateway: errors, JSON answers, CORS and hashing.
+
+export const DEFAULT_ORIGINS = ["https://9try.gnouht.space", "http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:5180"];
+
+export class HttpError extends Error {
+  constructor(status, code, message = code, detail = null) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+export function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...extra,
+    },
+  });
+}
+
+export function base64url(bytes) {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+export async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function sha256Base64url(value) {
+  return base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+}
+
+export async function sha256Base64(value) {
+  const digest = await crypto.subtle.digest("SHA-256", typeof value === "string" ? new TextEncoder().encode(value) : value);
+  let binary = "";
+  for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function allowedOrigins(env) {
+  return new Set([...DEFAULT_ORIGINS, ...(env.CRYPTO_ALLOWED_ORIGINS ?? "").split(",").map(item => item.trim()).filter(Boolean)]);
+}
+
+export function cors(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin || !allowedOrigins(env).has(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "authorization, dpop, x-supabase-token, content-type, content-digest, signature, signature-input",
+    "Access-Control-Expose-Headers": "server-timing, x-request-id, x-decision-trace, retry-after, ratelimit-limit, ratelimit-remaining, ratelimit-reset",
+    "Access-Control-Max-Age": "600",
+    Vary: "Origin",
+  };
+}
+
+export function preflight(request, env) {
+  const headers = cors(request, env);
+  if (!headers["Access-Control-Allow-Origin"]) return json({ error: "origin_not_allowed" }, 403);
+  return new Response(null, { status: 204, headers: { ...headers, "Cache-Control": "no-store" } });
+}
+
+export function checkOrigin(request, env) {
+  const origin = request.headers.get("origin");
+  if (origin && !allowedOrigins(env).has(origin)) throw new HttpError(403, "origin_not_allowed");
+}
+
+export async function readBody(request, maxBytes = 64 * 1024) {
+  const length = Number(request.headers.get("content-length") ?? 0);
+  if (length > maxBytes) throw new HttpError(413, "body_too_large");
+  const text = await request.text();
+  if (text.length > maxBytes) throw new HttpError(413, "body_too_large");
+  if (!text) return { body: {}, raw: "" };
+  try {
+    return { body: JSON.parse(text), raw: text };
+  } catch {
+    throw new HttpError(400, "invalid_json");
+  }
+}
+
+const encoder = new TextEncoder();
+let macKey = null;
+
+function hex(buffer) {
+  return [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The account a Supabase access token names. Read without checking: the database checks the token. */
+function subjectOf(token) {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4))).sub ?? "-";
+  } catch {
+    return "-";
+  }
+}
+
+/**
+ * Proof for the database that this call comes through the gateway (migration 0090): an HMAC over
+ * the time, the account and the function, good for sixty seconds. Without the secret, nothing is sent.
+ */
+export async function attestation(env, token, name, seconds = Math.floor(Date.now() / 1000)) {
+  const secret = env.CRYPTO_DB_GATEWAY_SECRET;
+  if (!secret) return null;
+  if (macKey?.secret !== secret) {
+    macKey = { secret, key: await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) };
+  }
+  const mac = await crypto.subtle.sign("HMAC", macKey.key, encoder.encode(`v1.${seconds}.${subjectOf(token)}.${name}`));
+  return `v1.${seconds}.${hex(mac)}`;
+}
+
+/** Why the database refused, as a stable reason code. */
+function refusalReason(message) {
+  if (/gateway attestation/i.test(message)) return "gateway_attestation";
+  if (/session (expired|revoked)/i.test(message)) return "session_ended";
+  if (/not authenticated/i.test(message)) return "not_authenticated";
+  if (/permission denied/i.test(message)) return "permission_denied";
+  return "role_missing";
+}
+
+/**
+ * A Supabase RPC called as the signed-in person, so row-level security stays the authority. The
+ * gateway's request id travels along, and every chained event the call writes carries it.
+ */
+export async function rpc(env, token, name, args, { requestId = null } = {}) {
+  const headers = {
+    apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "",
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  if (requestId) headers["X-Crypto-Request-Id"] = requestId;
+  const attested = await attestation(env, token, name);
+  if (attested) headers["X-Crypto-Gateway"] = attested;
+
+  let response;
+  try {
+    response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, { method: "POST", headers, body: JSON.stringify(args) });
+  } catch {
+    throw new HttpError(502, "database_unavailable");
+  }
+
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { message: text.slice(0, 300) }; }
+  if (!response.ok) {
+    const message = String(data?.message ?? data?.error_description ?? "database request failed");
+    if (response.status === 401) throw new HttpError(401, "supabase_token_invalid");
+    if (response.status === 403 || /not authorized|session expired|not authenticated|permission denied/i.test(message)) {
+      throw new HttpError(403, "not_authorized", message, { reason: refusalReason(message) });
+    }
+    throw new HttpError(502, "database_error", "The database rejected the request.", { rpc: name, status: response.status, message });
+  }
+  return data;
+}
+
+/** A database call made by a route handler: the caller's token, session and request id. */
+export function callDb(call, name, args = {}) {
+  return rpc(call.env, call.supabaseToken, name, { p_session_id: call.sessionId, ...args }, { requestId: call.event.request_id });
+}

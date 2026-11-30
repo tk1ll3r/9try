@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { localDateKey, monthName } from "../../../kernel/dates";
 import { Card } from "../../../kernel/ui/Card";
 import { BarChart, StatTile, type Bar } from "../../../kernel/ui/Stat";
@@ -27,22 +27,25 @@ export function ExpenseStatsPage() {
 function Numbers({ ledger }: { ledger: Ledger }) {
   const { book } = ledger;
   const [period, setPeriod] = useState<Period>("month");
-  const now = new Date();
-  const sums = totals(filterExpenses(ledger.expenses, { from: startOf(period, now) }));
   const money = (amount: number) => formatMoney(amount, book.currency);
+  const categoryById = useMemo(() => new Map(book.categories.map(item => [item.id, item])), [book.categories]);
 
-  // The last twelve months, whatever period is chosen above: a trend needs its past.
-  const perMonth = new Map(totals(ledger.expenses).byMonth);
-  const bars: Bar[] = Array.from({ length: trendMonths }, (_, index) => {
-    const first = new Date(now.getFullYear(), now.getMonth() - (trendMonths - 1 - index), 1);
-    const amount = perMonth.get(localDateKey(first).slice(0, 7)) ?? 0;
-    return { label: String(first.getMonth() + 1), title: `${monthName(first.getMonth() + 1)} ${first.getFullYear()}: ${money(amount)}`, parts: [{ value: amount, color: "var(--tone-event)" }] };
-  });
+  const { sums, bars } = useMemo(() => {
+    const now = new Date();
+    const computedSums = totals(filterExpenses(ledger.expenses, { from: startOf(period, now) }));
+    const perMonth = new Map(totals(ledger.expenses).byMonth);
+    const computedBars: Bar[] = Array.from({ length: trendMonths }, (_, index) => {
+      const first = new Date(now.getFullYear(), now.getMonth() - (trendMonths - 1 - index), 1);
+      const amount = perMonth.get(localDateKey(first).slice(0, 7)) ?? 0;
+      return { label: String(first.getMonth() + 1), title: `${monthName(first.getMonth() + 1)} ${first.getFullYear()}: ${formatMoney(amount, book.currency)}`, parts: [{ value: amount, color: "var(--tone-event)" }] };
+    });
+    return { sums: computedSums, bars: computedBars };
+  }, [ledger.expenses, period, book.currency]);
 
   return <>
-    <div role="group" aria-label={t("Khoảng thời gian")} className="flex gap-1 rounded-2xl bg-[var(--soft)] p-1 sm:w-fit">
+    <div role="group" aria-label={t("Khoảng thời gian")} className="grid grid-cols-2 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-1 min-[420px]:flex sm:w-fit">
       {periods.map(([value, label]) => <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}
-        className={`min-h-9 flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-200 ${period === value ? "bg-[var(--surface)] text-[var(--ink)] shadow" : "text-[var(--muted)]"}`}>{label}</button>)}
+        className={`pressable min-h-11 flex-1 whitespace-nowrap rounded-xl border-2 px-3 text-sm font-semibold transition-[background-color,color,border-color] duration-200 ${period === value ? "border-[var(--edge)] bg-[var(--surface)] text-[var(--ink)]" : "border-transparent text-[var(--muted)]"}`}>{label}</button>)}
     </div>
 
     <div className="grid gap-5 xl:grid-cols-2">
@@ -56,11 +59,11 @@ function Numbers({ ledger }: { ledger: Ledger }) {
 
       <Card title={t("Theo hạng mục")}>
         {sums.byCategory.length ? <ul className="space-y-3">{sums.byCategory.map(([id, amount]) => {
-          const category = book.categories.find(item => item.id === id);
+          const category = categoryById.get(id);
           const Icon = categoryIcon(category?.icon);
           return <li key={id || "none"}>
             <p className="flex items-center gap-2 text-sm font-semibold"><Icon size={16} className="shrink-0 text-[var(--muted)]" /><span className="min-w-0 flex-1 truncate">{category?.name ?? t("Chưa xếp hạng mục")}</span><span className="tabular-nums">{money(amount)}</span></p>
-            <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-[var(--soft)]"><i className="block h-full rounded-full bg-[var(--tone-event)]" style={{ width: `${amount / sums.total * 100}%` }} /></span>
+            <span aria-hidden className="mt-1.5 block h-2.5 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--soft)]"><i className="block h-full w-full origin-left rounded-full bg-[var(--tone-event)] transition-transform duration-300" style={{ transform: `scaleX(${sums.total > 0 ? Math.max(0.02, amount / sums.total) : 0})` }} /></span>
           </li>;
         })}</ul> : <p className="py-6 text-center text-sm text-[var(--muted)]">{t("Chưa có khoản chi nào trong khoảng này.")}</p>}
       </Card>

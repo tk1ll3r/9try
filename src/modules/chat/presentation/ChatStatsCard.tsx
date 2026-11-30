@@ -15,7 +15,10 @@ export function ChatStatsCard() {
   const busiest = all.filter(conversation => conversation.recentMessages > 0).sort((a, b) => b.recentMessages - a.recentMessages).slice(0, 4);
   const total = all.reduce((sum, conversation) => sum + conversation.recentMessages, 0);
   return <Card title={t("Trò chuyện · 14 ngày qua")} action={<Link to="/chat" className="card-link">{t("Mở trò chuyện")}</Link>}>
-    {conversations.isError ? <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(conversations.error, t("Không tải được các cuộc trò chuyện."))}</p> : <>
+    {conversations.isPending ? <div role="status" aria-label={t("Đang tải…")} className="space-y-3">
+      <div className="grid grid-cols-3 gap-2">{[0, 1, 2].map(n => <div key={n} className="skeleton h-16 rounded-2xl" />)}</div>
+      <div className="skeleton h-12 rounded-2xl" />
+    </div> : conversations.isError ? <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(conversations.error, t("Không tải được các cuộc trò chuyện."))}</p> : <>
       <div className="grid grid-cols-3 gap-2">
         <StatTile value={total} label={t("tin nhắn")} />
         <StatTile value={all.length} label={t("cuộc trò chuyện")} />
@@ -27,7 +30,7 @@ export function ChatStatsCard() {
           {busiest.map(conversation => <li key={conversation.id}>
             <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate font-semibold">{conversation.title}</span>
               <span className="shrink-0 text-xs tabular-nums text-[var(--muted)]">{t("{0} tin", conversation.recentMessages)}</span></p>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--soft)]"><i className="block h-full rounded-full bg-[var(--tone-class)]" style={{ width: `${conversation.recentMessages / busiest[0].recentMessages * 100}%` }} /></div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--soft)]"><i className="block h-full origin-left rounded-full bg-[var(--tone-class)]" style={{ transform: `scaleX(${conversation.recentMessages / busiest[0].recentMessages})` }} /></div>
           </li>)}
         </ul>
       </>}

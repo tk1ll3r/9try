@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { holdReload } from "./inFlight";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFeatures } from "./features";
 import type { AgendaItem, FeatureModule, FriendSignal, ModuleRegistry, NavContribution, SearchItem } from "./module";
@@ -33,14 +34,25 @@ const Current = createContext<Session | null>(null);
  */
 export function SessionProvider({ userId, registry, children }: { userId: string; registry: ModuleRegistry; children: ReactNode }) {
   const [session] = useState(() => new Session(userId, registry));
-  // Realtime marks a query stale when its rows change. A screen opened again inside a minute
-  // shows the last answer at once, and focusing the window does not ask the database again.
+  // Realtime marks a query stale when its rows change. Keeping a 5-minute stale window and
+  // disabling background interval polling avoids redundant Supabase egress when navigating screens.
   const [queries] = useState(() => new QueryClient({ defaultOptions: { queries: {
-    retry: false, staleTime: 60_000, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    retry: false, staleTime: 300_000, gcTime: 1_800_000, refetchOnWindowFocus: false, refetchOnReconnect: false, refetchIntervalInBackground: false,
   } } }));
   // In development React's StrictMode runs this cleanup right after the first mount and mounts again.
   // Ending the session there would leave the screens holding dead services, so the end waits a moment
   // and the second mount calls it off. A real unmount (sign-out, another account) lets it happen.
+  // A new version of the app waits while something is being sent (a message, a post, a reaction): see inFlight.ts.
+  useEffect(() => {
+    let release: (() => void) | null = null;
+    const check = () => {
+      const sending = queries.isMutating() > 0;
+      if (sending && !release) release = holdReload();
+      if (!sending && release) { release(); release = null; }
+    };
+    const stop = queries.getMutationCache().subscribe(check);
+    return () => { stop(); release?.(); };
+  }, [queries]);
   const ending = useRef<number | undefined>(undefined);
   useEffect(() => {
     window.clearTimeout(ending.current);

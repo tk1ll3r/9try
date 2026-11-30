@@ -1,0 +1,217 @@
+{
+  "recorded_at": "2026-11-25T02:30:39.537Z",
+  "runtime": "Node v22.23.3 (linux/x64)",
+  "modules_tested": [
+    "worker/crypto/gateway.js",
+    "worker/crypto/tokens.js",
+    "worker/crypto/dpop.js",
+    "worker/crypto/guard.js",
+    "worker/crypto/pep.js"
+  ],
+  "t8_1000_token_guard_off_vs_on": {
+    "tokens_per_run": 1000,
+    "replications": 5,
+    "guard_off_mean_wall_ms": 567.31,
+    "guard_off_mean_cpu_ms": 645.25,
+    "guard_off_mean_ecdsa_ops": 1000,
+    "guard_on_mean_wall_ms": 136.93,
+    "guard_on_mean_cpu_ms": 161.7,
+    "guard_on_mean_ecdsa_ops": 61,
+    "guard_on_mean_blocked_429": 939,
+    "mean_crypto_ops_avoided_pct": 93.9,
+    "mean_cpu_time_saved_pct": 74,
+    "mean_wall_time_saved_pct": 75.58,
+    "reps": [
+      {
+        "rep": 1,
+        "guard_off": {
+          "ecdsa_verifications": 1000,
+          "wall_ms": 705.76,
+          "cpu_ms": 927.5,
+          "p50_ms": 0.646,
+          "p95_ms": 1.121
+        },
+        "guard_on": {
+          "ecdsa_verifications_401": 61,
+          "blocked_429_before_crypto": 939,
+          "first_429_at": 62,
+          "wall_ms": 142.88,
+          "cpu_ms": 162.95,
+          "p50_ms": 0.105,
+          "p95_ms": 0.453
+        },
+        "crypto_ops_avoided_pct": 93.9,
+        "cpu_time_saved_pct": 82.4,
+        "wall_time_saved_pct": 79.8
+      },
+      {
+        "rep": 2,
+        "guard_off": {
+          "ecdsa_verifications": 1000,
+          "wall_ms": 550.19,
+          "cpu_ms": 591.78,
+          "p50_ms": 0.517,
+          "p95_ms": 0.775
+        },
+        "guard_on": {
+          "ecdsa_verifications_401": 61,
+          "blocked_429_before_crypto": 939,
+          "first_429_at": 62,
+          "wall_ms": 132.3,
+          "cpu_ms": 221.87,
+          "p50_ms": 0.086,
+          "p95_ms": 0.497
+        },
+        "crypto_ops_avoided_pct": 93.9,
+        "cpu_time_saved_pct": 62.5,
+        "wall_time_saved_pct": 76
+      },
+      {
+        "rep": 3,
+        "guard_off": {
+          "ecdsa_verifications": 1000,
+          "wall_ms": 522.91,
+          "cpu_ms": 582.42,
+          "p50_ms": 0.493,
+          "p95_ms": 0.783
+        },
+        "guard_on": {
+          "ecdsa_verifications_401": 61,
+          "blocked_429_before_crypto": 939,
+          "first_429_at": 62,
+          "wall_ms": 128.03,
+          "cpu_ms": 133.29,
+          "p50_ms": 0.09,
+          "p95_ms": 0.47
+        },
+        "crypto_ops_avoided_pct": 93.9,
+        "cpu_time_saved_pct": 77.1,
+        "wall_time_saved_pct": 75.5
+      },
+      {
+        "rep": 4,
+        "guard_off": {
+          "ecdsa_verifications": 1000,
+          "wall_ms": 546.51,
+          "cpu_ms": 590.72,
+          "p50_ms": 0.482,
+          "p95_ms": 0.949
+        },
+        "guard_on": {
+          "ecdsa_verifications_401": 61,
+          "blocked_429_before_crypto": 939,
+          "first_429_at": 62,
+          "wall_ms": 129.2,
+          "cpu_ms": 133.99,
+          "p50_ms": 0.079,
+          "p95_ms": 0.456
+        },
+        "crypto_ops_avoided_pct": 93.9,
+        "cpu_time_saved_pct": 77.3,
+        "wall_time_saved_pct": 76.4
+      },
+      {
+        "rep": 5,
+        "guard_off": {
+          "ecdsa_verifications": 1000,
+          "wall_ms": 511.19,
+          "cpu_ms": 533.81,
+          "p50_ms": 0.463,
+          "p95_ms": 0.765
+        },
+        "guard_on": {
+          "ecdsa_verifications_401": 61,
+          "blocked_429_before_crypto": 939,
+          "first_429_at": 62,
+          "wall_ms": 152.24,
+          "cpu_ms": 156.4,
+          "p50_ms": 0.087,
+          "p95_ms": 0.441
+        },
+        "crypto_ops_avoided_pct": 93.9,
+        "cpu_time_saved_pct": 70.7,
+        "wall_time_saved_pct": 70.2
+      }
+    ]
+  },
+  "t2_naive_vs_kid_pinned_jwt": {
+    "total_vectors": 8,
+    "before_naive_bypassed_count": 3,
+    "after_cryptotrust_rejected_count": 8,
+    "vectors": [
+      {
+        "id": "T2-1",
+        "name": "alg=none unsigned",
+        "before_naive_accepted": true,
+        "before_naive_detail": "alg_none_bypass",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "algorithm_not_allowed"
+      },
+      {
+        "id": "T2-2",
+        "name": "HS256 public-key confusion",
+        "before_naive_accepted": true,
+        "before_naive_detail": "hs256_key_confusion_bypass",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "algorithm_not_allowed"
+      },
+      {
+        "id": "T2-3",
+        "name": "RS256 disallowed algorithm",
+        "before_naive_accepted": false,
+        "before_naive_detail": "other_alg_failed_sig",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "algorithm_not_allowed"
+      },
+      {
+        "id": "T2-4",
+        "name": "EdDSA on ES256 kid mismatch",
+        "before_naive_accepted": false,
+        "before_naive_detail": "other_alg_failed_sig",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "algorithm_key_mismatch"
+      },
+      {
+        "id": "T2-5",
+        "name": "Wrong typ (JWT instead of at+jwt)",
+        "before_naive_accepted": true,
+        "before_naive_detail": "missing_typ_check",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "wrong_type"
+      },
+      {
+        "id": "T2-6",
+        "name": "Unknown kid",
+        "before_naive_accepted": false,
+        "before_naive_detail": "other_alg_failed_sig",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "unknown_kid"
+      },
+      {
+        "id": "T2-7",
+        "name": "Wrong audience",
+        "before_naive_accepted": false,
+        "before_naive_detail": "wrong_audience",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "wrong_audience"
+      },
+      {
+        "id": "T2-8",
+        "name": "Expired token",
+        "before_naive_accepted": false,
+        "before_naive_detail": "expired",
+        "after_cryptotrust_rejected_401": true,
+        "after_cryptotrust_reason": "expired"
+      }
+    ]
+  },
+  "t1_t4_bearer_p0_vs_dpop_p1": {
+    "t1_stolen_token_sent": 12,
+    "t1_before_p0_bearer_accepted": 12,
+    "t1_after_p1_dpop_accepted": 0,
+    "t4_replay_pairs_sent": 12,
+    "t4_before_p0_replay_accepted": 12,
+    "t4_after_p1_first_use_accepted": 12,
+    "t4_after_p1_replay_accepted": 0
+  }
+}

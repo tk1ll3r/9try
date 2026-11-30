@@ -1,10 +1,11 @@
 import type { ButtonHTMLAttributes } from "react";
 
 const looks = {
-  primary: "bg-[var(--ink)] text-[var(--paper)]",
-  secondary: "bg-[var(--lime)] text-[#160f14]",
+  // Primary action: warm plum ink with high-contrast text (soft, timeless, WCAG AAA).
+  primary: "bg-[var(--cta)] text-[var(--on-cta)]",
+  secondary: "bg-[var(--lime)] text-[#2b1422]",
   ghost: "bg-transparent",
-  danger: "bg-red-600 text-white",
+  danger: "bg-[var(--danger)] text-white dark:text-[#150a0f]",
   // White in both themes: the look Google asks for on its sign-in button.
   white: "border border-[#747775] bg-white text-[#1f1f1f]",
 };

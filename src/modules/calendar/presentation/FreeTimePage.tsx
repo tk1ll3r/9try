@@ -1,5 +1,5 @@
 import { CalendarSearch } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
 import { useModule } from "../../../kernel/session";
@@ -48,11 +48,17 @@ export function FreeTimePage() {
     } finally { setSearching(false); }
   }
 
-  const byDay = new Map<string, Interval[]>();
-  for (const slot of result?.slots ?? []) {
-    const key = day.format(slot.start);
-    byDay.set(key, [...(byDay.get(key) ?? []), slot]);
-  }
+  const byDay = useMemo(() => {
+    const grouped = new Map<string, Interval[]>();
+    for (const slot of result?.slots ?? []) {
+      const key = day.format(slot.start);
+      const list = grouped.get(key);
+      if (list) list.push(slot);
+      else grouped.set(key, [slot]);
+    }
+    return [...grouped];
+  }, [result]);
+  const invalidHours = fromHour >= toHour;
 
   return (
     <div className="space-y-5">
@@ -78,23 +84,24 @@ export function FreeTimePage() {
               {[12, 17, 18, 20, 21, 22, 23].map(hour => <option key={hour} value={hour}>{hour}:00</option>)}
             </select></label>
           </div>
-          <Button type="submit" disabled={searching || fromHour >= toHour}>{searching ? t("Đang tìm…") : t("Tìm giờ rảnh")}</Button>
+          {invalidHours && <p role="alert" className="text-sm font-semibold text-[var(--danger)]">{t("Giờ kết thúc phải sau giờ bắt đầu.")}</p>}
+          <Button type="submit" disabled={searching || invalidHours}>{searching ? t("Đang tìm…") : t("Tìm giờ rảnh")}</Button>
         </form>
-        {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
       </Card>
 
       {result && (
         <Card title={t("Giờ cùng rảnh · {0}", result.slots.length)}>
-          {result.unknown.length > 0 && <p className="mb-3 rounded-2xl bg-amber-100 p-3 text-sm text-amber-950">{t("Chưa rõ lịch của {0} vì họ chưa chia sẻ bận/rảnh với bạn. Kết quả dưới đây không tính đến họ.", result.unknown.join(", "))} <Link to="/calendar/requests" className="font-semibold underline">{t("Hỏi xem lịch")}</Link></p>}
+          {result.unknown.length > 0 && <p className="mb-3 rounded-2xl border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] bg-[var(--warn-bg)] p-3 text-sm leading-6 text-[var(--ink)]">{t("Chưa rõ lịch của {0} vì họ chưa chia sẻ bận/rảnh với bạn. Kết quả dưới đây không tính đến họ.", result.unknown.join(", "))} <Link to="/calendar/requests" className="font-semibold underline">{t("Hỏi xem lịch")}</Link></p>}
           {result.slots.length === 0 ? <p className="py-4 text-sm text-[var(--muted)]">{t("Không có khoảng nào đủ dài. Thử giảm thời lượng hoặc mở rộng khung giờ.")}</p> : (
             <div className="space-y-4">
               <p className="text-sm text-[var(--muted)]">{t("Chạm một khung giờ để rủ mọi người vào giờ đó.")}</p>
-              {[...byDay].map(([label, slots]) => <section key={label}>
-                <h2 className="mb-2 text-sm font-bold capitalize text-[var(--muted)]">{label}</h2>
+              {byDay.map(([label, slots]) => <section key={label}>
+                <h3 className="mb-2 text-sm font-bold capitalize text-[var(--muted)]">{label}</h3>
                 <ul className="flex flex-wrap gap-2">{slots.map(slot => <li key={slot.start}>
                   <button type="button" aria-label={t("Rủ mọi người, {0}, {1}–{2}", label, time.format(slot.start), time.format(slot.end))}
                     onClick={() => { setPicked({ start: slot.start, end: Math.min(slot.end, slot.start + result.minutes * 60_000) }); setProposing(true); }}
-                    className="pressable min-h-11 rounded-2xl bg-[var(--soft)] px-3 py-2 text-sm font-semibold tabular-nums hover:bg-[var(--lime)] hover:text-[var(--ink)]">{time.format(slot.start)}–{time.format(slot.end)}</button>
+                    className="pressable min-h-11 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 py-2 text-sm font-semibold tabular-nums text-[var(--ink)] hover:border-[var(--edge)] hover:bg-[var(--surface)]">{time.format(slot.start)}–{time.format(slot.end)}</button>
                 </li>)}</ul>
               </section>)}
             </div>

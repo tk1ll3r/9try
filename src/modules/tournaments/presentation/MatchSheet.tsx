@@ -36,19 +36,19 @@ export function MatchSheet({ category, match, results, game, onClose, admin = fa
   return <DialogPanel open onOpenChange={open => { if (!open) onClose(); }} busy={pending} size="sm"
     title={t("Trận {0} · {1}", match.number, match.round)} description={[category.name, when, match.court].filter(Boolean).join(" · ")}>
     <div className="space-y-4">
-      <section aria-label={t("Tỉ số")} className="sit-screen grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[var(--r-lg)] p-4 text-center">
+      <section aria-label={t("Tỉ số")} className="sit-screen grid grid-cols-1 items-center gap-2 rounded-[var(--r-lg)] border border-[var(--border)] p-4 text-center sm:grid-cols-[1fr_auto_1fr]">
         <p className={`text-sm font-bold ${result?.winner === "a" ? "text-amber-300" : ""}`}>{nameA}</p>
         <div><PhaseBadge phase={phase} /><p className="mt-1 text-2xl font-black tabular-nums">{score || "vs"}</p></div>
         <p className={`text-sm font-bold ${result?.winner === "b" ? "text-amber-300" : ""}`}>{nameB}</p>
       </section>
 
-      {!admin && mine && <p className="rounded-2xl bg-[var(--soft)] p-3 text-sm">
+      {!admin && mine && <p className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3 text-sm">
         {t("Bạn đã cược {0} xu cho {1}.", formatCoins(mine.stake), mine.side === "a" ? nameA : nameB)}{" "}
         {market?.status === "settled" ? (market.winningSide === mine.side ? t("Thắng: nhận {0} xu.", formatCoins(mine.stake * 2)) : t("Lần này chưa trúng.")) : market?.status === "refunded" || market?.status === "cancelled" ? t("Xu đã được hoàn.") : t("Cược đã chốt, không đổi được.")}
       </p>}
 
       {!admin && !mine && phase === "betting" && ready && <section aria-label={t("Đặt cược")} className="space-y-3">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
           {(["a", "b"] as const).map(option => <button key={option} type="button" aria-pressed={side === option} onClick={() => setSide(option)}
             className={`pressable rounded-2xl border-2 p-3 text-left ${side === option ? "border-[var(--accent)] bg-[var(--soft)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
             <b className="block truncate">{option === "a" ? nameA : nameB}</b>
@@ -67,12 +67,12 @@ export function MatchSheet({ category, match, results, game, onClose, admin = fa
           onClick={() => side && run(() => tournament.placeBet(id, side, stake))}>
           {side ? t("Cược {0} xu cho {1}", formatCoins(stake), side === "a" ? nameA : nameB) : t("Chọn bên bạn tin sẽ thắng")}
         </Button>
-        <p className="text-xs text-[var(--muted)]">{t("Ví còn {0} xu. Không thể đổi hay rút sau khi đặt. Cần ít nhất 6 người cược để trả thưởng gấp đôi; ít hơn thì hoàn xu.", formatCoins(game.balance))}</p>
+        <p className="text-xs text-[var(--muted)]">{t("Ví còn {0} xu. Không thể đổi hay rút sau khi đặt. Đoán đúng nhận gấp đôi, đoán sai mất số xu đã cược.", formatCoins(game.balance))}</p>
       </section>}
 
       {!admin && phase === "waiting" && <p className="text-sm text-[var(--muted)]">{t("Admin chưa mở cược trận này.")}</p>}
 
-      {!admin && (phase === "waiting" || phase === "betting") && ready && <div className="flex items-center gap-2 text-sm">
+      {!admin && (phase === "waiting" || phase === "betting") && ready && <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-[var(--muted)]">{t("Dự đoán miễn phí:")}</span>
         {(["a", "b"] as const).map(option => <button key={option} type="button" aria-pressed={result?.myVote === option} disabled={pending} onClick={() => run(() => tournament.vote(id, option))}
           className={`pressable min-h-11 flex-1 truncate rounded-full px-3 font-semibold ${result?.myVote === option ? "bg-[var(--ink)] text-[var(--paper)]" : "bg-[var(--soft)]"}`}>

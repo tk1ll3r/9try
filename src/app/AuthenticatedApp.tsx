@@ -3,21 +3,32 @@ import { useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "../kernel/auth";
 import { isInstalled } from "../kernel/install";
 import { isPlainPath } from "../kernel/module";
-import { AuthPage } from "../modules/identity/presentation/AuthPage";
 import { t } from "../kernel/i18n";
 
-// The sign-in screen does not need the modules, so they are downloaded after sign-in. (Starting this download
-// while the session was still being checked was tried on 2026-11-07: a failed early import could leave lazy()
-// with a failed module, so it was taken out.)
-const SignedInApp = lazy(() => import("./SignedInApp"));
-// The page that says what the app is. Someone who comes back signed in never downloads it.
-const LandingPage = lazy(() => import("./landing/LandingPage"));
+function lazyWithRetry<T extends React.ComponentType<any>>(importer: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch {
+      await new Promise(resolve => setTimeout(resolve, 150));
+      return await importer();
+    }
+  });
+}
+
+// The sign-in screen and landing page stay out of a returning signed-in user's download.
+const AuthPage = lazyWithRetry(() => import("../modules/identity/presentation/AuthPage").then(m => ({ default: m.AuthPage })));
+const SignedInApp = lazyWithRetry(() => import("./SignedInApp"));
+const LandingPage = lazyWithRetry(() => import("./landing/LandingPage"));
+const LegalPage = lazyWithRetry(() => import("./landing/LegalPage"));
 
 export default function AuthenticatedApp() { return <AuthProvider><AppRoutes /></AuthProvider>; }
 function AppRoutes() {
   const { user, loading, failed } = useAuth();
   const { pathname, state } = useLocation();
   const waiting = <div role="status" className="grid min-h-dvh place-items-center">{t("Đang kiểm tra đăng nhập…")}</div>;
+  // The privacy policy and the terms are for anyone, signed in or not, and do not wait for sign-in.
+  if (pathname === "/privacy" || pathname === "/terms") return <Suspense fallback={waiting}><LegalPage page={pathname === "/privacy" ? "privacy" : "terms"} /></Suspense>;
   if (loading) return waiting;
   if (!user) {
     // The path goes into the emailed link, so only a plain in-app path is passed on. Whether it is a real
@@ -29,8 +40,8 @@ function AppRoutes() {
     // where a newcomer most often arrives. Sign-in is one press away, at /login. Whoever opens the
     // installed app, or comes back from a sign-in that did not work, already knows the app and goes
     // straight to sign-in, where the failure is explained.
-    if (pathname !== "/login" && !isInstalled() && !failed) return <Suspense fallback={waiting}><LandingPage /></Suspense>;
-    return <AuthPage returnPath={returnPath} />;
+    if (pathname !== "/login" && !pathname.startsWith("/crypto") && !isInstalled() && !failed) return <Suspense fallback={waiting}><LandingPage /></Suspense>;
+    return <Suspense fallback={waiting}><AuthPage returnPath={returnPath} /></Suspense>;
   }
   return <Suspense fallback={waiting}><SignedInApp userId={user.id} /></Suspense>;
 }

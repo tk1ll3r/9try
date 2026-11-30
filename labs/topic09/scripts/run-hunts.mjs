@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { rules } from "./hunt-rules.mjs";
 
 const labDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const openSearchUrl = process.env.TOPIC09_OPENSEARCH_URL ?? "http://127.0.0.1:9200";
@@ -16,18 +17,6 @@ const pointer = JSON.parse(await readFile(resolve(labDir, ".lab-data/latest-run.
 const runId = runArg ?? pointer.run_id;
 if (!/^[A-Za-z0-9._:-]{1,120}$/.test(runId)) throw new Error("Invalid run id.");
 
-const rules = [
-  { id: "LAB-H01", title: "Replayed proof identifier", severity: "high", attack: "LAB-ATT-01", query: { term: { "event_type.keyword": "dpop_replay" } } },
-  { id: "LAB-H02", title: "Token confirmation binding mismatch", severity: "critical", attack: "LAB-ATT-02", query: { term: { "token_binding.keyword": "mismatch" } } },
-  { id: "LAB-H03", title: "Invalid signature, algorithm, or key id", severity: "critical", attack: "LAB-ATT-03", query: { bool: { should: [{ term: { "signature_status.keyword": "invalid" } }, { term: { "alg.keyword": "none" } }, { term: { "kid.keyword": "unknown" } }], minimum_should_match: 1 } } },
-  { id: "LAB-H04", title: "Unapproved privilege change", severity: "high", attack: "LAB-ATT-04", query: { term: { "credential_change.keyword": "role_escalation" } } },
-  { id: "LAB-H05", title: "Repeated object-level authorization denials", severity: "high", attack: "LAB-ATT-05", query: { bool: { filter: [{ term: { "event_type.keyword": "object_authorization" } }, { term: { "decision.keyword": "deny" } }] } }, minimumDistinctObjects: 3 },
-  { id: "LAB-H06", title: "Untrusted workload certificate", severity: "critical", attack: "LAB-ATT-06", query: { bool: { should: [{ term: { "event_type.keyword": "mtls_peer_rejected" } }, { term: { "proof_status.keyword": "peer_invalid" } }], minimum_should_match: 1 } } },
-  { id: "LAB-H07", title: "KMS operation denied by policy", severity: "high", attack: "LAB-ATT-07", query: { bool: { should: [{ term: { "event_type.keyword": "kms_policy_denied" } }, { range: { kms_calls: { gte: 10 } } }], minimum_should_match: 1 } } },
-  { id: "LAB-H08", title: "Cloud role assumed outside the allowlist", severity: "high", attack: "LAB-ATT-08", query: { term: { "credential_change.keyword": "cloud_role_assumption" } } },
-  { id: "LAB-H09", title: "Telemetry integrity gap", severity: "critical", attack: "LAB-ATT-09", query: { bool: { should: [{ term: { "event_integrity.keyword": "broken" } }, { term: { "event_type.keyword": "log_chain_gap" } }], minimum_should_match: 1 } } },
-  { id: "LAB-H10", title: "Burst of token signature failures", severity: "high", attack: "LAB-ATT-10", query: { bool: { filter: [{ term: { "event_type.keyword": "token_signature_rejected" } }, { term: { "signature_status.keyword": "invalid" } }] } }, minimumEvents: 5 },
-];
 
 async function search(index, body) {
   const response = await fetch(`${target.origin}/${index}/_search`, {

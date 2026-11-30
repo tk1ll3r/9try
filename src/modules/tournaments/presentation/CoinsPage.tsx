@@ -13,7 +13,12 @@ import { tournamentsModule } from "../tournaments.module";
 import { formatCoins, RoleSwitch, TournamentHero } from "./parts";
 import { emptyGame, tournamentKey, useCoinBoard, useGame, useTournamentLive, useTransfers } from "./useTournament";
 
-const medals = ["🥇", "🥈", "🥉"];
+function coinRankTone(rank: number) {
+  if (rank === 1) return "bg-amber-400 text-[#1f1524] border-[#1f1524]";
+  if (rank === 2) return "bg-slate-300 text-[#0f172a] border-[#0f172a]";
+  if (rank === 3) return "bg-amber-700 text-white border-[#1f1524]";
+  return "bg-[var(--soft)] text-[var(--muted)] border-transparent";
+}
 
 /** The coin board of every member, and coins between members: send at once, or ask and wait for a yes. */
 export function CoinsPage() {
@@ -44,8 +49,8 @@ export function CoinsPage() {
 
     {toAnswer.length > 0 && <section aria-label={t("Đang xin xu bạn")} className="space-y-2">
       <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Đang xin xu bạn · {0}", toAnswer.length)}</h2>
-      {toAnswer.map(item => <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-[var(--r-md)] border border-amber-400/50 bg-amber-300/10 p-3">
-        <HandCoins size={20} className="text-amber-500" />
+      {toAnswer.map(item => <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] bg-[var(--warn-bg)] p-3">
+        <HandCoins size={20} aria-hidden className="shrink-0 text-[var(--warn)]" />
         <span className="min-w-0 flex-1 text-sm"><b>{t("{0} xin {1} xu", item.otherName, formatCoins(item.amount))}</b>{item.note && <span className="block text-[var(--muted)]">“{item.note}”</span>}</span>
         <Button disabled={pending || item.amount > gameState.balance} onClick={() => run(() => tournament.answerAsk(item.id, true))}>{t("Cho xu")}</Button>
         <Button variant="ghost" disabled={pending} onClick={() => run(() => tournament.answerAsk(item.id, false))}>{t("Từ chối")}</Button>
@@ -54,23 +59,23 @@ export function CoinsPage() {
 
     {board.isError && <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(board.error, t("Không tải được bảng xu."))}</p>}
     {board.isPending ? <div role="status" aria-label={t("Đang tải bảng xu")} className="skeleton h-64" /> : <ol ref={list} aria-label={t("Bảng xu")} className="space-y-2">
-      {rows.map(row => <li key={row.userId} data-flip={row.userId} className={`flex items-center gap-3 rounded-[var(--r-md)] border p-3 ${row.isMe ? "border-[var(--lime-strong)] bg-[var(--soft)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-        <span className="w-8 shrink-0 text-center font-black tabular-nums text-[var(--muted)]">{row.rank <= 3 ? medals[row.rank - 1] : row.rank}</span>
+      {rows.map(row => <li key={row.userId} data-flip={row.userId} className={`flex flex-wrap items-center gap-2 rounded-[var(--r-md)] border-2 p-3 sm:flex-nowrap sm:gap-3 ${row.isMe ? "border-[var(--lime-strong)] bg-[var(--soft)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
+        <span className={`inline-grid size-8 shrink-0 place-items-center rounded-full border-2 text-xs font-black tabular-nums ${coinRankTone(row.rank)}`}>{row.rank}</span>
         <Avatar name={row.name} src={row.avatarUrl} className="size-10 shrink-0 bg-[var(--ink)] text-sm font-bold text-[var(--paper)]" />
         <span className="min-w-0 flex-1"><b className="block truncate">{row.name}{row.isMe && <span className="ml-1 text-xs font-semibold text-[var(--muted)]">{t("(bạn)")}</span>}</b>
-          <small className="text-[var(--muted)]">{row.inPlay ? t("{0} xu đang cược", formatCoins(row.inPlay)) : " "}</small></span>
+          <small className="text-[var(--muted)]">{row.inPlay ? t("{0} xu đang cược", formatCoins(row.inPlay)) : "\u00a0"}</small></span>
         <b className="shrink-0 tabular-nums">{formatCoins(row.balance)}</b>
-        {row.rank === 1 && <Crown size={16} className="shrink-0 text-amber-500" aria-hidden />}
+        {row.rank === 1 && <Crown size={16} className="shrink-0 text-[var(--warn)]" aria-hidden />}
         {!row.isMe && <span className="flex shrink-0 gap-1">
-          <button type="button" aria-label={t("Gửi xu cho {0}", row.name)} onClick={() => setTarget({ row, kind: "send" })} className="pressable grid size-11 place-items-center rounded-full bg-[var(--soft)]"><Send size={16} /></button>
-          <button type="button" aria-label={t("Xin xu từ {0}", row.name)} onClick={() => setTarget({ row, kind: "ask" })} className="pressable grid size-11 place-items-center rounded-full bg-[var(--soft)]"><HandCoins size={16} /></button>
+          <button type="button" aria-label={t("Gửi xu cho {0}", row.name)} onClick={() => setTarget({ row, kind: "send" })} className="pressable grid size-11 place-items-center rounded-full bg-[var(--soft)]"><Send size={16} aria-hidden /></button>
+          <button type="button" aria-label={t("Xin xu từ {0}", row.name)} onClick={() => setTarget({ row, kind: "ask" })} className="pressable grid size-11 place-items-center rounded-full bg-[var(--soft)]"><HandCoins size={16} aria-hidden /></button>
         </span>}
       </li>)}
     </ol>}
 
     {waiting.length > 0 && <section aria-label={t("Bạn đang xin")} className="space-y-2">
       <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Bạn đang xin")}</h2>
-      {waiting.map(item => <div key={item.id} className="flex items-center gap-3 rounded-[var(--r-md)] bg-[var(--soft)] p-3 text-sm">
+      {waiting.map(item => <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--soft)] p-3 text-sm">
         <span className="min-w-0 flex-1">{t("Xin {0} {1} xu · đang chờ", item.otherName, formatCoins(item.amount))}</span>
         <Button variant="ghost" disabled={pending} onClick={() => run(() => tournament.cancelAsk(item.id))}>{t("Hủy")}</Button>
       </div>)}
@@ -81,7 +86,7 @@ export function CoinsPage() {
       <ul className="space-y-1 text-sm">{history.map(item => {
         const received = item.status === "done" && item.incoming;
         return <li key={item.id} className="flex items-center gap-2">
-          {received ? <ArrowDownLeft size={15} className="text-emerald-500" /> : <ArrowUpRight size={15} className="text-rose-500" />}
+          {received ? <ArrowDownLeft size={15} aria-hidden className="shrink-0 text-[var(--ok)]" /> : <ArrowUpRight size={15} aria-hidden className="shrink-0 text-[var(--danger)]" />}
           <span className="min-w-0 flex-1 truncate">{item.status === "done" ? (received ? t("Nhận {0} xu từ {1}", formatCoins(item.amount), item.otherName) : t("Gửi {0} xu cho {1}", formatCoins(item.amount), item.otherName))
             : item.status === "declined" ? t("Yêu cầu {0} xu với {1} bị từ chối", formatCoins(item.amount), item.otherName) : t("Đã hủy yêu cầu {0} xu", formatCoins(item.amount))}</span>
           <span className="text-xs text-[var(--muted)]">{new Date(item.createdAt).toLocaleDateString(locale)}</span>

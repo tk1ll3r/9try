@@ -25,7 +25,7 @@ Plan your day and stay close to the friends you choose.
 
 ## Features
 
-Modes, moments, meditation with a live leaderboard, chat, calendar, relationships, habits, notes and privacy controls for small groups.
+Modes, moments and a Home feed with music previews, meditation with a live leaderboard, chat, calendar, relationships, shared expenses and privacy controls for small groups.
 
 ## Run locally
 

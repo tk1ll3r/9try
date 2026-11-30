@@ -7,16 +7,13 @@ const fits = (page: Page) => expect.poll(async () => page.evaluate(() => documen
 const visitor = (page: Page) => page.route("**/auth/v1/**", route => route.fulfill({ json: {} }));
 const title = "Biết bạn bè đang làm gì. Hẹn nhau trong vài chạm.";
 
-test("public member, visit and request totals are recorded and refreshed every minute", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-10-12T00:00:00Z") });
+test("members, page views and the hours of the day are recorded once and refreshed every minute", async ({ page }) => {
+  // 21:30 in Vietnam.
+  await page.clock.install({ time: new Date("2026-10-12T14:30:00Z") });
   await visitor(page);
   let visitsRecorded = 0;
   let refreshes = 0;
-  let requestReads = 0;
-  await page.route("**/api/public-request-count", route => {
-    requestReads++;
-    return route.fulfill({ json: { requests: String(requestReads === 1 ? 23_170 : 23_171) } });
-  });
+  const hours = Array.from({ length: 24 }, (_, hour) => hour === 16 ? 640 : hour === 0 ? 607 : hour * 10);
   await page.route("**/rest/v1/rpc/**", async route => {
     const request = route.request();
     const endpoint = new URL(request.url()).pathname.split("/").at(-1);
@@ -28,11 +25,11 @@ test("public member, visit and request totals are recorded and refreshed every m
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     if (endpoint === "record_public_landing_view") {
       visitsRecorded++;
-      return route.fulfill({ status: 200, headers: cors, json: [{ total_users: 12, total_visits: 33 }] });
+      return route.fulfill({ status: 200, headers: cors, json: [{ total_users: 12, total_visits: 33, hourly_activity: hours }] });
     }
     if (endpoint === "get_public_site_metrics") {
       refreshes++;
-      return route.fulfill({ status: 200, headers: cors, json: [{ total_users: 13, total_visits: 34 }] });
+      return route.fulfill({ status: 200, headers: cors, json: [{ total_users: 13, total_visits: 34, hourly_activity: hours }] });
     }
     return route.continue();
   });
@@ -42,17 +39,38 @@ test("public member, visit and request totals are recorded and refreshed every m
   await expect(panel.getByText("Lượt xem trang", { exact: true })).toBeVisible();
   await expect(panel.getByText("12", { exact: true })).toBeVisible();
   await expect(panel.getByText("33", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/≈ 23[.,]170/)).toBeVisible();
+  // The busiest hour leads, with its number on its bar; the table says every hour in words.
+  const chart = panel.getByRole("figure", { name: "Mọi người hoạt động lúc nào" });
+  await expect(chart).toContainText("Đông nhất lúc 16h–17h");
+  await expect(chart.locator(".hours-peak")).toHaveText("640");
+  await expect(chart.locator(".hours-bar")).toHaveCount(24);
+  await expect(chart.locator(".hours-bar[data-now]")).toHaveCount(1);
+  await expect(chart).toContainText("Bây giờ ở Việt Nam: 21h–22h");
+  await expect(chart.getByRole("table")).toContainText("0h–1h");
+  // Pointing at a bar says its number.
+  await chart.locator(".hours-col").nth(0).hover();
+  await expect(chart).toContainText("0h–1h: 607 hành động");
   expect(visitsRecorded).toBe(1);
-  expect(requestReads).toBe(1);
 
   await page.clock.fastForward(60_001);
   await expect.poll(() => refreshes).toBe(1);
   await expect(panel.getByText("13", { exact: true })).toBeVisible();
   await expect(panel.getByText("34", { exact: true })).toBeVisible();
-  await expect.poll(() => requestReads).toBe(2);
-  await expect(panel.getByText(/≈ 23[.,]171/)).toBeVisible();
   expect(visitsRecorded).toBe(1);
+});
+
+test("the privacy policy and the terms are open to anyone, and linked from the page", async ({ page }) => {
+  await visitor(page);
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Quyền riêng tư" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Chính sách quyền riêng tư" })).toBeVisible();
+  await expect(page.getByText(/privacy@gnouht\.space/).first()).toBeVisible();
+  await page.getByRole("link", { name: "Điều khoản sử dụng" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Điều khoản sử dụng" })).toBeVisible();
+  await fits(page);
+  await page.goto("/login");
+  await expect(page.getByRole("link", { name: "Chính sách quyền riêng tư" })).toBeVisible();
 });
 
 test("a visitor is told what the app is with drawings, and is one tap from signing in", async ({ page }) => {
@@ -65,7 +83,8 @@ test("a visitor is told what the app is with drawings, and is one tap from signi
     await expect(page.getByRole("heading", { level: 2, name: heading })).toBeVisible();
   }
   await expect(page.locator("#how").getByRole("listitem")).toHaveCount(3);
-  await expect(page.locator("#features").getByRole("listitem")).toHaveCount(5);
+  await expect(page.locator("#features ol > li")).toHaveCount(5);
+  await expect(page.locator("#features ul > li")).toHaveCount(4);
   await expect(page.getByRole("img", { name: /Ba vòng tròn lồng nhau/ })).toBeVisible();
   // People who ask for less motion see every part and every line at once, without scrolling to it.
   expect(await page.locator("#questions").evaluate(node => getComputedStyle(node).opacity)).toBe("1");
@@ -85,7 +104,8 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 780 });
     await visitor(page);
     await page.goto("/");
-    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /maximum-scale=1(?:\.0)?, user-scalable=no/);
+    // Pinch zoom stays available (WCAG 1.4.4); fields use 16px text on phones so iOS does not zoom into them.
+    await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute("content", /user-scalable=no|maximum-scale/);
     // Sign-in is on the first screen twice: in the bar that stays at the top, and under the opening lines.
     await expect(page.getByRole("link", { name: "Đăng nhập", exact: true })).toBeInViewport();
     const start = page.getByRole("link", { name: "Đăng nhập để bắt đầu" }).first();
@@ -154,7 +174,7 @@ test("the page in English has no Vietnamese left, and follows the dark look", as
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Know what your friends are up to. Meet in a few taps." })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(22, 15, 20)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(21, 10, 15)");
   const texts = await page.evaluate(() => [
     ...document.body.innerText.split("\n"),
     ...[...document.querySelectorAll("[aria-label],[placeholder],[title]")].flatMap(node => ["aria-label", "placeholder", "title"].map(name => node.getAttribute(name) ?? "")),

@@ -2,6 +2,13 @@ import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { signIn } from "./signedIn";
 
+// Tests here sign in on their own as this account; the first-visit guides are put away as signIn does.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const guide of ["mode", "meditation"]) localStorage.setItem(`gnouht-guide:${guide}:11111111-1111-4111-8111-111111111111`, JSON.stringify({ times: 0, off: true }));
+  });
+});
+
 async function loggedOut(page: Page) {
   // No local or cloud Auth requests are allowed to leave these UI tests.
   await page.route("**/auth/v1/**", route => route.fulfill({ json: {} }));
@@ -243,48 +250,6 @@ test("tasks: add once on Today, complete, undo, then edit and delete in the full
   await expect(page.getByText("Chưa có việc nào. Viết việc đầu tiên vào ô phía trên rồi bấm dấu cộng.")).toBeVisible();
 });
 
-test("habits: mark done, see the streak, take it back; notes: found without Vietnamese marks", async ({ page }) => {
-  const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
-  await page.addInitScript(account => {
-    localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
-  }, user);
-  await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
-  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10); // the profile below is on UTC
-  let done = [day(-1), day(-2)];
-  const calls: string[] = [];
-  await page.route("**/rest/v1/**", route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/personal_tasks")) return route.fulfill({ json: [{ id: "h1", title: "Đọc 20 phút", recurrence: "daily" }] });
-    if (path.endsWith("/profiles")) return route.fulfill({ json: { timezone: "UTC" } });
-    if (path.endsWith("/routine_completions")) return route.fulfill({ json: done.map(date => ({ task_id: "h1", completion_date: date })) });
-    if (path.endsWith("/rpc/complete_routine")) { calls.push("done"); done = [day(0), ...done]; return route.fulfill({ json: day(0) }); }
-    if (path.endsWith("/rpc/undo_routine_completion")) { calls.push("undo"); done = done.filter(date => date !== day(0)); return route.fulfill({ json: null }); }
-    if (path.endsWith("/rpc/list_notes_for_me")) return route.fulfill({ json: [
-      { id: "n1", title: "Họp nhóm đồ án", body: "Phòng B4.14", owner_id: user.id, owner_name: "Vy", owner_avatar_url: null, permission: "owner", updated_at: "2026-10-01T00:00:00Z" },
-      { id: "n2", title: "Mua sách", body: "", owner_id: user.id, owner_name: "Vy", owner_avatar_url: null, permission: "owner", updated_at: "2026-09-30T00:00:00Z" },
-    ] });
-    return route.fulfill({ json: [] });
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/habits");
-  const habit = page.getByRole("button", { name: /^Đọc 20 phút/ });
-  await expect(habit).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByText("2 ngày liên tiếp")).toBeVisible();
-  await habit.click();
-  await expect(habit).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("3 ngày liên tiếp")).toBeVisible();
-  await habit.click();
-  await expect(habit).toHaveAttribute("aria-pressed", "false");
-  expect(calls).toEqual(["done", "undo"]);
-  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-  await page.goto("/notes");
-  await expect(page.getByRole("heading", { name: "Mua sách" })).toBeVisible();
-  await page.getByLabel("Tìm ghi chú").fill("hop nhom");
-  await expect(page.getByRole("heading", { name: "Họp nhóm đồ án" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Mua sách" })).toHaveCount(0);
-});
-
 test("privacy screen gathers what each feature shares and stops it in place", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
@@ -318,28 +283,24 @@ test("privacy screen gathers what each feature shares and stops it in place", as
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("search finds a note by its body without marks, and a screen by name", async ({ page }) => {
+test("search finds a screen by name without marks, and says when nothing matches", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
     localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
   }, user);
   await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
-  await page.route("**/rest/v1/**", route => new URL(route.request().url()).pathname.endsWith("/rpc/list_notes_for_me")
-    ? route.fulfill({ json: [{ id: "n1", title: "Họp nhóm đồ án", body: "Phòng B4.14, mang máy chiếu", owner_id: user.id, owner_name: "Vy", owner_avatar_url: null, permission: "owner", updated_at: "2026-10-01T00:00:00Z" }] })
-    : route.fulfill({ json: [] }));
+  await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "Hôm nay mình có gì?" })).toBeVisible();
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Tìm kiếm" });
   const field = dialog.getByLabel("Từ khóa");
   await expect(field).toBeFocused();
-  await field.fill("may chieu");
-  await expect(dialog.getByRole("button", { name: /Họp nhóm đồ án/ })).toBeVisible();
   await field.fill("khong co gi nhu the");
   await expect(dialog.getByText("Không thấy gì khớp.")).toBeVisible();
-  await field.fill("thoi quen");
+  await field.fill("thien");
   await field.press("Enter");
-  await expect(page).toHaveURL(/\/habits$/);
+  await expect(page).toHaveURL(/\/meditate$/);
   await expect(dialog).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -375,7 +336,7 @@ test("calendar feed link is shown once when created and is revoked from the priv
   expect(createdAt).toBeNull();
 });
 
-test("Today gathers what needs an answer, what comes next and the day's habits, each answered in place", async ({ page }) => {
+test("Today gathers what needs an answer and what comes next, each answered in place", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
     localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
@@ -384,7 +345,7 @@ test("Today gathers what needs an answer, what comes next and the day's habits, 
   const kha = "22222222-2222-4222-8222-222222222222";
   const tomorrow = (hour: number) => { const date = new Date(); date.setDate(date.getDate() + 1); date.setHours(hour, 0, 0, 0); return date.toISOString(); };
   const meetup = (id: string, title: string, status: string, start: string | null, end: string | null) => ({ id, organizer_id: kha, title, description: "", status, timezone: "UTC", start_at: start, end_at: end, capacity: null, location_name: null, group_id: null });
-  let friendship = "pending", coffee = "pending", habitDone = false;
+  let friendship = "pending", coffee = "pending";
   await page.route("**/rest/v1/**", route => {
     const url = new URL(route.request().url()); const path = url.pathname;
     if (path.endsWith("/rpc/list_friend_connections")) return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: "kha", status: friendship, direction: "incoming", created_at: "2026-01-01T00:00:00Z" }] });
@@ -394,10 +355,7 @@ test("Today gathers what needs an answer, what comes next and the day's habits, 
       { rsvp_status: "going", meetup: meetup("m2", "Học nhóm", "confirmed", tomorrow(9), tomorrow(11)) },
     ] });
     if (path.endsWith("/rpc/respond_meetup_rsvp")) { coffee = "going"; return route.fulfill({ json: null }); }
-    if (path.endsWith("/personal_tasks")) return route.fulfill({ json: url.searchParams.get("recurrence")?.startsWith("in.") ? [{ id: "h1", title: "Đọc 20 phút", recurrence: "daily" }] : [] });
     if (path.endsWith("/profiles")) return route.fulfill({ json: { id: user.id, display_name: "Vy", username: "vy", timezone: "UTC", bio: "", birthday: null } });
-    if (path.endsWith("/routine_completions")) return route.fulfill({ json: habitDone ? [{ task_id: "h1", completion_date: new Date().toISOString().slice(0, 10) }] : [] });
-    if (path.endsWith("/rpc/complete_routine")) { habitDone = true; return route.fulfill({ json: null }); }
     if (path.endsWith("/rpc/list_visible_activity_modes")) return route.fulfill({ json: [{ user_id: kha, mode: "studying", updated_at: new Date().toISOString(), expires_at: tomorrow(9) }] });
     return route.fulfill({ json: [] });
   });
@@ -408,18 +366,19 @@ test("Today gathers what needs an answer, what comes next and the day's habits, 
   await expect(next.getByRole("link", { name: /Học nhóm/ })).toContainText("Hoạt động");
   await expect(page.getByRole("heading", { name: "Lời mời kết bạn · 1" })).toBeVisible();
   await page.getByRole("button", { name: "Chấp nhận Kha" }).click();
-  await expect(page.getByRole("heading", { name: /Lời mời kết bạn/ })).toHaveCount(0);
+  // The card stays for a moment to offer a first message, with no request left in it.
+  await expect(page.getByRole("heading", { name: "Lời mời kết bạn · 0" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Hai bạn đã là bạn bè" })).toBeVisible();
 
   await page.getByRole("button", { name: "Đi: Cà phê sáng", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Lời mời hoạt động/ })).toHaveCount(0);
 
-  await expect(page.getByRole("heading", { name: "Thói quen · còn 1" })).toBeVisible();
-  await page.getByRole("button", { name: /^Đọc 20 phút/ }).click();
-  await expect(page.getByRole("heading", { name: "Thói quen · xong hết" })).toBeVisible();
+  // Habits left the app: Today has no card for them.
+  await expect(page.getByRole("heading", { name: /Thói quen/ })).toHaveCount(0);
 
   // Today keeps to what needs doing: no shortcuts, no groups, no friends' modes (those are on Mode and in the menu).
   for (const gone of ["Lên kế hoạch cùng nhau", "Nhóm của bạn", "Bạn bè lúc này"]) await expect(page.getByText(gone)).toHaveCount(0);
-  expect([friendship, coffee, habitDone]).toEqual(["accepted", "going", true]);
+  expect([friendship, coffee]).toEqual(["accepted", "going"]);
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -513,7 +472,7 @@ test("Today offers to install the app when the browser can, once, and stays quie
   await expect(card).toHaveCount(0);
 });
 
-test("Mode is the home screen: friends ranked by what matters now, each with the reason", async ({ page }) => {
+test("Mode: friends ranked by what matters now, each with the reason", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
     localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
@@ -543,20 +502,29 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
     return route.fulfill({ json: [] });
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  // The app opens on Mode: friends with a mode on, at a glance and in ranked order, then the user's own mode.
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Mọi người đang làm gì?" })).toBeVisible();
   await expect(page.getByText("2/4 bạn đang bật mode")).toBeVisible();
-  const firstTab = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link").first();
-  await expect(firstTab).toHaveText("Mode");
-  await expect(firstTab).toHaveAttribute("aria-current", "page");
+  const tabs = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link");
+  await expect(tabs.nth(0)).toHaveText("Mode");
+  await expect(tabs.nth(0)).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Mọi người" }).getByRole("listitem")).toHaveText([/Bảo/, /Lan/]);
+
+  // The board of every friend is one tap away.
+  await page.getByRole("link", { name: "Xem tất cả bạn bè (4)" }).click();
+  await expect(page).toHaveURL(/\/mode$/);
+  await expect(page.getByRole("heading", { name: "Tất cả bạn bè", level: 1 })).toBeVisible();
 
   // The friends who matter now are on the first screen, in order, each with the reason.
-  const top = page.locator('section[aria-label="Nổi bật"] > ul > li');
+  // Mode stays alive behind this screen (a kept bottom-bar screen); only the shown screen counts.
+  const shown = page.locator("main [data-page]:not([hidden])");
+  const top = shown.locator('section[aria-label="Nổi bật"] > ul > li');
   await expect(top).toHaveText([/Kha/]);
   await expect(top.nth(0)).toBeInViewport();
   await expect(top.nth(0).getByRole("link", { name: "3 tin chưa đọc" })).toHaveAttribute("href", "/chat/c1");
   await expect(top.nth(0).getByRole("link", { name: "Nhắn tin cho Kha" })).toHaveAttribute("href", `/chat/with/${kha}`);
-  const rows = page.locator('section[aria-label="Mọi người"] > ul > li');
+  const rows = shown.locator('section[aria-label="Mọi người"] > ul > li');
   await expect(rows).toHaveText([/Bảo.*Học bài · còn 20 phút/, /Lan.*Chơi game/, /Thu.*Chưa bật mode/]);
 
   // A pin beats the score.
@@ -565,15 +533,16 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
   await expect(page.getByRole("button", { name: "Bỏ ghim Thu" })).toHaveAttribute("aria-pressed", "true");
   expect(pinned).toEqual([thu]);
 
-  // Everyone with a mode on, at a glance and in ranked order; an activity chip narrows the list to it.
-  await expect(page.getByRole("region", { name: "Đang hoạt động" }).getByRole("link")).toHaveText([/Bảo.*Học bài/, /Lan.*Chơi game/]);
+  // An activity chip narrows the list to it.
   const filters = page.getByRole("group", { name: "Lọc bạn bè" });
   await filters.getByRole("button", { name: "Học bài · 1" }).click();
   await expect(top).toHaveCount(0);
   await expect(rows).toHaveText([/Bảo/]);
   await filters.getByRole("button", { name: "Tất cả" }).click();
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  // The user's own mode: one tap to turn one on, the dialog to change it and its duration.
+  // The user's own mode, back on the Mode screen: one tap to turn one on, the dialog to change it and its duration.
+  await page.getByRole("link", { name: "Về Mode" }).click();
   const myMode = page.getByRole("region", { name: "Mode của bạn" });
   await expect(myMode.getByRole("status")).toHaveText("Chưa bật mode");
   await myMode.getByRole("button", { name: "Chơi game" }).click();
@@ -595,28 +564,38 @@ test("Mode is the home screen: friends ranked by what matters now, each with the
 
   // Two taps to any other screen: the Menu, then the screen.
   await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Menu" }).click();
-  await page.getByRole("region", { name: "Kế hoạch" }).getByRole("link", { name: "Ghi chú" }).click();
-  await expect(page).toHaveURL(/\/notes$/);
+  await page.getByRole("region", { name: "Hằng ngày" }).getByRole("link", { name: "Thiền" }).click();
+  await expect(page).toHaveURL(/\/meditate$/);
 });
 
-test("moving between bottom-bar screens runs a view transition", async ({ page }) => {
+test("moving between bottom-bar screens keeps each screen as it was and slides the new one in", async ({ page }) => {
   const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await page.addInitScript(account => {
     localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
-    // Count the transitions React starts; the browser runs them as usual.
-    const start = document.startViewTransition?.bind(document);
-    (window as unknown as { transitions: number }).transitions = 0;
-    if (start) document.startViewTransition = ((arg: Parameters<typeof start>[0]) => { (window as unknown as { transitions: number }).transitions++; return start(arg); }) as typeof start;
+    // Count the screens that slide in; the browser runs the animations as usual.
+    const animate = Element.prototype.animate;
+    (window as unknown as { slides: string[] }).slides = [];
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element["animate"]>) {
+      if (this instanceof HTMLElement && this.dataset.page !== undefined) (window as unknown as { slides: string[] }).slides.push(this.dataset.page);
+      return animate.apply(this, args);
+    };
   }, user);
   await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
   await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Mọi người đang làm gì?" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Lịch" }).click();
+  const heading = page.getByRole("heading", { name: "Mọi người đang làm gì?" });
+  await expect(heading).toBeVisible();
+  await heading.evaluate(node => { node.dataset.mark = "same"; });
+  const bar = page.getByRole("navigation", { name: "Điều hướng chính" }).last();
+  await bar.getByRole("link", { name: "Lịch" }).click();
   await expect(page).toHaveURL(/\/calendar$/);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { transitions: number }).transitions)).toBeGreaterThan(0);
+  await expect(heading).toBeHidden();
+  await bar.getByRole("link", { name: "Mode" }).click();
+  // The same Mode screen, not a new one: what was on it is still there.
+  await expect(page.locator('h1[data-mark="same"]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { slides: string[] }).slides)).toEqual(["/calendar", "/"]);
 });
 
 test("five screens in the bottom bar, every screen in the Menu, and child tabs on their parent", async ({ page }) => {
@@ -624,39 +603,45 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   await page.route("**/rest/v1/**", route => new URL(route.request().url()).pathname.endsWith("/rpc/my_features")
     ? route.fulfill({ json: ["expenses"] })
     : route.fulfill({ json: [] }));
-  await page.goto("/habits");
+  await page.goto("/meditate");
   // A desktop: the five screens of the bottom bar first, then the others that stand on their own.
   const sidebar = page.getByRole("complementary").getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Thói quen", "Ghi chú", "Quan hệ", "Nhóm", "Hội thao", "Góp ý admin", "Menu"]);
+  await expect(sidebar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Thiền", "Quan hệ", "Nhóm", "Tiến Lên", "Góp ý admin", "Menu"]);
   // The inbox and the person's own screens are in the top right corner on every screen.
   await expect(page.getByRole("link", { name: "Thông báo", exact: true })).toBeVisible();
   await expect(page.getByLabel("Tài khoản và cài đặt")).toBeVisible();
-  // The habit page is a standalone screen in the plan section.
-  await expect(sidebar.getByRole("link", { name: "Thói quen" })).toHaveAttribute("aria-current", "page");
+  // Thiền stands on its own in the sidebar, with its board and hall as tabs on it.
+  await expect(sidebar.getByRole("link", { name: "Thiền" })).toHaveAttribute("aria-current", "page");
   const strip = page.getByRole("navigation", { name: "Trong màn này" });
-  await expect(strip).toHaveCount(0);
+  await expect(strip.getByRole("link")).toHaveText(["Thiền", "Cây ước", "Xếp hạng", "Vinh danh"]);
 
   const families: [string, string[]][] = [["/timetable", ["Lịch", "Thời khóa biểu", "Chia sẻ lịch"]], ["/me/privacy", ["Hồ sơ", "Quyền riêng tư", "Cài đặt"]]];
   for (const [path, tabs] of families) {
     await page.goto(path);
     await expect(strip.getByRole("link")).toHaveText(tabs);
   }
-  // A screen without children has no strip.
+  // A screen without children has no strip, and neither have Mode and its two screens (they link to each other).
   await page.goto("/groups");
   await expect(strip).toHaveCount(0);
+  for (const path of ["/", "/mode", "/moments"]) {
+    await page.goto(path);
+    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(strip).toHaveCount(0);
+  }
 
   // A phone: five screens at the bottom, each on one line, also on the narrowest phone.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/notes");
+  await page.goto("/groups");
   const bar = page.getByRole("navigation", { name: "Điều hướng chính" }).last();
-  await expect(bar.getByRole("link")).toHaveText(["Mode", "Lịch", "Thiền", "Trò chuyện", "Menu"]);
-  // "Ghi chú" is reached through the Menu, so the Menu is the lit tab; the row of the tab's other screens is gone.
+  await expect(bar.getByRole("link")).toHaveText(["Mode", "Lịch", "Trò chuyện", "Menu"]);
+  await expect(bar.getByRole("button", { name: "Chụp ảnh và đăng khoảnh khắc" })).toBeVisible();
+  // "Nhóm" is reached through the Menu, so the Menu is the lit tab.
   await expect(bar.getByRole("link", { name: "Menu" })).toHaveAttribute("aria-current", "true");
-  await expect(page.getByRole("navigation", { name: "Trong mục này" })).toHaveCount(0);
   await expect(strip).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Thông báo", exact: true })).toBeVisible();
   await expect(page.getByLabel("Tài khoản và cài đặt")).toBeVisible();
   await page.goto("/timetable");
+  // Thời khóa biểu sits under Lịch, so the calendar tab stays lit.
   await expect(bar.getByRole("link", { name: "Lịch" })).toHaveAttribute("aria-current", "true");
 
   // The Menu opens every screen directly; the screens with fixed top-bar buttons stay in those controls.
@@ -664,14 +649,15 @@ test("five screens in the bottom bar, every screen in the Menu, and child tabs o
   await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
   await expect(bar.getByRole("link", { name: "Menu" })).toHaveAttribute("aria-current", "page");
   const part = (name: string) => page.getByRole("region", { name }).getByRole("link");
-  await expect(part("Hằng ngày")).toHaveText(["Mode", "Thiền", "Xếp hạng", "Vinh danh"]);
-  await expect(part("Kế hoạch")).toHaveText(["Lịch", "Thời khóa biểu", "Chia sẻ lịch", "Thói quen", "Ghi chú"]);
-  await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Nhóm", "Hội thao", "Bảng xu", "Góp ý admin"]);
+  await expect(part("Hằng ngày")).toHaveText(["Mode", "Mọi người", "Khoảnh khắc", "Thiền", "Cây ước", "Xếp hạng", "Vinh danh"]);
+  await expect(part("Kế hoạch")).toHaveText(["Lịch", "Thời khóa biểu", "Chia sẻ lịch"]);
+  await expect(part("Cùng nhau")).toHaveText(["Trò chuyện", "Quan hệ", "Bạn bè", "Nhóm", "Tiến Lên", "Góp ý admin"]);
   await page.getByRole("region", { name: "Cùng nhau" }).getByRole("link", { name: "Quan hệ" }).click();
   await expect(page.getByRole("navigation", { name: "Trong màn này" }).getByRole("link")).toHaveText(["Quan hệ", "Bạn bè"]);
   await expect(page.getByRole("region", { name: "Của bạn" })).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 700 });
-  expect(await bar.getByRole("link").evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth && link.getBoundingClientRect().height < 60))).toBe(true);
+  // Measured until the layout has settled after the resize.
+  await expect.poll(() => bar.locator(":scope > a, :scope > button").evaluateAll(items => items.every(item => item.scrollWidth <= item.clientWidth && item.getBoundingClientRect().height < 60))).toBe(true);
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("navigation", { name: "Trong màn này" }).getByRole("link", { name: "Bạn bè" }).click();
   await expect(page.getByRole("heading", { name: "Bạn bè", level: 1 })).toBeVisible();
@@ -683,20 +669,20 @@ test("Today has shortcuts to the screens a person uses most, and they choose whi
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/today");
   const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Lối tắt" }) });
-  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Thói quen", "Ghi chú"]);
+  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Thiền", "Nhóm"]);
 
   // "Sửa" lists every screen; the ticked ones are the shortcuts, in the order they were chosen.
   await card.getByRole("button", { name: "Sửa" }).click();
   await expect(card.getByRole("button", { name: "Lịch", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await card.getByRole("button", { name: "Thói quen", exact: true }).click();
   await card.getByRole("button", { name: "Thiền", exact: true }).click();
+  await card.getByRole("button", { name: "Trò chuyện", exact: true }).click();
   await card.getByRole("button", { name: "Xong" }).click();
-  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Ghi chú", "Thiền"]);
+  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Nhóm", "Trò chuyện"]);
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // The choice is kept on the device, for this account.
   await page.reload();
-  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Ghi chú", "Thiền"]);
+  await expect(card.getByRole("link")).toHaveText(["Lịch", "Bạn bè", "Nhóm", "Trò chuyện"]);
 });
 
 test("friend removal requires confirmation", async ({ page }) => {
@@ -870,3 +856,226 @@ for (const width of [320, 390, 768, 1280]) {
     }
   });
 }
+
+test("iPhone keyboard: the bottom bar comes back only once the keyboard has gone, and a screen iOS 26 leaves stuck is measured again", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The visible part of the screen as iOS reports it, set by the test: how much the keyboard covers, and where it starts.
+  await page.addInitScript(() => {
+    const state = { covered: 0, top: 0 };
+    (window as unknown as { fakeViewport: typeof state }).fakeViewport = state;
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { get: () => window.innerHeight - state.covered });
+    Object.defineProperty(viewport, "offsetTop", { get: () => state.top });
+  });
+  await signIn(page);
+  await page.goto("/");
+  const bar = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await expect(bar).toBeVisible();
+  const setViewport = (covered: number, top: number) => page.evaluate(([covered, top]) => {
+    Object.assign((window as unknown as { fakeViewport: object }).fakeViewport, { covered, top });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  }, [covered, top]);
+
+  // The keyboard comes up for a field, then the field lets go and the keyboard slides away for a while.
+  await page.evaluate(() => { const field = document.createElement("input"); field.id = "probe"; document.body.append(field); field.focus(); });
+  await setViewport(340, 0);
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => (document.getElementById("probe") as HTMLInputElement).blur());
+  // Past the first check (320ms) and well before the 1.2s at which the bar comes back anyway: still away.
+  await page.waitForTimeout(400);
+  await expect(bar).toBeHidden();
+  // Gone: the bar is back.
+  await setViewport(0, 0);
+  await expect(bar).toBeVisible();
+
+  // iOS 26 leaves the visible part where the keyboard pushed it: the shell is taken out of the layout and put back once.
+  await page.evaluate(() => {
+    const shell = document.querySelector("main")!.parentElement!;
+    (window as unknown as { flips: number }).flips = 0;
+    new MutationObserver(records => { for (const record of records) if (record.oldValue?.includes("display: none")) (window as unknown as { flips: number }).flips += 1; })
+      .observe(shell, { attributes: true, attributeFilter: ["style"], attributeOldValue: true });
+  });
+  // The page has finished growing (parts of Home come in late on a busy dev server, and the browser keeps the place then).
+  await expect.poll(async () => {
+    const first = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.waitForTimeout(300);
+    return first === await page.evaluate(() => document.documentElement.scrollHeight);
+  }).toBe(true);
+  // Read further down, then iOS leaves the screen stuck: measured again once, and the page stays where it was read.
+  const moved = await page.evaluate(async () => {
+    window.scrollTo(0, 300);
+    const before = window.scrollY;
+    Object.assign((window as unknown as { fakeViewport: object }).fakeViewport, { covered: 0, top: 300 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+    for (let waited = 0; waited < 3000 && !(window as unknown as { flips: number }).flips; waited += 50) await new Promise(done => setTimeout(done, 50));
+    return { before, after: window.scrollY, flips: (window as unknown as { flips: number }).flips };
+  });
+  expect(moved.flips).toBeGreaterThan(0);
+  expect(moved.before).toBeGreaterThan(0);
+  expect(moved.after).toBe(moved.before);
+  await expect(page.locator("main")).toBeVisible();
+  await expect(bar).toBeVisible();
+});
+
+test("mobile chat keyboard interaction on iPhone 14 (390x844) and iPhone 15 Pro (393x852): shell bars hide, window scroll remains 0, composer stays docked at visual viewport bottom", async ({ page }) => {
+  const user = { id: "11111111-1111-4111-8111-111111111111", email: "vy@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+  await page.addInitScript(account => {
+    localStorage.setItem("sb-127-auth-token", JSON.stringify({ access_token: "mock-token", refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user: account }));
+    const state = { covered: 0, top: 0 };
+    (window as unknown as { fakeViewport: typeof state }).fakeViewport = state;
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { get: () => window.innerHeight - state.covered });
+    Object.defineProperty(viewport, "offsetTop", { get: () => state.top });
+  }, user);
+  await page.route("**/auth/v1/**", route => route.fulfill({ json: user }));
+  const messages = [{ id: "m1", sender_id: "22222222-2222-4222-8222-222222222222", sender_name: "Kha", body: "Xin chào", created_at: "2026-10-07T01:00:00Z" }];
+  await page.route("**/rest/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/rpc/list_conversations")) return route.fulfill({ json: [{ id: "c1", kind: "direct", title: "Kha", last_message_at: "2026-10-07T01:00:00Z", last_message_body: "Xin chào", unread_count: 0 }] });
+    if (path.endsWith("/rpc/list_messages")) return route.fulfill({ json: messages });
+    return route.fulfill({ json: [] });
+  });
+
+  const setViewport = (covered: number, top: number) => page.evaluate(([covered, top]) => {
+    Object.assign((window as unknown as { fakeViewport: object }).fakeViewport, { covered, top });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  }, [covered, top]);
+
+  for (const { width, height } of [{ width: 390, height: 844 }, { width: 393, height: 852 }]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/chat/c1");
+    await setViewport(0, 0);
+
+    // Shell top bar and mobile nav must be hidden in an open mobile chat
+    await expect(page.locator(".app-mobile-nav")).toBeHidden();
+    await expect(page.locator(".shell-top")).toBeHidden();
+
+    const box = page.getByRole("textbox", { name: "Tin nhắn" });
+    await expect(box).toBeVisible();
+
+    // Verify initial layout: scroll at 0, header at 0, composer docked at bottom
+    const getMetrics = () => page.evaluate(() => {
+      const head = document.querySelector(".chat-pane-head")?.getBoundingClientRect();
+      const comp = document.querySelector(".chat-composer")?.getBoundingClientRect();
+      return {
+        scrollY: window.scrollY,
+        headTop: head ? Math.round(head.top) : null,
+        headBottom: head ? Math.round(head.bottom) : null,
+        compTop: comp ? Math.round(comp.top) : null,
+        compBottom: comp ? Math.round(comp.bottom) : null,
+      };
+    });
+
+    let m = await getMetrics();
+    expect(m.scrollY).toBe(0);
+    expect(m.headTop).toBe(0);
+    expect(m.compBottom).toBe(height);
+    expect(m.compTop!).toBeGreaterThan(m.headBottom!);
+
+    // Focus composer: page scroll must not shift (scrollY === 0)
+    await box.focus();
+    m = await getMetrics();
+    expect(m.scrollY).toBe(0);
+    expect(m.headTop).toBe(0);
+
+    // Keyboard appears (336px covered)
+    await setViewport(336, 0);
+    await expect.poll(() => getMetrics().then(metric => metric.compBottom)).toBe(height - 336);
+
+    m = await getMetrics();
+    expect(m.scrollY).toBe(0);
+    expect(m.headTop).toBe(0);
+    expect(m.compTop!).toBeGreaterThan(m.headBottom!);
+
+    // Blur / keyboard dismissal
+    await box.blur();
+    await setViewport(0, 0);
+    await expect.poll(() => getMetrics().then(metric => metric.compBottom)).toBe(height);
+    m = await getMetrics();
+    expect(m.scrollY).toBe(0);
+    expect(m.headTop).toBe(0);
+  }
+});
+
+test("iPhone keyboard: a dialog with fields stays in the part of the screen the keyboard leaves, even when iOS has slid the screen up", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const state = { covered: 0, top: 0 };
+    (window as unknown as { fakeViewport: typeof state }).fakeViewport = state;
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { get: () => window.innerHeight - state.covered });
+    Object.defineProperty(viewport, "offsetTop", { get: () => state.top });
+  });
+  await signIn(page);
+  await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
+  await page.goto("/calendar");
+  await page.getByRole("button", { name: "Thêm sự kiện", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Thêm sự kiện" });
+  await expect(page.getByLabel("Tên sự kiện")).toBeFocused();
+  const setViewport = (covered: number, top: number) => page.evaluate(([covered, top]) => {
+    Object.assign((window as unknown as { fakeViewport: object }).fakeViewport, { covered, top });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  }, [covered, top]);
+  /** The dialog's top and bottom, and the visible part of the screen, in the page's coordinates. */
+  const placed = async () => {
+    const box = (await dialog.boundingBox())!;
+    const seen = await page.evaluate(() => { const state = (window as unknown as { fakeViewport: { covered: number; top: number } }).fakeViewport; return { top: state.top, bottom: state.top + innerHeight - state.covered }; });
+    return box.y >= seen.top - 1 && box.y + box.height <= seen.bottom + 1;
+  };
+  for (const [covered, top] of [[340, 0], [340, 120]] as const) {
+    await setViewport(covered, top);
+    await expect.poll(placed, { message: `keyboard ${covered}px, screen slid ${top}px` }).toBe(true);
+  }
+  // The keyboard goes: the dialog is in the middle of the whole screen again.
+  await setViewport(0, 0);
+  await expect.poll(async () => { const box = (await dialog.boundingBox())!; return Math.abs(box.y + box.height / 2 - 422) < 2; }).toBe(true);
+});
+
+test("typing on a page: the field stays under the finger (the top bar stays), and only the bottom bar steps aside", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
+  for (const [path, field] of [["/me", page.getByLabel("Tên hiển thị").first()], ["/groups", page.locator("main input").first()]] as const) {
+    await page.goto(path);
+    await expect(field).toBeVisible();
+    const before = (await field.boundingBox())!.y;
+    await field.focus();
+    await expect(page.locator(".app-mobile-nav")).toBeHidden();
+    await expect(page.locator(".shell-top")).toBeVisible();
+    expect(Math.abs((await field.boundingBox())!.y - before), path).toBeLessThan(2);
+  }
+});
+
+// The list scrolls with the page since 2026-11-28 (e2e/chat-list.spec.ts), as the other screens do while typing.
+test("typing in the chat list's search on a phone: the field stays under the finger, and only the bottom bar steps aside", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const rows = Array.from({ length: 8 }, (_, index) => ({ id: `c${index}`, kind: "group", title: `Nhóm ${index}`, other_user_id: null, group_id: `g${index}`,
+    last_message_at: new Date(Date.now() - index * 60_000).toISOString(), last_message_body: "Chào", unread_count: 0, recent_messages: 1, closes_at: null, closed: false,
+    source_kind: null, source_id: null, owner_id: null, muted: false, muted_until: null }));
+  await page.route("**/rest/v1/**", route => new URL(route.request().url()).pathname.endsWith("/rpc/list_conversations") ? route.fulfill({ json: rows }) : route.fulfill({ json: [] }));
+  await page.goto("/chat");
+  const field = page.getByPlaceholder("Tìm cuộc trò chuyện");
+  await expect(field).toBeVisible();
+  const before = (await field.boundingBox())!.y;
+  await field.focus();
+  await expect(page.locator(".app-mobile-nav")).toBeHidden();
+  expect(Math.abs((await field.boundingBox())!.y - before)).toBeLessThan(2);
+  await expect(page.locator(".shell-top")).toBeVisible();
+});
+
+test("the chat list's search finds a name typed without its marks, as Messenger does", async ({ page }) => {
+  await signIn(page);
+  const names = ["Dũng", "Nguyễn Đức Anh", "Lớp KTPM", "Chi", "Bình", "Kha"];
+  const rows = names.map((title, index) => ({ id: `c${index}`, kind: "group", title, other_user_id: null, group_id: `g${index}`, last_message_at: new Date(Date.now() - index * 60_000).toISOString(),
+    last_message_body: "Chào", unread_count: 0, recent_messages: 1, closes_at: null, closed: false, source_kind: null, source_id: null, owner_id: null, muted: false, muted_until: null }));
+  await page.route("**/rest/v1/**", route => new URL(route.request().url()).pathname.endsWith("/rpc/list_conversations") ? route.fulfill({ json: rows }) : route.fulfill({ json: [] }));
+  await page.goto("/chat");
+  const search = page.getByPlaceholder("Tìm cuộc trò chuyện");
+  await search.fill("dung");
+  await expect(page.locator("main a[href^='/chat/c']")).toHaveText([/Dũng/]);
+  await search.fill("duc anh");
+  await expect(page.locator("main a[href^='/chat/c']")).toHaveText([/Nguyễn Đức Anh/]);
+  await search.fill("lop");
+  await expect(page.locator("main a[href^='/chat/c']")).toHaveText([/Lớp KTPM/]);
+});

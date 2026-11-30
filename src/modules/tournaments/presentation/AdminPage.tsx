@@ -26,7 +26,7 @@ export function AdminPage() {
   useTournamentLive();
   const game = useGame();
   const [tab, setTab] = useState<Tab>("matches");
-  if (game.isPending) return <div role="status" className="skeleton h-64" />;
+  if (game.isPending) return <div role="status" aria-label={t("Đang tải…")} className="skeleton h-64" />;
   if (!game.data?.isAdmin) return <div className="space-y-3">
     <h1 className="text-3xl font-black tracking-[-.04em]">{t("Quản trị Hội thao")}</h1>
     <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{t("Trang này chỉ dành cho admin Hội thao.")}</p>
@@ -90,7 +90,7 @@ function MatchDesk() {
     </div>
     {contents.length === 0 && <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{t("Chưa có nội dung nào đang thi đấu. Đổi trạng thái ở mục Nội dung.")}</p>}
     {groups.map(group => group.rows.length > 0 && <section key={group.key} aria-label={group.title} className="space-y-2">
-      <h2 className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${group.key === "live" ? "text-rose-600 dark:text-rose-300" : "text-[var(--muted)]"}`}>
+      <h2 className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${group.key === "live" ? "text-[var(--danger)]" : "text-[var(--muted)]"}`}>
         {group.key === "live" && <span className="live-dot" aria-hidden />}{group.title} · {group.rows.length}</h2>
       {group.rows.map(row)}
     </section>)}
@@ -106,7 +106,7 @@ function DeskMatch({ category, match, phase, results, game, onDetails }: DeskRow
   results: ReadonlyMap<string, TournamentResult>; game: TournamentGameState; onDetails(): void;
 }) {
   return <article aria-label={t("{0} · Trận {1}", category.name, match.number)}
-    className={`space-y-2 rounded-[var(--r-md)] border bg-[var(--surface)] p-3 ${phase === "live" ? "border-rose-400" : phase === "betting" ? "border-emerald-400" : "border-[var(--border)]"}`}>
+    className={`space-y-2 rounded-[var(--r-md)] border-2 bg-[var(--surface)] p-3 ${phase === "live" ? "border-[var(--danger)]" : phase === "betting" ? "border-[var(--ok)]" : "border-[var(--border)]"}`}>
     <div className="flex items-start justify-between gap-2">
       <button type="button" onClick={onDetails} className="min-h-11 min-w-0 flex-1 text-left">
         <small className="block truncate text-[var(--muted)]">{category.name} · {t("Trận {0}", match.number)} · {match.round}{match.court ? ` · ${match.court}` : ""}</small>
@@ -184,9 +184,9 @@ function Wallets() {
   return <section aria-label={t("Ví của thành viên")} className="space-y-2">
     <label className="relative block"><Search size={16} className="absolute left-3 top-3.5 text-[var(--muted)]" />
       <input aria-label={t("Tìm thành viên")} className="field w-full pl-9" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Tìm theo tên hoặc username")} /></label>
-    {wallets.isPending && <div className="skeleton h-40" />}
+    {wallets.isPending && <div role="status" aria-label={t("Đang tải…")} className="skeleton h-40" />}
     {shown.map(wallet => <div key={wallet.userId} className="rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-3">
-      <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setOpen(open === wallet.userId ? null : wallet.userId)}>
+      <button type="button" aria-expanded={open === wallet.userId} className="flex min-h-11 w-full items-center gap-3 text-left" onClick={() => setOpen(open === wallet.userId ? null : wallet.userId)}>
         <span className="min-w-0 flex-1"><b className="block truncate">{wallet.name}</b><small className="text-[var(--muted)]">{wallet.username ? `@${wallet.username}` : t("chưa có username")}{wallet.inPlay ? ` · ${t("{0} xu đang cược", formatCoins(wallet.inPlay))}` : ""}</small></span>
         <b className="tabular-nums">{wallet.hasWallet ? formatCoins(wallet.balance) : "—"}</b>
       </button>
@@ -212,7 +212,7 @@ function WalletEditor({ userId }: { userId: string }) {
     {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
     <ul className="max-h-48 space-y-1 overflow-y-auto text-xs">{(ledger.data ?? []).map((line, index) => <li key={index} className="flex justify-between gap-2">
       <span className="truncate">{reasons[line.reason] ?? line.reason}{line.matchId ? ` · ${line.matchId}` : ""}{line.note ? ` · ${line.note}` : ""}</span>
-      <span className={`tabular-nums ${line.delta > 0 ? "text-emerald-600" : "text-rose-600"}`}>{line.delta > 0 ? "+" : "−"}{formatCoins(Math.abs(line.delta))}</span>
+      <span className={`tabular-nums font-semibold ${line.delta > 0 ? "text-[var(--ok)]" : "text-[var(--danger)]"}`}>{line.delta > 0 ? "+" : "−"}{formatCoins(Math.abs(line.delta))}</span>
     </li>)}</ul>
   </div>;
 }

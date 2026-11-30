@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { lastDays } from "../../../kernel/dates";
 import { errorMessage } from "../../../kernel/errors";
@@ -26,14 +27,30 @@ export function CalendarStatsCard({ days }: { days: number }) {
       return scheduledMinutes([...events.map(entryOf), ...agenda.map(entryOfAgenda)], window);
     },
   });
-  const perDay = new Map((shown.data ?? []).map(item => [item.day, item]));
-  const total = (tone: "class" | "event" | "activity") => (shown.data ?? []).reduce((sum, item) => sum + item[tone], 0);
+  const { perDay, totals } = useMemo(() => {
+    const map = new Map<string, { class: number; event: number; activity: number }>();
+    let classMinutes = 0, eventMinutes = 0, activityMinutes = 0;
+    for (const item of shown.data ?? []) {
+      map.set(item.day, item);
+      classMinutes += item.class;
+      eventMinutes += item.event;
+      activityMinutes += item.activity;
+    }
+    return { perDay: map, totals: { class: classMinutes, event: eventMinutes, activity: activityMinutes } };
+  }, [shown.data]);
   return <Card title={t("Lịch")} action={<Link to="/calendar" className="card-link">{t("Mở lịch")}</Link>}>
-    {shown.isError ? <p role="alert" className="text-sm text-[var(--danger)]">{errorMessage(shown.error, t("Chưa tải được lịch."))}</p> : <>
+    {shown.isPending ? <div role="status" aria-label={t("Đang tải lịch…")} className="space-y-4">
       <div className="grid grid-cols-3 gap-2">
-        <StatTile value={hours(total("class"))} label={t("giờ học")} />
-        <StatTile value={hours(total("event"))} label={t("giờ sự kiện")} />
-        <StatTile value={hours(total("activity"))} label={t("giờ hoạt động")} />
+        <span aria-hidden className="skeleton block h-20 rounded-2xl" />
+        <span aria-hidden className="skeleton block h-20 rounded-2xl" />
+        <span aria-hidden className="skeleton block h-20 rounded-2xl" />
+      </div>
+      <span aria-hidden className="skeleton block h-32 rounded-2xl" />
+    </div> : shown.isError ? <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{errorMessage(shown.error, t("Chưa tải được lịch."))}</p> : <>
+      <div className="grid grid-cols-3 gap-2">
+        <StatTile value={hours(totals.class)} label={t("giờ học")} />
+        <StatTile value={hours(totals.event)} label={t("giờ sự kiện")} />
+        <StatTile value={hours(totals.activity)} label={t("giờ hoạt động")} />
       </div>
       <p className="mb-2 mt-4 text-xs font-bold text-[var(--muted)]">{t("Giờ có lịch mỗi ngày")}</p>
       <BarChart label={t("Giờ có lịch mỗi ngày")} bars={dayBars(window, day => {

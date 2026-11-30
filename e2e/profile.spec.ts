@@ -56,7 +56,7 @@ test("profile: a picture cut on the device, a username checked while typing, and
   await editor.getByLabel("Phóng to").fill("2");
   await editor.getByRole("button", { name: "Dùng ảnh này" }).click();
   await expect(editor).toHaveCount(0);
-  await expect(page.locator(".page-slot img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+  await expect(page.locator(".page-slot img")).toHaveAttribute("src", /^data:image\/(webp|jpeg);base64,/);
   await expect(page.getByLabel("Đổi ảnh")).toBeAttached();
 
   // The birthday can be shown to friends, without its year.
@@ -69,9 +69,12 @@ test("profile: a picture cut on the device, a username checked while typing, and
   await save.click();
   await expect(page.getByText("Đã lưu hồ sơ.")).toBeVisible();
   await expect(save).toBeDisabled();
-  expect(saves).toHaveLength(1);
+  // The profile and the small notification thumbnail are saved together in one request.
+  await expect.poll(() => saves.length).toBe(1);
+  expect(String(saves[0].avatar_thumb)).toMatch(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/);
+  expect(String(saves[0].avatar_thumb).length).toBeLessThanOrEqual(3000);
   expect(saves[0]).toMatchObject({ display_name: "Vy Trần", username: "vy_moi", birthday: "2004-03-09", profile_visibility: { bio: "friends", birthday: "friends", interests: "friends" } });
-  expect(String(saves[0].avatar_url)).toMatch(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/);
+  expect(String(saves[0].avatar_url)).toMatch(/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/);
   expect(String(saves[0].avatar_url).length).toBeLessThan(60_000);
 
   // Taking the picture away is a change like any other, and can be dropped before it is saved.
@@ -89,12 +92,12 @@ test("friends: a friend's name opens their card, with what they show to friends"
   const asked: unknown[] = [];
   await page.route("**/rest/v1/**", route => {
     const request = route.request(); const path = new URL(request.url()).pathname.replace(/^.*\/rest\/v1/, "");
-    if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: "kha", avatar_url: "data:image/jpeg;base64,/9j/4AAQSkZJRg==", status: "accepted", direction: "incoming", created_at: "2026-01-01T00:00:00Z" }] });
+    if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: "kha", avatar_url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", status: "accepted", direction: "incoming", created_at: "2026-01-01T00:00:00Z" }] });
     if (path === "/rpc/get_profile_card") { asked.push(request.postDataJSON()); return route.fulfill({ json: [{ user_id: kha, display_name: "Kha", username: "kha", avatar_url: null, bio: "Hay rảnh tối thứ sáu", birthday: "11-02" }] }); }
     return route.fulfill({ json: [] });
   });
   await page.goto("/me/friends");
-  await expect(page.locator(".page-slot img")).toHaveAttribute("src", /^data:image\/jpeg/);
+  await expect(page.locator(".page-slot img")).toHaveAttribute("src", /^data:image\//);
   await page.getByRole("button", { name: "Xem hồ sơ của Kha" }).click();
   const card = page.getByRole("dialog", { name: "Kha" });
   await expect(card).toContainText("@kha");

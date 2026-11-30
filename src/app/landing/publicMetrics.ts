@@ -5,10 +5,11 @@ import { supabase } from "../../kernel/supabase";
 export interface PublicSiteMetrics {
   users: bigint | null;
   visits: bigint | null;
-  requests: bigint | null;
+  /** Actions per hour of the day, 0h to 23h Vietnam time, over the last 50 days; null until read. */
+  hours: number[] | null;
 }
 
-type DatabaseMetrics = Pick<PublicSiteMetrics, "users" | "visits">;
+type DatabaseMetrics = PublicSiteMetrics;
 
 function count(value: unknown): bigint | null {
   try {
@@ -19,13 +20,20 @@ function count(value: unknown): bigint | null {
   }
 }
 
+/** 24 whole numbers, or nothing: a server without the column (before 0119) gives none. */
+export function hoursOf(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length !== 24) return null;
+  const hours = value.map(Number);
+  return hours.every(hour => Number.isInteger(hour) && hour >= 0) ? hours : null;
+}
+
 function decode(data: unknown): DatabaseMetrics | null {
   const row = Array.isArray(data) ? data[0] : data;
   if (!row || typeof row !== "object") return null;
-  const values = row as { total_users?: unknown; total_visits?: unknown };
+  const values = row as { total_users?: unknown; total_visits?: unknown; hourly_activity?: unknown };
   const users = count(values.total_users);
   const visits = count(values.total_visits);
-  return users === null || visits === null ? null : { users, visits };
+  return users === null || visits === null ? null : { users, visits, hours: hoursOf(values.hourly_activity) };
 }
 
 async function callMetrics(name: "get_public_site_metrics" | "record_public_landing_view"): Promise<DatabaseMetrics | null> {
@@ -38,41 +46,23 @@ async function callMetrics(name: "get_public_site_metrics" | "record_public_land
   }
 }
 
-async function readRequestCount(): Promise<bigint | null> {
-  try {
-    const response = await fetch("/api/public-request-count", { cache: "no-store" });
-    if (!response.ok) return null;
-    const data: unknown = await response.json();
-    if (!data || typeof data !== "object") return null;
-    return count((data as { requests?: unknown }).requests);
-  } catch {
-    return null;
-  }
-}
-
-/** Count page openings once; refresh database aggregates and the Cloudflare request total while visible. */
+/** Count the page opening once; read the numbers again every minute while the page is visible. */
 export function usePublicSiteMetrics(): PublicSiteMetrics {
-  const [metrics, setMetrics] = useState<PublicSiteMetrics>({ users: null, visits: null, requests: null });
+  const [metrics, setMetrics] = useState<PublicSiteMetrics>({ users: null, visits: null, hours: null });
   // React StrictMode repeats effects once in development; share the first request across that replay.
   const firstDatabaseRequest = useRef<Promise<DatabaseMetrics | null> | null>(null);
-  const firstCounterRequest = useRef<Promise<bigint | null> | null>(null);
 
   useEffect(() => {
     let mounted = true;
     const refresh = (initial = false) => {
       if (!initial && document.visibilityState !== "visible") return;
       if (initial && supabase) firstDatabaseRequest.current ??= callMetrics("record_public_landing_view");
-      if (initial) firstCounterRequest.current ??= readRequestCount();
       if (supabase) {
         const databaseRequest = initial ? firstDatabaseRequest.current! : callMetrics("get_public_site_metrics");
         void databaseRequest.then(value => {
-          if (mounted && value) setMetrics(current => ({ ...current, ...value }));
+          if (mounted && value) setMetrics(value);
         });
       }
-      const counterRequest = initial ? firstCounterRequest.current! : readRequestCount();
-      void counterRequest.then(value => {
-        if (mounted && value !== null) setMetrics(current => ({ ...current, requests: value }));
-      });
     };
     refresh(true);
     const onVisibility = () => { if (document.visibilityState === "visible") void refresh(); };

@@ -1,0 +1,24 @@
+import { jwks } from "../tokens.js";
+import { accountRoutes } from "./accounts.js";
+import { adminRoutes } from "./admin.js";
+import { auditKeysRoute, responseRoutes } from "./response.js";
+import { route } from "./route.js";
+import { sandboxRoutes } from "./sandbox.js";
+
+const publicRoutes = [
+  // The public halves of the keys that verify gateway tokens now, including a key in its overlap.
+  route("GET", "/crypto/api/.well-known/jwks.json", { plane: "public", action: "public.jwks", event: "jwks_read", handler: call => jwks(call.env) }),
+  // The public halves of the keys that signed audit batches, retired ones included.
+  auditKeysRoute,
+];
+
+/** Every endpoint of the gateway. A new group of endpoints is one file and one line here. */
+export const routes = [...publicRoutes, ...adminRoutes, ...responseRoutes, ...accountRoutes, ...sandboxRoutes];
+
+export function findRoute(method, path) {
+  for (const candidate of routes) {
+    const params = candidate.match(method, path);
+    if (params) return { route: candidate, params };
+  }
+  return null;
+}

@@ -31,34 +31,80 @@ Wrangler still presents its configured route host internally; the local
 `CRYPTO_HTU_ORIGIN` list accepts both `127.0.0.1:5173` and `127.0.0.1:8787`.
 This is a local-only workaround. It is not part of the production configuration.
 
-## 2. Access chain
+## 2. Enforcement steps (the gateway as PEP)
 
-Every dashboard data request, after the token mint, passes six checks. A failure stops the request at that
-step; the later checks do not run.
+Every request to `/crypto/api/*` walks the same named steps in `worker/crypto/pep.js`, cheapest first. A
+refusal stops the request at its step; the answer carries the trace in `X-Decision-Trace` and the step
+times in `Server-Timing`, and never a token or secret.
 
-| Step | Check | Where |
-| --- | --- | --- |
-| 1 | A valid Supabase access token identifies the user. | Worker verifies the JWT against Supabase JWKS; legacy signed tokens fall back to `/auth/v1/user`. |
-| 2 | The user has an unrevoked `crypto_admin` row with the required scope. | Worker calls `my_admin_roles`; the database checks `admin_roles`. |
-| 3 | A five-minute Worker token exists. It is ES256, has `cnf.jkt`, and names a database session id. | `POST /crypto/api/token`; the Worker signs with `CRYPTO_ADMIN_PRIVATE_JWK`. |
-| 4 | A fresh DPoP proof matches the token key, method, URL, and access token. | Worker checks `typ`, `alg`, `jwk`, `jti`, `htm`, `htu`, `iat`, `ath`; the replay cache is a Durable Object. |
-| 5 | The session is live. | The Worker calls `crypto_touch_session` on every protected request; `assert_crypto_admin` repeats the check in every RPC. |
-| 6 | The database authorizes the specific RPC and scope. | `private.assert_crypto_admin('read' or 'operate', p_session_id)` inside each security-definer function. |
+| # | Step | What is checked | Code |
+| --- | --- | --- | --- |
+| 1 | guard | The caller's address (hashed) is not blocked and is within its per-address budget. Runs before any signature check, so a flood of forged tokens costs a counter, not a verification (threat T10). | `guard.js` `admit` |
+| 2 | token | Gateway token: `typ` `at+jwt`; the algorithm allowed for the token's `kid` (the key record decides, never the header — RFC 8725); signature, issuer, audience, expiry. The Supabase session of the same person is verified as well and must name the same subject. | `tokens.js` |
+| 3 | proof | DPoP (RFC 9449): `typ`, ES256 key in the header, signature, age, `htm`, `htu`, `ath`, `cnf.jkt` of the token, `jti` not seen before. | `dpop.js`, `guard.js` replay memory |
+| 4 | quota | Budget of the signed-in principal per plane. | `guard.js` `quota` |
+| 5 | policy | `policy.js`: deny by default; role, attribute (zone) and relationship (owner/shared) rules; each decision carries `policy_id`, `policy_version`, reason. | `policy.js` |
+| 6 | backend | The handler. For the admin plane the database checks the role, scope and live session again (`private.assert_crypto_admin`) in every RPC; for the sandbox the resource checks ownership itself, whatever the gateway decided. | `routes/*.js`, migrations |
 
-The browser keeps a P-256 key per page load, renews the admin token before the
-five-minute boundary, and retries once after a `401` if the Supabase session
-was refreshed. The key is not stored as a bearer credential. A copied admin
-token without the private key fails step 4.
+Planes (`pep.js`): `public` (only the guard: the JWKS), `mint` (Supabase sign-in + first proof → bound
+gateway token), `admin` (the console and account administration), `sandbox` (invented items for the
+experiments: profile `p0` accepts the token as a bearer token, `p1` demands the proof).
 
-Revoking a session sets `revoked_at`. The next request fails at
-`crypto_touch_session`, and the RPC would fail again at `assert_crypto_admin`.
-`crypto_list_sessions` and `crypto_revoke_session` also require the caller's
-live session; the revoke function takes both the target and the actor session
-ids, so a revoked actor cannot revoke another session.
+Failed token or proof checks count against the caller; above the `strike` limit the address is blocked for
+60 s, doubling per repeat up to 15 min. Blocks, limits and lifting a block are in the console (Guard); a
+lift is written to the hash chain before it takes effect. Counters are spread over eight Durable Object
+instances by a hash of the key.
 
-The role seed is deliberately narrow. Migration `0064_crypto_admin.sql` grants
-`crypto_admin` only when exactly one profile has `lower(username) = 'tk1ll3r'`.
-There is no client-side grant or revoke endpoint.
+Keys (`tokens.js`, key store in the `CryptoGuard` Durable Object): the configured ES256 key, plus keys made
+by rotation (ES256 or EdDSA). Rotation makes a new key active and keeps the previous one verifying for the
+token lifetime plus a minute; `/crypto/api/.well-known/jwks.json` publishes the public halves. A key in its
+overlap can be retired at once when it may be compromised (`POST /crypto/api/keys/:kid/retire`); its tokens
+then fail with `unknown_kid`, and the key that signs cannot be retired before a rotation. After a rotation or
+a retirement the public halves and states are mirrored to `crypto_keys`, so the history outlives the store.
+
+**No path around the gateway (attestation).** The database functions are reachable through PostgREST by any
+signed-in account; without more, an admin's Supabase token and a session id (it is in the gateway token)
+would be enough to call them directly, skipping guard, DPoP, quota and policy. With attestation on, every
+RPC the Worker makes carries `X-Crypto-Gateway: v1.<unix seconds>.<HMAC-SHA256(secret, "v1.<seconds>.<account
+id>.<function>")>`, and `private.assert_crypto_admin` refuses a call whose header is missing, older than 60 s,
+or made for another account or function (`request.path`). The secret is a Worker secret and a row in
+`private.crypto_settings` set by the service role (`crypto_set_gateway_secret`); while it is not set nothing
+changes, and the Overview says so. The same RPC carries `X-Crypto-Request-Id`, which joins chained events
+to the gateway's edge log.
+
+The browser keeps a non-exportable P-256 key per page load (`DpopSession`), renews the token before the
+five-minute boundary, and retries once after a `401` if the Supabase session was refreshed. A copied
+token without the private key fails step 3. Revoking a session sets `revoked_at`; the next request fails in
+the database at `crypto_touch_session`.
+
+Admin roles are granted only in the database: by the owner in SQL, or by another admin through account
+administration (§2a). An account without the role gets no CryptoTrust surface at all: `/crypto` leads to
+the home page, the navigation has no entry, the gateway refuses its token request, and every RPC refuses it.
+
+## 2a. Account administration
+
+The admin role (`crypto_admin`) is the CryptoTrust role: whoever holds it opens `/crypto` and manages every
+account in Control → Accounts. Reading goes through `crypto_accounts` (list, search, filters) and
+`crypto_account` (one account; opening it is itself logged). Every change goes through one function,
+`crypto_account_action` (migration 0088), behind the gateway's admin plane:
+
+| Area | Actions |
+| --- | --- |
+| Profile | edit display name, username, bio; remove the picture |
+| Permissions | grant or remove Admin and Security auditor; turn features on or off |
+| Friends | make two accounts friends, end a friendship or request, remove a relationship label, remove a block |
+| Content | delete a post, a comment, a 24-hour photo |
+| Sign-in | end every session; suspend for 1 h – 30 days or until lifted; lift a suspension |
+
+Each change requires a reason (3–300 characters) and is appended to the hash chain with its before and
+after values. Guards: an admin cannot remove their own admin role, the last admin cannot be removed, and an
+admin account cannot be suspended before its role is removed. The gateway checks the action name, its
+fields and the reason before the database is called (`routes/accounts.js`).
+
+Suspension sets `auth.users.banned_until` and deletes the account's `auth.sessions`, so sign-in and
+token refresh stop at once; an access token already issued stays valid until it expires (at most an hour).
+A deleted post's photo becomes unreadable (the storage policy needs the post row) but its file stays in the
+bucket.
 
 ## 3. Data model
 
@@ -87,6 +133,17 @@ crypto_audit, crypto_evidence, crypto_verify_chain
 `crypto_list_sessions`, and `crypto_revoke_session` support the session and
 audit lifecycle. `crypto_ingest_events` is executable by `service_role` only.
 
+Migration 0090 adds the response and integrity functions (all behind `assert_crypto_admin`):
+
+```
+crypto_sweep_input, crypto_record_detections, crypto_close_detections,
+crypto_set_detection_rule, crypto_audit_pending, crypto_record_batch,
+crypto_audit_batch, crypto_mark_batch, crypto_register_keys,
+crypto_revoke_other_sessions, crypto_record_evidence
+```
+
+and `crypto_set_gateway_secret`, executable by `service_role` only.
+
 ## 4. Security event chain
 
 Each event is hashed as:
@@ -105,11 +162,32 @@ The verifier walks the rows in id order and recomputes every hash. It reports
 
 The table is append-only at the application boundary: clients cannot update or
 delete it, and only security-definer functions append. A database owner or
-service role could still modify rows, but the chain check detects that. The
-signed batch table is the second layer: `crypto_audit_batches` stores a root
-hash and an ES256 signature over a range of events, with the public key in
-`crypto_keys`. The local seed signs one batch; automatic batch sealing on a
-schedule is not implemented.
+service role could still modify rows, but the chain check detects a change to
+one row. It does not detect a rewrite: whoever can write the table can
+recompute every hash after an edit (experiment E7 shows it). Two layers close
+that gap.
+
+**Signed batches (`worker/crypto/audit.js`, migration 0090).** Sealing takes
+the `event_hash` of every event after the last sealed batch (up to 5000 per
+batch), computes their Merkle root as in RFC 6962 §2.1 (leaf `0x00‖hash`, node
+`0x01‖left‖right`), and signs `{iss, sub: audit-batch, from, to, n, root, head,
+iat}` as a JWT of type `crypto-audit-batch+jwt`. The signing key is the *audit
+key*: separate from the token keys, generated in the gateway's key store
+(Durable Object), never sent to the database. Its public half is kept for good
+and published at `/crypto/api/.well-known/audit-keys.json`.
+`crypto_record_batch` refuses a batch that leaves a gap, overlaps a sealed one,
+or whose head is not the stored event. Checking a batch
+(`POST /crypto/api/audit/batches/:id/verify`) recomputes the root from the
+hashes stored now and verifies the signature with the key store's public key —
+not with a key read from the database, which an attacker who rewrote the table
+could also have replaced. Four checks: signature, range, root, head. A failure
+raises detection H6 and is written to the chain. The detection sweep seals by
+itself once 200 events wait or the oldest has waited an hour; the evidence
+bundle seals before it is built.
+
+**Request ids.** `append_crypto_event` takes the gateway's request id from the
+`X-Crypto-Request-Id` header of the RPC call and hashes it with the event, so
+each chained event can be joined to the gateway's edge log (rule H10).
 
 ## 5. SIEM and detection plane
 
@@ -118,16 +196,42 @@ to the database when the database path is used. The access and telemetry views
 show both sources separately, because the Durable Object counter is operational
 telemetry and the database rows are the evidence chain.
 
-Detection rules H1-H10 cover wrong-key tokens, missing proofs, non-admin token
-requests, revoked-session replay, token bursts, chain breaks, clock skew,
-unknown routes, slow requests, and administrative changes. `crypto_detections`
-returns the detection queue and the full rule catalogue. Acknowledging a
-detection is an `operate` action, writes an audit event, and records the actor
-and timestamp.
+**Runtime detection (`worker/crypto/detect.js`, migration 0090).** A sweep reads
+the last 24 hours of the edge log and the chained admin events of the same
+window, evaluates the rules, and records what fired once per fingerprint
+(`rule | group | window start`, windows aligned to the epoch so the fingerprint
+does not move between sweeps). When a recorded burst grows within its window,
+its evidence (count, last seen, request ids) is updated instead of adding a
+second detection. The console sweeps when it opens and every minute while it is
+open; an operator can sweep on demand. Each detection carries what is needed to
+act: the guard key of the caller (Block caller), request ids (opened in
+Telemetry), the reasons, and the rule's ATT&CK/OWASP mapping.
 
-The local integration lab injects representative requests and records the
-observed status, reason, and evidence for each check. The dashboard's Detections
-section shows the seeded examples; the Lab section shows the raw run history.
+| Rule | Signal | Default threshold | Maps to |
+| --- | --- | --- | --- |
+| H1 | `dpop_key_mismatch` | 1 per actor / 5 min | T1550.001 · API2 |
+| H2 | `dpop_required`, `dpop_invalid:*` except clock skew | 3 per address / 5 min | T1550.001 · API2 |
+| H3 | `admin_role_required:non_admin_token_request` | 1 per actor / 1 h | API5 |
+| H4 | `not_authorized:session_ended` | 1 per actor / 1 h | T1550.001 · API2 |
+| H5 | 429 on `/crypto/api/token` | 1 per address / 5 min | T1499.003 · API4 |
+| H6 | chain recomputation fails, or a signed batch no longer matches | 1 | T1562.008 |
+| H7 | `dpop_invalid:stale`, `dpop_invalid:issued_in_future` | 3 per address / 5 min | — |
+| H8 | `crypto_route_not_found` | 5 per address / 5 min | T1595.003 · API9 |
+| H9 | allowed request slower than 1500 ms | 3 per route / 15 min | — |
+| H10 | a gateway write without its chained event, or a chained admin event without a gateway request | 1 per hour | T1562.008 |
+| H11 | `dpop_replayed` | 1 per actor / 5 min | T1550.001 · API2 |
+| H12 | `auto_block_created` | 1 per address / 5 min | T1499 · API4 |
+| H13 | `admin_token_invalid:` alg not allowed, alg/key mismatch, unknown kid, bad signature, wrong type, malformed | 3 per address / 5 min | API2, API8 |
+
+Thresholds and windows live in the rule's `config` in the database and can be
+changed there; a rule can be switched off from the console (recorded). Closing
+a detection needs a written resolution (3–300 characters), kept with it and in
+the chain. Acknowledging, closing, switching a rule and blocking from a
+detection are `operate` actions.
+
+The local integration check (`scripts/crypto-gateway-check.mjs`) misuses the
+gateway on purpose and then requires one sweep to match H1, H3, H4, H5, H11, H12
+and H13 and a second sweep to record none of them again.
 
 ### Separate research SIEM path
 
@@ -141,19 +245,59 @@ The local workload certificate has a SPIFFE URI SAN, but its key is generated by
 
 ## 6. Evaluation map
 
-The seeded requirements cover SR-01 through SR-12 and CR-01 through CR-03. Each requirement has a threat,
-a security requirement, a control, and a test method. `crypto_traceability`
-joins the latest test result per requirement, so an old failing run does not
-hide a later pass. `crypto_lab` keeps all runs and scenarios, including
-superseded failures, as an audit trail; the newest lab run is shown separately.
+Requirements: the gateway's SR-01 … SR-12 and CR-01 … CR-03 (migration 0065), the brief's T9-SR-01 …
+T9-SR-12 (0087), T9-SR-13 for account administration (0088), and T9-SR-14 signed batches, T9-SR-15 no
+path around the gateway, T9-SR-16 runtime detection and response (0090). A recorded run sets the status of every
+requirement it tested: pass when all its checks passed, fail otherwise.
 
-The reproducible checks are:
+Experiments (each recorded as a run: settings, raw samples, checks, percentiles):
 
-- `scripts/crypto-gateway-check.mjs` — 12 end-to-end gateway checks.
-- `scripts/bench-crypto.mjs` — WebCrypto/jose percentiles and raw samples.
-- `scripts/seed-crypto-evaluation.mjs` — public key, signed batch, detections.
-- `scripts/check-crypto-mfa.mjs` — local MFA capability probe.
-- `supabase/tests/database/crypto_trust.test.sql` — 39 pgTAP assertions.
+| Id | Runs in | What it shows |
+| --- | --- | --- |
+| E1 | console | WebCrypto verify/sign of HS256, ES256, EdDSA, RS256 in the browser |
+| E1-cycles | lab | the same in Node's OpenSSL; cycles and instructions when `perf` is permitted |
+| E2 | console | bearer (p0) against DPoP (p1) at the sandbox: stolen token and replay |
+| E2-cert | lab | bearer, DPoP, certificate-bound (RFC 8705), both — four theft attempts each, 10,200 requests per mode |
+| E3 | lab | in-process decision against OPA over HTTP; fail-closed when the PDP is down or late |
+| E4 | lab | RFC 9421 + RFC 9530 checked against the RFC vectors; cost by body size; 12 tampering cases |
+| E5 | lab | workload identities over mTLS, a SPIRE SVID until it expires, handshake against reuse |
+| E6 | lab | software keys against Vault Transit: latency, least privilege, no export, rotation |
+| E7 | lab | sequence, hash chain, keyed chain, signed batches against seven log tamperings |
+| E8 | console | gateway decision against backend object check, three policy modes |
+| E9 | console | key rotation with overlap |
+| E10 | console | latency at 1, 5, 25 connections |
+| E11 | lab | stopping each dependency of the lab path: refused or served, time to recover |
+| E12 | lab | the ten hunts' precision, recall and F1 on development and held-out corpora |
+| F6 | console | replayed proof and forged tokens raise H11 and H13 once; the log is sealed and the batch verifies |
+| security-suite | console | the 24 request variants of the Request Studio |
+| load | console | a bounded flood against the sandbox (DDoS Shield) |
+
+Lab runs: `npm run lab:topic09:experiment -- <id>|all [--reps=30]`; the report is
+[`topic09-lab-results.md`](topic09-lab-results.md) (`npm run lab:topic09:report`). The console's
+Experiments section runs the console experiments, lists every run, exports CSV/JSON, and builds the
+evidence bundle (runs, traceability matrix, the brief's checklist).
+
+Other reproducible checks: `scripts/crypto-gateway-check.mjs` (35 end-to-end gateway checks against
+`wrangler dev` and the local database, attestation included when `CRYPTO_DB_GATEWAY_SECRET` is set),
+`worker/crypto/*.test.js` (gateway, guard, policy, accounts, detection rules, Merkle root against the
+Certificate Transparency vectors), `src/modules/crypto/crypto.test.ts`, and the pgTAP files
+`crypto_trust`, `crypto_runs`, `crypto_accounts`, `crypto_operations`.
+
+## 6a. Data flows F0–F6 of the brief
+
+| Flow | Path here | Protection | Evidence |
+| --- | --- | --- | --- |
+| F0 key and trust provisioning | Worker secret and key store → gateway; lab CA and SPIRE → workloads; Vault Transit keys | key id with a bound algorithm, rotation with overlap, published JWKS without private parts; short-lived SVIDs; non-exportable Transit keys | E9, E6, E5, gateway check `keys.rotation_overlap` |
+| F1 interactive login | browser ↔ Supabase Auth (product); browser ↔ Keycloak (lab) | TLS; Authorization Code + PKCE S256 in the lab, state and nonce checked | PKCE |
+| F2 north–south call | browser → Worker gateway → Supabase RPC; client → Envoy → workload (lab) | TLS 1.3, guard, ES256/EdDSA token with `cnf.jkt`, DPoP per request, quota, policy, database role check | security-suite, E2, E2-cert, load |
+| F3 service to service | Envoy → service-a/b (lab) | mTLS with the gateway's SPIFFE id from the lab CA or a SPIRE SVID | E5 |
+| F4 policy decision | gateway → `policy.js` (in process); authorization bridge → OPA (lab) | deny by default, versioned decision with a reason; refusal when the PDP is down or late | E3, E8, E11 |
+| F5 telemetry | gateway → edge log (Durable Object) and Postgres hash chain; lab producers → Vector → OpenSearch | identifiers and hashes only; append-only chain with a verifier; batches signed by the gateway's audit key; request ids join the two logs | Audit → Seal/Verify, F6, E7, E12, gateway check `audit.*`, `correlation.request_id` |
+| F6 response | detection sweep → console → block/unblock, close with a note, rule switch, revoke one or every other session, rotate or retire a key, account actions | admin role + bound live session; reason and before/after in the chain before the change; the console's own address cannot be blocked | F6, gateway check `detect.*`, `keys.retire_now`, `sessions.revoke_others`, `guard.*`, `crypto_operations.test.sql` |
+
+Trust boundaries crossed: public internet → Cloudflare edge (F2); Worker → Supabase (F2, F4 in the database,
+F5); gateway → backend object check (F2); Envoy → workloads (F3); producers → SIEM (F5); console → response
+actions (F6). In the lab, loopback → Docker internal networks through the port bridge.
 
 ## 7. Trust boundaries and limitations
 
@@ -164,11 +308,15 @@ The reproducible checks are:
 | Replayed proof | Unique `jti`, short `iat` window, Durable Object replay cache | Cache state is local to the Worker deployment. |
 | Normal account probing | UI gate, Worker role check, database role check | The role check is the authority; UI hiding is not. |
 | Revoked device | `crypto_admin_sessions` plus per-request touch | Worker tokens already issued remain bytes until the next protected request. |
-| Tampered audit row | Hash chain and verifier | A database owner can rewrite the chain; signed batches are the external anchor. |
+| Tampered audit row | Hash chain and verifier; batches signed by a key outside the database; H6 | Events after the last sealed batch are protected by the chain only until the next seal (at most 200 events or one hour while a console is open). |
+| Call around the gateway | Gateway attestation: HMAC over account, function and time, checked in `assert_crypto_admin`; H10 compares the two logs | Off until the owner sets the secret in both places. A copied header works for one account and one function for 60 s. |
+| Misuse nobody notices | Rules H1–H13 swept every minute while a console is open | No scheduled sweep without a console (it would need a service credential in the Worker); the edge log keeps 7 days / 5000 rows, so the next sweep catches up within that. |
 | Origin confusion | Allowlist, same-origin proxy, DPoP `htu` | Local Wrangler rewrites the route host; local env accepts both origins. |
+| Flood of forged tokens | Per-address budget and automatic block before any signature check (guard step) | Counted per address hash; many addresses (a botnet) need the Cloudflare edge in front. |
 | Token endpoint burst | Per-subject rate limit in a Durable Object | Distributed local Workers would not share the cache. |
+| Admin misuse of account administration | Admin role + live bound session, reason, chained before/after record, self-lockout guards | An admin can still make any listed change; the record makes it visible, not impossible. |
 | Local MFA gap | Config and probe evidence | Local Supabase Auth disables TOTP despite the config; see the MFA document. |
-| Signed request body | Not implemented | RFC 9421 and a service assertion remain deployment hardening. |
+| Signed request body | RFC 9421 + RFC 9530 implemented and measured in the lab (E4) | Not enforced on the product Worker: the admin plane runs over one TLS hop with DPoP. |
 
 The local plane does not use production secrets, does not deploy, and does not
 call a remote Supabase project. `.dev.vars` is excluded from git. The Worker
@@ -176,12 +324,15 @@ signing key and the seeded evaluation data are local test material.
 
 ## 8. Production checklist
 
-1. Apply migrations `0064` to `0067` to the production database with a reviewed
-   migration run. Do not run an unreviewed `supabase db push`.
+1. Apply migrations `0064` to `0068`, `0087`, `0088` and `0090` to the production database
+   with a reviewed migration run, before deploying the Worker that calls them.
 2. Set Worker secrets: `SUPABASE_URL`, `SUPABASE_JWKS_URL`,
    `CRYPTO_ADMIN_PRIVATE_JWK`, `CRYPTO_ADMIN_KID`, and the production
    `CRYPTO_ALLOWED_ORIGINS`. Never commit the JWK.
 3. Confirm the Worker route and Durable Object migration are deployed together.
+3a. Optional, recommended: turn on gateway attestation — `CRYPTO_DB_GATEWAY_SECRET` as a Worker
+   secret first, deploy, then `select public.crypto_set_gateway_secret('<same value>')` as the
+   service role. Access → Gateway attestation turns green.
 4. Put Cloudflare Access in front of `/crypto` and `/crypto/api/*` with an
    allow policy for the administrator and an MFA requirement. Do not change the
    separate `mcp.gnouht.space` DNS, tunnel, or Access policy.

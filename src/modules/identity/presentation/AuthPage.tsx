@@ -1,4 +1,4 @@
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../kernel/auth";
@@ -20,6 +20,7 @@ const GoogleMark = () => <svg viewBox="0 0 48 48" width="18" height="18" aria-hi
 export function AuthPage({ returnPath }: { returnPath: string }) {
   const auth = useAuth();
   const [error, setError] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -33,29 +34,75 @@ export function AuthPage({ returnPath }: { returnPath: string }) {
   // Google takes over the browser immediately; the app handles its return and opens the saved route.
   function continueWithGoogle() {
     setError("");
-    void auth.signInWithGoogle(comeBackTo()).then(failure => { if (failure && mounted.current) setError(loginError(failure)); });
+    setSigningIn(true);
+    void auth.signInWithGoogle(comeBackTo()).then(failure => {
+      if (!mounted.current) return;
+      if (failure) { setError(loginError(failure)); setSigningIn(false); }
+    });
   }
 
-  return <main className="grid min-h-dvh bg-[var(--paper)] p-5 text-[var(--ink)] lg:grid-cols-[1.1fr_.9fr]">
-    <section className="relative hidden overflow-hidden rounded-[36px] bg-[#24151f] p-12 text-[#fff3f8] lg:flex lg:flex-col">
-      <div className="aurora !absolute opacity-60" aria-hidden><i /><i /><i /></div>
-      <p className="animate-rise relative font-bold text-[#f7bdd7]">GNOUHT TOGETHER</p>
-      <h1 className="animate-rise relative my-auto max-w-xl [animation-delay:120ms] text-6xl font-black leading-[.94] tracking-[-.055em]">{t("Ít nhắn “khi nào rảnh?” hơn. Gặp nhau nhiều hơn.")}</h1>
-      <p className="flex gap-2 text-sm text-white/70"><LockKeyhole size={17} /> {t("Riêng tư mặc định. Chia sẻ khi bạn chủ động chọn.")}</p>
+  return <main className="relative grid min-h-dvh overflow-hidden bg-[var(--paper)] p-5 text-[var(--ink)] lg:grid-cols-[1.1fr_.9fr]">
+    <div className="aurora" aria-hidden="true"><i /><i /><i /></div>
+    <section className="relative z-[1] hidden overflow-hidden rounded-[36px] bg-[#24151f] p-12 text-[#fff3f8] shadow-[var(--e3)] lg:flex lg:flex-col">
+      <p className="animate-rise relative font-bold text-[#f8c6dc]">GNOUHT TOGETHER</p>
+      <p className="animate-rise relative my-auto max-w-xl [animation-delay:120ms] text-6xl font-black leading-[1.06] tracking-[-.045em]">{t("Ít nhắn “khi nào rảnh?” hơn. Gặp nhau nhiều hơn.")}</p>
+      <p className="flex gap-2 text-sm text-white/80"><LockKeyhole size={17} aria-hidden /> {t("Riêng tư mặc định. Chia sẻ khi bạn chủ động chọn.")}</p>
     </section>
-    <section className="animate-rise mx-auto flex w-full max-w-md flex-col justify-center py-10 [animation-delay:200ms] lg:px-10">
+    <section className="animate-rise relative z-[1] mx-auto flex w-full max-w-md flex-col justify-center py-10 [animation-delay:200ms] lg:px-10">
       <p className="mb-6 text-sm font-bold lg:hidden">GNOUHT TOGETHER</p>
       {!isInstalled() && !auth.failed && <Link to={returnPath} className="mb-4 inline-flex min-h-11 items-center self-start text-sm font-semibold text-[var(--muted)] underline">{t("Ứng dụng này làm gì?")}</Link>}
-      <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-white"><GoogleMark /></span>
-      <h2 className="text-4xl font-black tracking-[-.04em]">{t("Chào bạn.")}</h2>
+      <span className="mb-4 grid size-12 place-items-center rounded-2xl border border-[var(--border)] bg-white shadow-[var(--e1)]"><GoogleMark /></span>
+      <h1 className="text-4xl font-black tracking-[-.04em]">{t("Chào bạn.")}</h1>
       <p className="mt-3 leading-6 text-[var(--muted)]">{t("Đăng nhập và tạo tài khoản bằng Google.")}</p>
-      {auth.failed && !error && <p role="alert" className="mt-6 rounded-2xl bg-[var(--soft)] p-4 text-sm leading-6 text-[var(--danger)]">{t("Lần đăng nhập Google vừa rồi chưa xong. Bạn thử lại nhé.")}</p>}
+      {auth.failed && !error && <p role="alert" className="mt-6 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold leading-6 text-[var(--danger)]">{t("Lần đăng nhập Google vừa rồi chưa xong. Bạn thử lại nhé.")}</p>}
       {!auth.configured
-        ? <div role="alert" className="mt-8 rounded-3xl bg-amber-100 p-5 text-sm text-amber-950">{t("Supabase chưa cấu hình. Thêm URL và publishable key vào")} <code>.env.local</code>.</div>
+        ? <div role="alert" className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--warn-bg,#fef3c7)] p-5 text-sm text-[var(--ink)]">{t("Supabase chưa cấu hình. Thêm URL và publishable key vào")} <code>.env.local</code>.</div>
         : <>
-          <Button variant="white" className="mt-6 min-h-12 w-full" onClick={continueWithGoogle}><GoogleMark /> {t("Tiếp tục với Google")}</Button>
-          {error && <p role="alert" className="mt-4 text-sm leading-6 text-[var(--danger)]">{error}</p>}
+          <Button variant="white" disabled={signingIn} className="mt-6 min-h-12 w-full" onClick={continueWithGoogle}><GoogleMark /> {t("Tiếp tục với Google")}</Button>
+          {import.meta.env.DEV && (
+            <Button
+              variant="secondary"
+              disabled={signingIn}
+              className="mt-3 min-h-12 w-full font-bold"
+              onClick={async () => {
+                setError("");
+                setSigningIn(true);
+                const signInErr = await auth.signInWithPassword?.(
+                  "tk1ll3r@local.test",
+                  "CryptoLocal!2026",
+                );
+                if (mounted.current) {
+                  if (signInErr) setError(signInErr);
+                  setSigningIn(false);
+                }
+              }}
+            >
+              <Zap size={17} aria-hidden /> {t("Đăng nhập nhanh Admin (Local Dev)")}
+            </Button>
+          )}
+          {import.meta.env.DEV && (
+            <form className="mt-6" onSubmit={async event => {
+              event.preventDefault();
+              const email = String(new FormData(event.currentTarget).get("email") ?? "").trim().toLowerCase();
+              setError("");
+              if (!email.endsWith("@local.test")) {
+                setError(t("Email local kết thúc bằng @local.test."));
+                return;
+              }
+              setSigningIn(true);
+              const signInErr = await auth.signInWithPassword?.(email, "CrowdLocal!2026");
+              if (mounted.current) {
+                if (signInErr) setError(signInErr);
+                setSigningIn(false);
+              }
+            }}>
+              <input className="field w-full" name="email" type="email" autoComplete="off" placeholder="crowd001@local.test" aria-label={t("Email tài khoản local")} />
+              <Button type="submit" variant="secondary" disabled={signingIn} className="mt-2 min-h-12 w-full">{t("Vào một tài khoản local")}</Button>
+            </form>
+          )}
+          {error && <p role="alert" className="mt-4 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold leading-6 text-[var(--danger)]">{error}</p>}
           <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{t("Google chỉ báo cho ứng dụng tên, email và ảnh đại diện của bạn.")}</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{t("Khi đăng nhập, bạn đồng ý với")} <Link to="/terms" className="font-semibold underline">{t("Điều khoản sử dụng")}</Link> {t("và")} <Link to="/privacy" className="font-semibold underline">{t("Chính sách quyền riêng tư")}</Link>.</p>
         </>}
       <div className="mt-6 w-48 self-center"><LanguageSwitch label={t("Ngôn ngữ")} /></div>
     </section>

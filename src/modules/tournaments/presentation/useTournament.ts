@@ -16,12 +16,12 @@ export function useTournamentLive() {
 
 export function useStructure() {
   const tournament = useModule(tournamentsModule);
-  return useQuery({ queryKey: [...tournamentKey, "structure"], queryFn: () => tournament.structure(), staleTime: 60_000, refetchInterval: missedEventMs });
+  return useQuery({ queryKey: [...tournamentKey, "structure"], queryFn: () => tournament.structure(), staleTime: 300_000, refetchInterval: missedEventMs });
 }
 
 export function useResults() {
   const tournament = useModule(tournamentsModule);
-  const state = useQuery({ queryKey: [...tournamentKey, "state"], queryFn: () => tournament.state(), staleTime: 15_000, refetchInterval: missedEventMs });
+  const state = useQuery({ queryKey: [...tournamentKey, "state"], queryFn: () => tournament.state(), staleTime: 60_000, refetchInterval: missedEventMs });
   const map = useMemo(() => new Map<string, TournamentResult>((state.data ?? []).map(item => [item.matchId, item])), [state.data]);
   return { ...state, map };
 }
@@ -29,15 +29,15 @@ export function useResults() {
 export const emptyGame: TournamentGameState = { balance: 0, isAdmin: false, treasuryBalance: null, reservedLiability: null, markets: {}, requests: [], pendingRequestAmount: null };
 export function useGame() {
   const tournament = useModule(tournamentsModule);
-  return useQuery({ queryKey: [...tournamentKey, "game"], queryFn: () => tournament.gameState(), staleTime: 10_000, refetchInterval: missedEventMs });
+  return useQuery({ queryKey: [...tournamentKey, "game"], queryFn: () => tournament.gameState(), staleTime: 60_000, refetchInterval: missedEventMs });
 }
 
 export function useCoinBoard() {
   const tournament = useModule(tournamentsModule);
-  return useQuery({ queryKey: [...tournamentKey, "board"], queryFn: () => tournament.coinBoard(), staleTime: 15_000, refetchInterval: missedEventMs });
+  return useQuery({ queryKey: [...tournamentKey, "board"], queryFn: () => tournament.coinBoard(), staleTime: 60_000, refetchInterval: missedEventMs });
 }
 
 export function useTransfers() {
   const tournament = useModule(tournamentsModule);
-  return useQuery({ queryKey: [...tournamentKey, "transfers"], queryFn: () => tournament.transfers(), staleTime: 15_000, refetchInterval: missedEventMs });
+  return useQuery({ queryKey: [...tournamentKey, "transfers"], queryFn: () => tournament.transfers(), staleTime: 60_000, refetchInterval: missedEventMs });
 }

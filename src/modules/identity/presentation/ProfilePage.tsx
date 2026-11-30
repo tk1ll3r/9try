@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Camera, ChevronRight, Radio, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { CalendarDays, Camera, ChevronRight, Flame, Radio, Trash2, Undo2 } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../kernel/auth";
 import { errorMessage } from "../../../kernel/errors";
@@ -11,10 +11,11 @@ import { Button } from "../../../kernel/ui/Button";
 import { Card } from "../../../kernel/ui/Card";
 import { birthdayText, Profile, usernamePattern, type FieldAudience, type ProfileFields } from "../domain/Profile";
 import { identityModule } from "../identity.module";
-import { AvatarEditor } from "./AvatarEditor";
 import { profileKey, useProfile } from "./useProfile";
 import { useMomentStreaks } from "../../moments";
 import { t } from "../../../kernel/i18n";
+
+const AvatarEditor = lazy(() => import("./AvatarEditor").then(m => ({ default: m.AvatarEditor })));
 
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [deviceZone];
@@ -70,6 +71,8 @@ export function ProfilePage() {
     // A server that cannot answer says nothing here; saving still refuses a username that is taken.
     : free.isError ? ["", ""] : [t("Đang kiểm tra username…"), "text-[var(--muted)]"];
 
+  const zoneOptions = useMemo(() => zones.map(zone => <option key={zone} value={zone}>{zone}</option>), []);
+
   function save(event: FormEvent) {
     event.preventDefault();
     setMessage("");
@@ -89,23 +92,23 @@ export function ProfilePage() {
         <h1 className="mt-1 text-4xl font-black tracking-[-.045em]">{t("Hồ sơ")}</h1>
       </header>
 
-      {problem && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{problem}{profile.isError && <> <Button variant="ghost" disabled={profile.isFetching} onClick={() => void profile.refetch()}>{t("Thử tải lại")}</Button></>}</div>}
-      {profile.isPending && <div role="status" aria-label={t("Đang tải hồ sơ")} className="space-y-5"><div className="skeleton h-36" /><div className="skeleton h-80" /></div>}
+      {problem && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{problem}</span>{profile.isError && <Button variant="ghost" disabled={profile.isFetching} onClick={() => void profile.refetch()}>{t("Thử tải lại")}</Button>}</div>}
+      {profile.isPending && <div role="status" aria-label={t("Đang tải hồ sơ")} className="space-y-5"><div className="skeleton h-36 rounded-[var(--r-lg)] border border-[var(--border)]" /><div className="skeleton h-80 rounded-[var(--r-lg)] border border-[var(--border)]" /></div>}
 
       {saved && <>
         <Card>
           <div className="flex items-center gap-4">
-            <Avatar name={name || "?"} src={value.avatarUrl} className="size-24 shrink-0 bg-[var(--lime)] text-4xl font-black text-[var(--ink)]" />
+            <Avatar name={name || "?"} src={value.avatarUrl} className="size-16 shrink-0 border border-[var(--border)] bg-[var(--lime)] text-2xl font-black text-[#160f14] sm:size-24 sm:text-4xl" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-2xl font-black tracking-tight">{name || t("Chưa có tên")}</p>
               <p className="truncate text-sm text-[var(--muted)]">{typed ? `@${typed}` : t("Chưa có username")}</p>
-              {streak >= 3 && <p className="mt-1 inline-flex rounded-full bg-[var(--lime)] px-2.5 py-1 text-xs font-bold text-[var(--ink)]">🔥 {t("Chuỗi đăng tin {0} ngày", streak)}</p>}
+              {streak >= 3 && <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--lime)] px-2.5 py-1 text-xs font-bold text-[#160f14]"><Flame size={14} aria-hidden /> {t("Chuỗi đăng tin {0} ngày", streak)}</p>}
               {value.bio.trim() && value.bioAudience === "friends" && <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6">{value.bio.trim()}</p>}
               {value.birthday && value.birthdayAudience === "friends" && <p className="mt-1 text-sm text-[var(--muted)]">{t("Sinh nhật {0}", birthdayText(value.birthday))}</p>}
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <label className="pressable inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl bg-[var(--lime)] px-4 text-sm font-semibold text-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--focus)]">
+            <label className="pressable inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--lime)] px-4 text-sm font-semibold text-[#160f14] focus-within:ring-2 focus-within:ring-[var(--focus)]">
               <Camera size={17} /> {value.avatarUrl ? t("Đổi ảnh") : t("Thêm ảnh")}
               {/* The same photo can be chosen again after a change of mind, so the field is emptied each time. */}
               <input type="file" accept="image/*" className="sr-only" onChange={event => { setPhoto(event.target.files?.[0] ?? null); event.target.value = ""; }} />
@@ -113,10 +116,12 @@ export function ProfilePage() {
             {value.avatarUrl && <Button variant="ghost" onClick={() => set({ avatarUrl: "" })}><Trash2 size={17} /> {t("Gỡ ảnh")}</Button>}
           </div>
         </Card>
-        {photo && <AvatarEditor file={photo} onCancel={() => setPhoto(null)} onDone={avatarUrl => { set({ avatarUrl }); setPhoto(null); }} />}
+        {photo && <Suspense fallback={null}><AvatarEditor file={photo} onCancel={() => setPhoto(null)} onDone={avatarUrl => { set({ avatarUrl }); setPhoto(null); }} /></Suspense>}
 
         <Card>
-          <form onSubmit={save} className="grid gap-4 md:grid-cols-2" aria-busy={pending}>
+          {/* One column as wide as the card on a phone, not as wide as its widest field: a long time zone in the list made
+              every field run out of the card on a 320px screen. */}
+          <form onSubmit={save} className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2" aria-busy={pending}>
             <label className="grid content-start gap-1 text-sm font-semibold">{t("Tên hiển thị")}
               <input className="field" required maxLength={80} value={value.displayName} onChange={event => set({ displayName: event.target.value })} placeholder={t("Tên bạn bè sẽ thấy")} />
             </label>
@@ -138,18 +143,18 @@ export function ProfilePage() {
               </div>
             </div>
             <label className="grid content-start gap-1 text-sm font-semibold">{t("Múi giờ")}
-              <select className="field" value={value.timezone} onChange={event => set({ timezone: event.target.value })}>
+              <select className="field w-full min-w-0" value={value.timezone} onChange={event => set({ timezone: event.target.value })}>
                 {!zones.includes(value.timezone) && <option value={value.timezone}>{value.timezone}</option>}
-                {zones.map(zone => <option key={zone} value={zone}>{zone}</option>)}
+                {zoneOptions}
               </select>
               {value.timezone !== deviceZone && <span className="text-xs font-normal text-[var(--muted)]">
                 <span className="block">{t("Thiết bị này đang ở múi giờ")} {deviceZone}.</span>
-                <button type="button" className="pressable mt-1 inline-flex min-h-11 items-center rounded-xl bg-[var(--soft)] px-3 font-semibold text-[var(--ink)]" onClick={() => set({ timezone: deviceZone })}>{t("Dùng múi giờ này")}</button>
+                <button type="button" className="pressable mt-1 inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] bg-[var(--soft)] px-3 font-semibold text-[var(--ink)]" onClick={() => set({ timezone: deviceZone })}>{t("Dùng múi giờ này")}</button>
               </span>}
             </label>
             <div className="grid content-start gap-1">
               <label className="grid gap-1 text-sm font-semibold">{t("Ngày sinh (tùy chọn)")}
-                <input className="field" type="date" value={value.birthday} onChange={event => set({ birthday: event.target.value })} />
+                <input className="field" type="date" value={value.birthday ?? ""} onChange={event => set({ birthday: event.target.value })} />
               </label>
               <label className="flex items-center gap-2 text-xs text-[var(--muted)]">{t("Ai thấy ngày sinh?")}
                 <select className="field min-h-11 py-1 text-xs" value={value.birthdayAudience} onChange={event => set({ birthdayAudience: event.target.value as FieldAudience })}>
@@ -167,8 +172,8 @@ export function ProfilePage() {
 
         <Card title={t("Bạn chia sẻ gì với bạn bè")}>
           <ul className="grid gap-2 sm:grid-cols-2">
-            <li><Link to="/me/privacy" className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-[var(--soft)] px-3 text-sm font-semibold"><Radio size={18} className="shrink-0" /> <span className="min-w-0 flex-1">{t("Trạng thái mở ứng dụng")}</span><ChevronRight size={17} className="shrink-0 text-[var(--muted)]" /></Link></li>
-            <li><Link to="/calendar/requests" className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-[var(--soft)] px-3 text-sm font-semibold"><CalendarDays size={18} className="shrink-0" /> <span className="min-w-0 flex-1">{t("Chia sẻ lịch")}</span><ChevronRight size={17} className="shrink-0 text-[var(--muted)]" /></Link></li>
+            <li><Link to="/me/privacy" className="pressable flex min-h-14 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 text-sm font-semibold"><Radio size={18} className="shrink-0" /> <span className="min-w-0 flex-1">{t("Trạng thái mở ứng dụng")}</span><ChevronRight size={17} className="shrink-0 text-[var(--muted)]" /></Link></li>
+            <li><Link to="/calendar/requests" className="pressable flex min-h-14 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 text-sm font-semibold"><CalendarDays size={18} className="shrink-0" /> <span className="min-w-0 flex-1">{t("Chia sẻ lịch")}</span><ChevronRight size={17} className="shrink-0 text-[var(--muted)]" /></Link></li>
           </ul>
         </Card>
       </>}

@@ -186,6 +186,37 @@ The end-to-end Worker run on 2026-10-23 generated 100 mixed rows, indexed all 10
 
 The benchmark compares two local request paths with at least 30 samples: a direct mTLS fixture baseline, and Envoy + JWT verification + OPA + workload mTLS. It records p50/p95/p99, throughput, process user/system CPU time, runtime, and raw samples. Hardware cycle and instruction counts are `null` by design; collect those separately with host performance counters and save the command and host details with the results. This first profile does not claim a DPoP-versus-certificate-bound-token comparison; see [`../../docs/topic09-research-plan.md`](../../docs/topic09-research-plan.md).
 
+## Run the experiments of the brief
+
+With the stack and the port bridge running, from the repository root:
+
+```sh
+npm run lab:topic09:experiment -- list
+npm run lab:topic09:experiment -- all --reps=30     # about two minutes
+npm run lab:topic09:experiment -- E2-cert E4         # some of them
+npm run lab:topic09:report                          # docs/evidence/topic09-lab-results.md
+```
+
+| Id | What it measures | Needs |
+| --- | --- | --- |
+| PKCE | Authorization Code + PKCE S256 login in a browser, a gateway call with the token, three protocol negatives | Keycloak, Envoy, Chromium |
+| E1-cycles | HS256, ES256, EdDSA, RS256 sign/verify in OpenSSL; cycles and instructions when `perf` is permitted | — |
+| E2-cert | bearer, DPoP, certificate-bound (RFC 8705), both: four thefts each, latency over 10,200 requests per mode | openssl |
+| E3 | in-process decision against OPA; refusal when the PDP is down or late | OPA |
+| E4 | RFC 9421 + RFC 9530, checked against the RFC test vectors; cost by body size; tampering | — |
+| E5 | workload identities over mTLS, a SPIRE SVID until it expires, handshake against reuse | service-a, SPIRE server |
+| E6 | software keys against Vault Transit: latency, least privilege, no export, rotation | Vault |
+| E7 | sequence, hash chain, keyed chain, signed batches against seven log tamperings | — |
+| E11 | stops each dependency of the request path; refused or served; time to recover | the whole stack (it stops and starts containers) |
+| E12 | precision, recall, F1 of the ten hunts on development and held-out CTGAN corpora | OpenSearch with a seeded and a generated corpus |
+
+Each run goes to `.lab-data/results/<id>-<time>.json` and `.csv` and, when the local Supabase stack answers, into
+the evidence store the CryptoTrust console lists (Experiments → Saved runs). Code: `experiments/<id>.mjs`, shared
+parts in `experiments/lib.mjs`; to add one, write a module and list it in `scripts/experiment.mjs`.
+
+For cycle counts: `sudo sysctl kernel.perf_event_paranoid=1`. After E11 (or any container restart) restart the
+port bridge: container addresses change.
+
 ## Connect the existing CryptoTrust console
 
 The Worker reads the local OpenSearch endpoint from its own environment, never from a browser query. Keep existing Supabase and CryptoTrust settings in `.dev.vars`, and add this line:

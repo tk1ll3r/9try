@@ -1,11 +1,15 @@
 /** One entry of the in-app notification center. */
 export interface AppNotification {
   id: string;
+  /** The kind the database wrote ("feed_post", "chat_message", …); it picks the icon and colour. */
+  category: string;
   title: string;
   body: string;
   readAt: string | null;
   createdAt: string;
   actionPath: string | null;
+  /** The face of who it is about (a message's sender), a small picture inside the text, or none. */
+  icon?: string | null;
 }
 
 export interface NotificationPreferences {

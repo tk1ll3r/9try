@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** A list of choices inside a `Popover`: each child is one row. */
 export const menuRows = "grid gap-0.5 text-sm *:flex *:min-h-11 *:w-full *:items-center *:justify-start *:gap-2.5 *:rounded-xl *:px-3 *:text-left *:font-semibold *:hover:bg-[var(--soft)]";
@@ -12,20 +12,43 @@ export function Popover({ label, trigger, triggerClassName, panelClassName = "",
   label: string; trigger: ReactNode; triggerClassName: string; panelClassName?: string; children: ReactNode;
 }) {
   const box = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+
   useEffect(() => {
+    if (!open) return;
     const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) box.current?.removeAttribute("open");
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) {
+        box.current?.removeAttribute("open");
+        setOpen(false);
+      }
     };
     document.addEventListener("click", close);
     document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", close); };
-  }, []);
-  return <details ref={box} className="relative">
-    <summary aria-label={label} className={`pressable cursor-pointer list-none [&::-webkit-details-marker]:hidden ${triggerClassName}`}>{trigger}</summary>
-    <div onClick={() => box.current?.removeAttribute("open")} className={`animate-pop absolute right-0 z-50 mt-1 min-w-56 origin-top-right rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-2xl ${panelClassName}`}>
-      {children}
-    </div>
-  </details>;
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <details
+      ref={box}
+      className="relative"
+      onToggle={e => setOpen(e.currentTarget.open)}
+      // Escape right after opening: the document listener above comes one "toggle" later, this one is always here.
+      onKeyDown={event => {
+        if (event.key !== "Escape" || !box.current?.open) return;
+        box.current.removeAttribute("open");
+        setOpen(false);
+        box.current.querySelector("summary")?.focus();
+      }}
+    >
+      <summary aria-label={label} className={`pressable cursor-pointer list-none [&::-webkit-details-marker]:hidden ${triggerClassName}`}>{trigger}</summary>
+      <div onClick={() => { box.current?.removeAttribute("open"); setOpen(false); }} className={`glass-sheet animate-pop absolute right-0 z-50 mt-1.5 min-w-56 origin-top-right rounded-[var(--r-md)] p-1.5 ${panelClassName}`}>
+        {children}
+      </div>
+    </details>
+  );
 }
 
 /** A "…" button that opens the actions people need less often, so a row can show one main action. */

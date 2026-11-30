@@ -21,11 +21,24 @@ export function UpcomingCard() {
   });
   return (
     <Card title={t("Sắp tới")} action={<Link className="card-link" to="/calendar">{t("Mở lịch")}</Link>}>
-      {upcoming.data?.length ? upcoming.data.map(entry => <Link key={entry.id} to={entry.to} className="mb-2 block rounded-2xl bg-[var(--soft)] p-4 hover:underline">
-        <b>{entry.title}</b>{entry.kind && <span className="ml-2 rounded-full bg-[var(--lime)] px-2 py-0.5 text-xs font-bold text-[var(--ink)]">{entry.kind}</span>}
-        <p className="text-sm text-[var(--muted)]">{entry.when}</p>
-      </Link>)
-        : <div className="py-10 text-center text-[var(--muted)]"><CalendarClock className="mx-auto mb-2" />{upcoming.isPending ? t("Đang tải lịch…") : upcoming.isError ? t("Chưa tải được lịch.") : t("Chưa có sự kiện trong 30 ngày tới")}</div>}
+      {upcoming.isPending ? (
+        <div role="status" aria-label={t("Đang tải lịch…")} className="space-y-2">
+          <span aria-hidden className="skeleton block h-16 rounded-2xl" />
+          <span aria-hidden className="skeleton block h-16 rounded-2xl" />
+          <span aria-hidden className="skeleton block h-16 rounded-2xl" />
+        </div>
+      ) : upcoming.isError ? (
+        <p role="alert" className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{t("Chưa tải được lịch.")}</p>
+      ) : upcoming.data?.length ? (
+        <div className="space-y-2">
+          {upcoming.data.map(entry => <Link key={entry.id} to={entry.to} className="pressable block rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-4 hover:underline">
+            <b className="break-words">{entry.title}</b>{entry.kind && <span className="ml-2 inline-block rounded-full bg-[var(--lime)] px-2 py-0.5 text-xs font-bold text-[#160f14]">{entry.kind}</span>}
+            <p className="mt-0.5 text-sm text-[var(--muted)]">{entry.when}</p>
+          </Link>)}
+        </div>
+      ) : (
+        <div className="py-10 text-center text-[var(--muted)]"><CalendarClock className="mx-auto mb-2" />{t("Chưa có sự kiện trong 30 ngày tới")}</div>
+      )}
     </Card>
   );
 }

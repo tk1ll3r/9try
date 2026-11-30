@@ -1,11 +1,14 @@
 import type { FriendSignal } from "../../../kernel/module";
 import { t } from "../../../kernel/i18n";
+import { reactionSign, reactionSigns, type Reaction } from "../../../kernel/reactions";
+import { withNewestPage } from "../../../kernel/newestPage";
 import { activityNames } from "../../../../supabase/functions/_shared/notificationTexts";
 
 export interface Conversation {
   id: string;
-  /** A room is a temporary conversation on an event, a meetup or an activity mode. */
-  kind: "direct" | "group" | "room";
+  /** A room is a temporary conversation on an event, a meetup or an activity mode. "public" is the one channel
+   * every account is in, looked after by the app admins. */
+  kind: "direct" | "group" | "room" | "public";
   /** The other person's name, the group's name, or what the room is about. */
   title: string;
   /** The other person in a direct conversation. */
@@ -24,6 +27,10 @@ export interface Conversation {
   /** New messages here are not told to the person. `mutedUntil` is when that ends by itself; "infinity" is never. */
   muted: boolean;
   mutedUntil: string | null;
+  /** Group avatar (inline JPEG data URL) when `kind === "group"`. */
+  avatarUrl?: string | null;
+  /** Activity badge tier unlocked by a group conversation (`none` | `spark` | `active` | `close` | `bonded` | `legend`). */
+  groupBadge?: "none" | "spark" | "active" | "close" | "bonded" | "legend" | null;
 }
 
 /** What a room belongs to. `occurrence` names one time of a repeating event, "YYYY-MM-DD". */
@@ -79,10 +86,19 @@ export function roomSourcePath(room: Pick<Room, "source" | "ownerId">, userId: s
   return room.ownerId === userId ? "/calendar" : `/calendar/shared/${room.ownerId}`;
 }
 
-export type MessageReaction = "heart" | "laugh" | "wow" | "sad" | "angry" | "like";
+export type MessageReaction = Reaction;
 /** The six reactions in the order they are offered, each with the sign a person sees. */
-export const messageReactions: readonly (readonly [MessageReaction, string])[] = [["heart", "❤️"], ["laugh", "😂"], ["wow", "😮"], ["sad", "😢"], ["angry", "😡"], ["like", "👍"]];
-export const reactionSign = (reaction: string) => messageReactions.find(([key]) => key === reaction)?.[1] ?? "";
+export const messageReactions = reactionSigns;
+export { reactionSign };
+
+const pictographs = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s)+$/u;
+/** A message that is one to three signs and nothing else is shown large, without a bubble. */
+export function isJumbo(body: string): boolean {
+  const text = body.trim();
+  if (!text || text.length > 40 || !pictographs.test(text) || !/\p{Extended_Pictographic}/u.test(text)) return false;
+  const signs = typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter().segment(text.replace(/\s/g, ""))].length : [...text.replace(/\s/g, "")].length;
+  return signs <= 3;
+}
 
 /** A photo of a message: a file in the chat bucket, with its size so the thread can keep room for it. */
 export interface Attachment {
@@ -103,10 +119,15 @@ export interface Quote {
   deleted: boolean;
 }
 
+export type { Mention } from "./mentions";
+import type { Mention } from "./mentions";
+
 export interface ChatMessage {
   id: string;
   senderId: string;
   senderName: string;
+  /** Small face for a channel that has no per-person read list. The public channel is that channel. */
+  senderAvatar?: string | null;
   /** The sender's own words. Empty for a message that is only photos or a card, and for one that was taken back. */
   body: string;
   createdAt: string;
@@ -120,8 +141,8 @@ export interface ChatMessage {
   card: MessageCard | null;
   /** Shown already, but the server has not confirmed it yet. */
   pending?: boolean;
-  /** How many photos are still on their way with a message that is shown already. */
-  uploading?: number;
+  /** Who the words name with "@" (0107), in a group or a room. */
+  mentions?: Mention[];
 }
 
 /** What is sent. `id` is made by the caller, so sending again after a lost reply cannot post twice. */
@@ -132,6 +153,7 @@ export interface MessageDraft {
   replyToId?: string | null;
   photos?: Attachment[];
   card?: MessageCard | null;
+  mentions?: Mention[];
 }
 
 /** How far another person of the conversation has read. */
@@ -140,6 +162,31 @@ export interface ReadMark {
   name: string;
   avatarUrl: string | null;
   lastReadAt: string | null;
+}
+
+/** A name someone gave a person in one conversation, as on Messenger. Everyone in it sees it. */
+export interface ChatNickname { conversationId: string; userId: string; nickname: string }
+
+/** Someone in a conversation, for its options panel. `role` is their place in the group of a group chat. */
+export interface ConversationPerson {
+  userId: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  role: "owner" | "admin" | "member" | null;
+  nickname: string | null;
+  nicknameSetBy: string | null;
+}
+
+/** The nicknames of every conversation, by conversation and then by person. */
+export function nicknameBook(rows: readonly ChatNickname[]): Map<string, Map<string, string>> {
+  const book = new Map<string, Map<string, string>>();
+  for (const row of rows) {
+    const names = book.get(row.conversationId) ?? new Map<string, string>();
+    names.set(row.userId, row.nickname);
+    book.set(row.conversationId, names);
+  }
+  return book;
 }
 
 export interface SearchHit {
@@ -157,6 +204,19 @@ export interface TypingLine {
 }
 
 export const messagePageSize = 50;
+
+/**
+ * The pages of a thread (newest first, each newest first) with the newest page, just read again, put in place of
+ * what it covers: what comes in costs one request however far back the reader has gone, where every page was read
+ * again before, one after another. The first page keeps the messages it had that are older than the newest page,
+ * and the older pages stay as they were. `null` when that cannot be done exactly, and every page is read again:
+ * the new page shares no message with the old first one (more than a page came), or it reaches into an older page
+ * (messages went away).
+ */
+export function withNewest(pages: readonly ChatMessage[][], newest: ChatMessage[], pageSize = messagePageSize): ChatMessage[][] | null {
+  return withNewestPage(pages, newest, { pageSize, keyOf: message => message.id, timeOf: message => message.createdAt });
+}
+
 /** A message can be changed for this long after it was sent. The server holds the same limit. */
 export const editWindowMs = 15 * 60_000;
 /** A photo is redrawn to this before it leaves the device. */
@@ -209,6 +269,28 @@ export function layoutThread(messages: readonly ChatMessage[], me: string, unrea
 /** The people who have read as far as `message`, for the line under it. */
 export const readBy = (marks: readonly ReadMark[], message: Pick<ChatMessage, "createdAt">) => marks.filter(mark => mark.lastReadAt !== null && mark.lastReadAt >= message.createdAt);
 
+/** A message kept at the top of its conversation: the rules of the public channel, an address in a group. */
+export interface PinnedMessage {
+  id: string;
+  senderName: string;
+  /** The words, or the one line for a photo or a card. */
+  body: string;
+  createdAt: string;
+  pinnedAt: string;
+  pinnedByName: string | null;
+}
+
+/** What the reader may do in a conversation beyond writing: pin, and take back other people's messages. */
+export interface ChatPermissions { canPin: boolean; canModerate: boolean }
+
+/** The public channel first, then the others as the server orders them (newest message first). */
+export const publicFirst = (conversations: readonly Conversation[]) =>
+  [...conversations.filter(item => item.kind === "public"), ...conversations.filter(item => item.kind !== "public")];
+
+/** The unread count of the chat tab: the public channel's own count stays on its row, or the tab would always be lit. */
+export const tabUnread = (conversations: readonly Conversation[]) =>
+  conversations.reduce((sum, conversation) => sum + (conversation.kind === "public" ? 0 : conversation.unreadCount), 0);
+
 /** The signed-in user's conversations. */
 export interface ChatRepository {
   conversations(): Promise<Conversation[]>;
@@ -226,8 +308,14 @@ export interface ChatRepository {
   /** `minutes` null turns notifications back on, 0 mutes until that is done, any other number mutes for that long. */
   mute(conversationId: string, minutes: number | null): Promise<void>;
   search(conversationId: string, query: string): Promise<SearchHit[]>;
+  /** Every nickname in the caller's conversations. */
+  nicknames(): Promise<ChatNickname[]>;
+  /** The people of a direct chat, a group or a room, with their nicknames. */
+  people(conversationId: string): Promise<ConversationPerson[]>;
+  /** Gives, changes or (with null) takes back someone's nickname in one conversation. */
+  setNickname(conversationId: string, userId: string, nickname: string | null): Promise<void>;
   /** Joins the conversation's typing line. `onTyping` is told the id of each other person who is writing. */
-  typing(conversationId: string, onTyping: (userId: string) => void): TypingLine;
+  typing(conversationId: string, onTyping: (userId: string) => void): Promise<TypingLine>;
   /** Puts photos into the bucket for a message that is about to be sent, and resolves with what the message then names. */
   uploadPhotos(conversationId: string, messageId: string, photos: readonly { blob: Blob; width: number; height: number }[]): Promise<Attachment[]>;
   /** Where the photos can be loaded from for the next hour, by the name of the file. */
@@ -248,6 +336,15 @@ export interface ChatRepository {
   /** For the owner: takes someone out for good. */
   removeRoomMember(conversationId: string, userId: string): Promise<void>;
   roomMembers(conversationId: string): Promise<RoomMember[]>;
+  /** The pinned messages, newest pin first. A server without pins has none. */
+  pins(conversationId: string): Promise<PinnedMessage[]>;
+  pin(messageId: string, pinned: boolean): Promise<void>;
+  /** A server that does not know these yet answers with nothing allowed. */
+  permissions(conversationId: string): Promise<ChatPermissions>;
+  /** Listens for changes in the public channel, which tells no one person; resolves with the way to stop. */
+  watchPublic(conversationId: string, onChange: () => void): Promise<() => void>;
+  /** An app admin keeps someone from writing in the public channel for `minutes`; 0 lifts it. */
+  mutePublicWriter(userId: string, minutes: number): Promise<void>;
 }
 
 const day = 86_400_000;

@@ -24,8 +24,11 @@ export function MeetupPage() {
 
   return <div className="space-y-5">
     <Link to="/meetups" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline"><ArrowLeft size={16} /> {t("Tất cả hoạt động")}</Link>
-    {list.isPending && <p role="status">{t("Đang tải hoạt động…")}</p>}
-    {list.isError && <div role="alert" className="rounded-2xl bg-[var(--soft)] p-4 text-sm text-[var(--danger)]">{errorMessage(list.error, t("Không thể tải hoạt động."))} <Button variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>{t("Thử tải lại")}</Button></div>}
+    {list.isPending && <div role="status" aria-label={t("Đang tải hoạt động…")} className="space-y-4">
+      <div className="skeleton h-40 rounded-[var(--r-lg)] border border-[var(--border)]" />
+      <div className="skeleton h-48 rounded-[var(--r-lg)] border border-[var(--border)]" />
+    </div>}
+    {list.isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-4 text-sm font-semibold text-[var(--danger)]"><span>{errorMessage(list.error, t("Không thể tải hoạt động."))}</span> <Button variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>{t("Thử tải lại")}</Button></div>}
     {list.isSuccess && !item && <Card><p className="py-10 text-center text-[var(--muted)]">{t("Không thấy hoạt động này. Có thể bạn không được mời, hoặc nó đã bị xóa.")}</p></Card>}
     {item && <MeetupDetail key={item.id} item={item} />}
   </div>;
@@ -81,7 +84,7 @@ function MeetupDetail({ item }: { item: MeetupSummary }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-black tracking-tight">{item.title}</h1>
-            <span className="rounded-full bg-[var(--soft)] px-2.5 py-1 text-xs font-bold">{statusLabel[item.status]}</span>
+            <span className="rounded-full border border-[var(--border)] bg-[var(--soft)] px-2.5 py-0.5 text-xs font-bold">{statusLabel[item.status]}</span>
           </div>
           {item.description && <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{item.description}</p>}
           <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-[var(--muted)]">
@@ -93,13 +96,13 @@ function MeetupDetail({ item }: { item: MeetupSummary }) {
 
         {policy.canRespond && (
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} aria-pressed={item.rsvp === "going"} variant={item.rsvp === "going" ? "secondary" : "ghost"} onClick={() => whole.run(() => meetups.respond(item.id, "going"))}><Check size={16} /> {t("Đi")}</Button>
+            <Button disabled={busy} aria-pressed={item.rsvp === "going"} variant="secondary" onClick={() => whole.run(() => meetups.respond(item.id, "going"))}><Check size={16} /> {t("Đi")}</Button>
             <Button disabled={busy} aria-pressed={item.rsvp === "maybe"} variant={item.rsvp === "maybe" ? "secondary" : "ghost"} onClick={() => whole.run(() => meetups.respond(item.id, "maybe"))}>{t("Có thể")}</Button>
             <Button disabled={busy} aria-pressed={item.rsvp === "declined"} variant={item.rsvp === "declined" ? "secondary" : "ghost"} onClick={() => whole.run(() => meetups.respond(item.id, "declined"))}><X size={16} /> {t("Không")}</Button>
           </div>
         )}
         {policy.canCancel && (
-          <Button variant="ghost" disabled={busy} onClick={async () => {
+          <Button variant="ghost" className="text-[var(--danger)]" disabled={busy} onClick={async () => {
             if (await confirm({ title: t("Hủy hoạt động?"), body: t("“{0}” sẽ bị hủy. Người được mời sẽ không tham gia được nữa.", item.title), action: t("Hủy hoạt động") })) whole.run(() => meetups.cancel(item.id));
           }}><XCircle size={16} /> {t("Hủy hoạt động")}</Button>
         )}
@@ -110,26 +113,29 @@ function MeetupDetail({ item }: { item: MeetupSummary }) {
 
       {!!detail.data?.participants.length && (
         <ul aria-label={t("Người được mời")} className="mt-4 flex flex-wrap gap-2">
-          {detail.data.participants.map(person => <li key={person.userId} className="rounded-full bg-[var(--soft)] px-3 py-1.5 text-xs font-semibold">{person.displayName} · {rsvpLabel[person.rsvp]}</li>)}
+          {detail.data.participants.map(person => <li key={person.userId} className="rounded-full border border-[var(--border)] bg-[var(--soft)] px-3 py-1 text-xs font-semibold">{person.displayName} · {rsvpLabel[person.rsvp]}</li>)}
         </ul>
       )}
 
-      <div className="mt-5 border-t border-black/8 pt-5 dark:border-white/8">
+      <div className="mt-5 border-t border-[var(--border)] pt-5">
         <p className="mb-3 text-sm font-bold">{t("Bình chọn thời gian")}</p>
-        {detail.isPending && <p role="status" className="text-sm text-[var(--muted)]">{t("Đang tải bình chọn và thảo luận…")}</p>}
-        {detail.isError && <p role="alert" className="text-sm text-[var(--danger)]">{t("Không tải được chi tiết:")} {errorMessage(detail.error, t("hãy thử lại."))} <Button variant="ghost" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{t("Thử lại")}</Button></p>}
+        {detail.isPending && <div role="status" aria-label={t("Đang tải bình chọn và thảo luận…")} className="space-y-2">
+          <span aria-hidden className="skeleton block h-16 rounded-2xl border border-[var(--border)]" />
+          <span aria-hidden className="skeleton block h-16 rounded-2xl border border-[var(--border)]" />
+        </div>}
+        {detail.isError && <p role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]"><span>{t("Không tải được chi tiết:")} {errorMessage(detail.error, t("hãy thử lại."))}</span> <Button variant="ghost" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{t("Thử lại")}</Button></p>}
         {detail.isSuccess && (detail.data.poll.length === 0 ? <p className="text-sm text-[var(--muted)]">{t("Chưa có khung giờ nào được đề xuất.")}</p> : (
           <div className="space-y-2">
             {detail.data.poll.map(option => (
-              <div key={option.optionId} className="flex flex-col gap-2 rounded-2xl bg-[var(--soft)] p-3 sm:flex-row sm:items-center">
+              <div key={option.optionId} className="flex flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold">{formatRange(option.startsAt, option.endsAt)}</p>
                   <p className="text-xs text-[var(--muted)]">{t("{0}/{1} người đã chọn rảnh", option.availableCount, option.totalVotes)}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button disabled={busy} aria-pressed={option.myVote === true} variant={option.myVote === true ? "secondary" : "ghost"} className="px-3" onClick={() => inside.run(() => meetups.vote(option.optionId, true))}>{t("Rảnh")}</Button>
                   <Button disabled={busy} aria-pressed={option.myVote === false} variant={option.myVote === false ? "secondary" : "ghost"} className="px-3" onClick={() => inside.run(() => meetups.vote(option.optionId, false))}>{t("Bận")}</Button>
-                  {policy.canPlan && <Button disabled={busy} className="px-3" onClick={() => whole.run(() => meetups.confirm(item.id, option.optionId))}><CalendarCheck2 size={15} /> {t("Chốt")}</Button>}
+                  {policy.canPlan && <Button disabled={busy} variant="secondary" className="px-3" onClick={() => whole.run(() => meetups.confirm(item.id, option.optionId))}><CalendarCheck2 size={15} /> {t("Chốt")}</Button>}
                 </div>
               </div>
             ))}
@@ -151,11 +157,11 @@ function MeetupDetail({ item }: { item: MeetupSummary }) {
         )}
       </div>
 
-      <div className="mt-5 border-t border-black/8 pt-5 dark:border-white/8">
+      <div className="mt-5 border-t border-[var(--border)] pt-5">
         <p className="mb-3 flex items-center gap-2 text-sm font-bold"><MessageCircle size={16} /> {t("Thảo luận")}</p>
         {detail.isSuccess && <div className="space-y-2">
           {detail.data.comments.map(comment => (
-            <div key={comment.id} className="rounded-2xl bg-[var(--soft)] p-3">
+            <div key={comment.id} className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3">
               <div className="flex items-center justify-between gap-3">
                 <b className="text-sm">{comment.authorDisplayName}</b>
                 <span className="text-xs text-[var(--muted)]">{new Date(comment.createdAt).toLocaleString(locale)}</span>
@@ -173,8 +179,8 @@ function MeetupDetail({ item }: { item: MeetupSummary }) {
         )}
       </div>
 
-      {error && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{error}</p>}
-      {notice && !notice.failed && <p role="status" className="mt-3 text-sm text-[var(--success)]">{notice.text}</p>}
+      {error && <p role="alert" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-bg)] p-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
+      {notice && !notice.failed && <p role="status" className="mt-3 rounded-2xl border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-[var(--ok-bg)] p-3 text-sm font-semibold text-[var(--ok)]">{notice.text}</p>}
     </Card>
   );
 }

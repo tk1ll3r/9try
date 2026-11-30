@@ -1,5 +1,5 @@
 /** The screens offered as shortcuts until the person chooses their own. */
-export const defaultShortcuts: readonly string[] = ["/calendar", "/me/friends", "/habits", "/notes"];
+export const defaultShortcuts: readonly string[] = ["/calendar", "/me/friends", "/meditate", "/groups"];
 
 /** Two rows of four on a phone. */
 export const shortcutLimit = 8;
