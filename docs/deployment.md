@@ -1,6 +1,15 @@
 # Deploy Gnouht Together
 
-## Released 2026-11-30 about 20:30 +07 (prepared the same day): one-tap push, pre-public safety, Kênh chung alerts, focus & weekly recap, `/admin` and the 7-day challenge (0119–0122)
+## Prepared 2026-12-01 (not released): admin area, the week's picture, the landing page (0123)
+
+The cloud is at 0122. In this order:
+
+1. `npx --no-install supabase@2.119.0 db push --dry-run` must list **0123 only**; then `db push`.
+2. Redeploy `process-reminders` (and `send-test-push`): `notificationTexts.ts` reads Kênh chung's lines as messages and knows the new challenge notice.
+3. `npm run deploy`.
+4. Read back: `/` (the new landing page), `/privacy`, `/admin` and its tabs as the app admin, the week's card on Sunday evening (or `/` with a clock in a test), anonymous `admin_member` refused.
+
+## Released 2026-11-30 about 22:59 +07 (prepared the same day): one-tap push, pre-public safety, Kênh chung alerts, focus & weekly recap, `/admin` and the 7-day challenge (0119–0122)
 
 Released by Claude at the owner's request: `db push` applied 0119–0122 (the dry run listed only those, nothing set aside); `process-reminders` and `send-test-push` deployed; `npm run deploy` → worker version `f45babb2-812f-4a9e-985b-e2ee3549fd71`, live entry `index-CT2Ryq2f.js` = `dist/index.html`. Read back: `/`, `/privacy`, `/terms`, `/admin`, `/meditate` 200; HSTS and CSP Report-Only present; `/api/csp-report` 204; anon `get_public_site_metrics` returns `hourly_activity`; anon `admin_health` 401. Steps 4, 5, 7 and 8 below are still the owner's.
 

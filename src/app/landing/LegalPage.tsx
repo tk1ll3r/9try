@@ -23,7 +23,9 @@ function privacy(): Section[] {
       t("Trang giới thiệu: số lượt xem. Địa chỉ IP chỉ được băm kèm một khóa bí mật để không đếm trùng trong 30 phút, không bao giờ lưu nguyên."),
     ] },
     { title: t("Dùng để làm gì"), text: [
-      t("Để ứng dụng chạy: cho bạn bè thấy những gì bạn chọn chia sẻ, gửi tin nhắn và thông báo bạn đã bật, giữ chuỗi ngày và thời gian thiền. Để giữ an toàn: xử lý báo cáo, chặn spam. Để sửa lỗi và biết ứng dụng được dùng ra sao, chỉ qua số liệu gộp."),
+      t("Để ứng dụng chạy: cho bạn bè thấy những gì bạn chọn chia sẻ, gửi tin nhắn và thông báo bạn đã bật, giữ chuỗi ngày và thời gian thiền. Để giữ an toàn: xử lý báo cáo, chặn spam. Để sửa lỗi và biết ứng dụng được dùng ra sao: số liệu gộp."),
+      t("Quản trị viên thấy thông tin tài khoản và số đếm của từng người (ngày tham gia, lần mở ứng dụng gần nhất, số ảnh, tin nhắn, bài viết, phút thiền) để hỗ trợ và giữ an toàn. Họ không thấy tin nhắn riêng, khoảnh khắc hay bài viết chỉ chia sẻ với bạn bè, trừ phần bị báo cáo. Ở Kênh chung và Cây Điều Ước, họ đọc như mọi người; điều ước ẩn danh chỉ ẩn tên với người khác, quản trị viên vẫn thấy người viết khi xử lý vi phạm."),
+      t("Thỉnh thoảng quản trị viên gửi một “Thông báo từ Gnouht” tới mọi người. Bạn tắt thông báo đẩy của loại này được trong Cài đặt."),
       t("Chúng tôi không bán dữ liệu, không dùng dữ liệu để quảng cáo, và không đưa cho ai ngoài các nhà cung cấp hạ tầng dưới đây."),
     ] },
     { title: t("Lưu ở đâu, ai xử lý cùng"), items: [

@@ -1,0 +1,26 @@
+/* The admin's pages: a quiet utility look (design-system/9try/MASTER.md), tabs that scroll sideways on a phone. */
+.admin-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: .25rem .125rem .5rem; scrollbar-width: none; }
+.admin-tabs::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .admin-tabs { flex-wrap: wrap; } }
+.admin-tab {
+  display: inline-flex; flex: none; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .9rem; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); color: var(--muted); font-size: .875rem; font-weight: 600; white-space: nowrap;
+  transition: background-color .15s, color .15s;
+}
+.admin-tab:hover { background: var(--soft); }
+.admin-tab[aria-current="page"] { border-color: transparent; background: var(--ink); color: var(--paper); box-shadow: var(--e1); }
+.admin-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.admin-row { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--soft); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.admin-table th { padding: .5rem .5rem; color: var(--muted); font-size: .75rem; font-weight: 700; text-align: left; white-space: nowrap; }
+.admin-table td { padding: .55rem .5rem; border-top: 1px solid var(--border); vertical-align: top; }
+.admin-table td.num, .admin-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.admin-scroll { overflow-x: auto; }
+.admin-days { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; }
+.admin-days i { display: block; height: .9rem; border-radius: 3px; background: var(--soft); }
+.admin-days i[data-on] { background: var(--brand); }
+.admin-badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .5rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: .75rem; font-weight: 700; }
+.admin-badge[data-tone="danger"] { border-color: transparent; background: var(--danger-bg); color: var(--danger); }
+.admin-badge[data-tone="warn"] { border-color: transparent; background: var(--warn-bg); color: var(--warn); }
+.admin-badge[data-tone="ok"] { border-color: transparent; background: var(--ok-bg); color: var(--ok); }
+.admin-notice-preview { border: 1px solid var(--border); border-radius: 1.25rem; background: var(--surface); padding: .75rem .875rem; box-shadow: var(--e1); }

@@ -1,0 +1,82 @@
+/* The landing page in the app's sticker look (design-system/9try/MASTER.md, "Graffiti Pop", widened to the landing page
+   on 2026-12-01): stickers with a dark rim and a rose offset shadow, a marker stroke behind words, a zine dot grid, the G.
+   Tilts only from 1024px up, so that a phone reads everything straight. Loaded with the landing page only. */
+.lp-dots {
+  background-image: radial-gradient(var(--pop-dot) 1.35px, transparent 1.35px);
+  background-size: 22px 22px;
+}
+.lp-tag {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; padding: 0 .85rem; border: 1.5px solid var(--pop-ink);
+  border-radius: 999px; background: var(--lime); color: #2b1422; font-size: .75rem; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; box-shadow: 2.5px 2.5px 0 var(--pop-shadow);
+}
+.lp-tag[data-tone="rose"] { background: var(--brand); color: var(--on-brand); }
+.lp-tag[data-tone="paper"] { background: var(--surface); color: var(--ink); }
+.lp-marker {
+  background-image: linear-gradient(transparent 56%, color-mix(in srgb, var(--brand) 34%, transparent) 56%, color-mix(in srgb, var(--brand) 34%, transparent) 90%, transparent 90%);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .08em;
+}
+.lp-card {
+  border: 2px solid color-mix(in srgb, var(--pop-ink) 70%, var(--border)); border-radius: var(--r-lg); background: var(--surface);
+  padding: 1.25rem; box-shadow: 5px 5px 0 color-mix(in srgb, var(--brand) 36%, var(--border)), var(--e1);
+}
+.lp-card[data-pop] { border-color: var(--pop-ink); box-shadow: 5px 5px 0 var(--brand), var(--e1); }
+.lp-number {
+  display: inline-grid; flex: none; place-items: center; width: 2rem; height: 2rem; border: 2px solid var(--pop-ink); border-radius: 999px;
+  background: var(--brand); color: var(--on-brand); font-size: .875rem; font-weight: 900; box-shadow: 2px 2px 0 var(--pop-shadow);
+}
+.lp-icon {
+  display: inline-grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; border: 1.5px solid var(--pop-ink); border-radius: 12px;
+  background: var(--lime); color: #2b1422; box-shadow: 2px 2px 0 var(--pop-shadow);
+}
+.lp-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.25rem; border: 2px solid var(--pop-ink);
+  border-radius: 999px; background: var(--cta); color: var(--on-cta); font-size: .9375rem; font-weight: 800; box-shadow: 4px 4px 0 var(--brand);
+  transition: transform .18s var(--spring-snappy), box-shadow .18s ease;
+}
+.lp-cta:hover { transform: translate(-1.5px, -1.5px); box-shadow: 5.5px 5.5px 0 var(--brand); }
+.lp-cta:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brand); }
+.lp-cta[data-look="quiet"] { background: var(--surface); color: var(--ink); box-shadow: 3px 3px 0 color-mix(in srgb, var(--pop-shadow) 55%, transparent); }
+.lp-cta:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* The phone: a sticker frame and the modes stuck around it. */
+.lp-stage { position: relative; }
+.lp-stage .lp-sticker { position: absolute; z-index: 2; }
+.lp-phone-frame { border: 2.5px solid var(--pop-ink) !important; box-shadow: 8px 8px 0 var(--brand), 0 40px 80px -36px rgba(0, 0, 0, .45) !important; }
+.lp-sticker {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .75rem .3rem .3rem; border: 2px solid var(--pop-ink); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font-size: .8125rem; font-weight: 800; box-shadow: 3px 3px 0 var(--pop-shadow); white-space: nowrap;
+}
+.lp-sticker > i { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px; color: #fff; }
+.lp-stamp { display: block; width: 3.5rem; height: 3.5rem; border-radius: 16px; box-shadow: 3px 3px 0 var(--pop-shadow); }
+/* The last part: a plum poster. */
+.lp-poster {
+  position: relative; overflow: hidden; border: 2px solid #2b1422; border-radius: 2rem; background-color: #24151f; color: #fff3f8;
+  background-image: radial-gradient(rgba(255, 243, 248, .09) 1.4px, transparent 1.4px); background-size: 22px 22px;
+  box-shadow: 8px 8px 0 var(--brand), var(--e3);
+}
+.lp-poster .lp-marker {
+  background-image: linear-gradient(transparent 56%, rgba(214, 40, 114, .75) 56%, rgba(214, 40, 114, .75) 90%, transparent 90%);
+}
+.lp-poster-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.5rem; padding: 0 1.5rem; border: 2px solid #2b1422;
+  border-radius: 999px; background: #f8c6dc; color: #2b1422; font-weight: 800; box-shadow: 4px 4px 0 #d62872; transition: transform .18s var(--spring-snappy), box-shadow .18s ease;
+}
+.lp-poster-cta:hover { transform: translate(-1.5px, -1.5px); box-shadow: 5.5px 5.5px 0 #d62872; }
+.lp-poster-cta:focus-visible { outline: 3px solid #f8c6dc; outline-offset: 3px; }
+.lp-faq > summary { list-style: none; }
+.lp-faq > summary::-webkit-details-marker { display: none; }
+.lp-faq > summary::after { content: "+"; margin-left: auto; padding-left: 1rem; font-size: 1.5rem; font-weight: 800; line-height: 1; color: var(--brand-ink); }
+.lp-faq[open] > summary::after { content: "–"; }
+/* Tilts use `rotate`, which composes with the `transform` of the pop-in and reveal animations instead of being undone by them. */
+@media (min-width: 1024px) {
+  .lp-tilt-l { rotate: -1deg; }
+  .lp-tilt-r { rotate: 1deg; }
+  .lp-tag[data-tilt] { rotate: -2deg; }
+  .lp-stage .lp-sticker[data-tilt="l"] { rotate: -6deg; }
+  .lp-stage .lp-sticker[data-tilt="r"] { rotate: 5deg; }
+  .lp-stamp { rotate: 8deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-cta, .lp-poster-cta { transition: none; }
+  .lp-cta:hover, .lp-poster-cta:hover { transform: none; }
+}

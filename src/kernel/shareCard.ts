@@ -1,3 +1,5 @@
+import { drawGMark } from "./brand";
+
 /**
  * A picture to post on a Story (Instagram, Facebook, Zalo): 1080×1920, drawn on a canvas in the app's colours,
  * then handed to the phone's share sheet, or saved where a browser cannot share files. Nothing leaves the
@@ -41,13 +43,31 @@ export function wrap(measure: (text: string) => number, text: string, width: num
   return lines;
 }
 
+/**
+ * Loads the fonts a picture is drawn with, for the letters it holds: a font's Vietnamese letters come in a file of
+ * their own, which the page may not have needed yet. A canvas draws with whatever is loaded when it draws.
+ */
+export async function loadFonts(text: string): Promise<void> {
+  const fonts = document.fonts;
+  if (!fonts) return;
+  try {
+    await Promise.all(["800 64px Nunito", "600 40px 'Be Vietnam Pro'", "700 40px 'Be Vietnam Pro'"].map(spec => fonts.load(spec, text)));
+    await fonts.ready;
+  } catch { /* the system font draws it then */ }
+}
+
+/** The canvas as a PNG. */
+export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("canvas unavailable")), "image/png"));
+}
+
 export async function drawShareCard(card: ShareCard): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = cardSize.width;
   canvas.height = cardSize.height;
   const g = canvas.getContext("2d");
   if (!g) throw new Error("canvas unavailable");
-  try { await document.fonts?.ready; } catch { /* the system font draws it then */ }
+  await loadFonts([card.eyebrow, card.title, card.quote ?? "", ...(card.stats ?? []).flat()].join(" "));
   const { width, height } = cardSize;
   const pad = 96;
 
@@ -98,22 +118,27 @@ export async function drawShareCard(card: ShareCard): Promise<Blob> {
     wrap(text => g.measureText(text).width, `“${card.quote}”`, width - pad * 2, 6).forEach((line, index) => g.fillText(line, pad, y + index * 84));
   }
 
+  drawGMark(g, pad, height - 262, 104);
   g.font = font(display, 52);
   g.fillStyle = "#fff3f8";
-  g.fillText("Gnouht Together", pad, height - 230);
+  g.fillText("Gnouht Together", pad + 132, height - 254);
   g.font = font(body, 40);
   g.fillStyle = "#f8c6dc";
-  g.fillText("9try.gnouht.space", pad, height - 160);
+  g.fillText("9try.gnouht.space", pad + 132, height - 190);
 
-  return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("canvas unavailable")), "image/png"));
+  return await canvasBlob(canvas);
 }
 
 /** Draws the card and shares it; where files cannot be shared it is saved. "cancelled" when the person closed the sheet. */
 export async function shareCard(card: ShareCard, name: string): Promise<"shared" | "saved" | "cancelled"> {
-  const blob = await drawShareCard(card);
+  return shareImage(await drawShareCard(card), name, card.title);
+}
+
+/** Hands a picture to the phone's share sheet; where files cannot be shared it is saved. "cancelled" when the person closed the sheet. */
+export async function shareImage(blob: Blob, name: string, title: string): Promise<"shared" | "saved" | "cancelled"> {
   const file = new File([blob], `${name}.png`, { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: card.title }); return "shared"; }
+    try { await navigator.share({ files: [file], title }); return "shared"; }
     catch (cause) { if ((cause as Error)?.name === "AbortError") return "cancelled"; }
   }
   const address = URL.createObjectURL(blob);

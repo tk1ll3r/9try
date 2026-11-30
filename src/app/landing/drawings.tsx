@@ -1,6 +1,7 @@
-import { CalendarCheck2, CalendarDays, Camera, Clock, Coffee, Gamepad2, BookOpen, Heart, LayoutGrid, MessageCircle, Radio, Smile } from "lucide-react";
+import { CalendarCheck2, CalendarDays, Camera, Clock, Coffee, Flower2, Gamepad2, BookOpen, Heart, LayoutGrid, MessageCircle, Radio, Smile } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "../../kernel/i18n";
+import { GMark } from "../../kernel/ui/GMark";
 
 // The drawings of the landing page. They are markup and inline SVG in the app's own colors, so they
 // follow the light and the dark look, weigh little, and need no picture file. Each is one image to a
@@ -43,8 +44,8 @@ function Photo({ className = "" }: { className?: string }) {
 
 /** The app's first screen, as a phone: the person's own mode, a friend's photo, and the friends who have a mode on. */
 export function PhoneDrawing() {
-  return <div role="img" aria-label={t("Màn hình đầu tiên của ứng dụng: việc bạn đang làm, một tấm ảnh bạn bè vừa đăng, và những người bạn đang bật mode")} className="relative mx-auto w-[min(18.5rem,76vw)] select-none">
-    <div aria-hidden className="animate-float rounded-[2.6rem] border border-black/10 bg-[#1a1218] p-2 shadow-[0_40px_90px_-30px_rgba(0,0,0,.5)] dark:border-white/15">
+  return <div role="img" aria-label={t("Màn hình đầu tiên của ứng dụng: việc bạn đang làm, một tấm ảnh bạn bè vừa đăng, và những người bạn đang bật mode")} className="lp-stage relative mx-auto w-[min(18.5rem,76vw)] select-none">
+    <div aria-hidden className="lp-phone-frame animate-float rounded-[2.6rem] bg-[#1a1218] p-2">
       <div className="space-y-2.5 overflow-hidden rounded-[2.1rem] bg-[var(--paper)] p-3 text-[var(--ink)]">
         <span className="mx-auto block h-1.5 w-14 rounded-full bg-[var(--soft)]" />
         <p className="text-[13px] font-black tracking-tight">{t("Mọi người đang làm gì?")}</p>
@@ -67,11 +68,11 @@ export function PhoneDrawing() {
         <div className="flex justify-between px-1 pb-1 pt-1.5">{friends.map(friend => <Face key={friend.name} {...friend} size="size-10" />)}</div>
       </div>
     </div>
-    {/* A mode that someone has just turned on. */}
-    <span aria-hidden className="animate-pop absolute -left-3 top-[42%] inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] py-1 pl-1 pr-3 text-xs font-bold text-[var(--ink)] shadow-xl [animation-delay:700ms] sm:-left-10">
-      <span className="grid size-7 place-items-center rounded-full bg-[#22c55e] text-white"><Smile size={15} /></span>{t("Đang rảnh")}
-    </span>
-    <span aria-hidden className="animate-pop absolute -right-2 top-[16%] grid size-11 place-items-center rounded-full bg-[var(--lime)] text-[var(--ink)] shadow-xl [animation-delay:1100ms] sm:-right-6"><Camera size={19} /></span>
+    {/* Modes stuck around the phone, and the G. */}
+    <span aria-hidden className="lp-sticker animate-pop -left-2 top-[31%] [animation-delay:500ms] sm:-left-12" data-tilt="l"><i style={{ background: "#a16207" }}><Coffee size={15} /></i>{t("Cà phê")}</span>
+    <span aria-hidden className="lp-sticker animate-pop -right-2 top-[47%] [animation-delay:800ms] sm:-right-14" data-tilt="r"><i style={{ background: "#3b82f6" }}><BookOpen size={15} /></i>{t("Học bài")}</span>
+    <span aria-hidden className="lp-sticker animate-pop -left-2 bottom-[12%] [animation-delay:1100ms] sm:-left-14" data-tilt="l"><i style={{ background: "#7c3aed" }}><Flower2 size={15} /></i>{t("Đang thiền")}</span>
+    <span aria-hidden className="animate-pop absolute -right-2 -top-4 z-[2] [animation-delay:1300ms] sm:-right-7"><GMark className="lp-stamp" /></span>
   </div>;
 }
 

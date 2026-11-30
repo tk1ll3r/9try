@@ -88,4 +88,15 @@ describe("notification texts", () => {
     expect(vietnamDay(new Date("2026-11-30T17:30:00Z"))).toBe("2026-12-01");
     expect(vietnamDay(new Date("2026-11-30T16:30:00Z"))).toBe("2026-11-30");
   });
+  it("reads a line of Kênh chung as a message: its name translated, what someone wrote left alone (0123)", () => {
+    const line = (body: string) => pushText({ title: "Kênh chung", body, private: false, category: "public_chat" }, "en");
+    expect(line("Bình: Tin nhắn đã thu hồi")).toEqual({ title: "Public channel", body: "Bình: This message was unsent" });
+    expect(line("Bình: Đã gửi ảnh")).toEqual({ title: "Public channel", body: "Bình: Sent a photo" });
+    // Words someone wrote that happen to look like a line of the app stay as written.
+    expect(line("Sắp diễn ra: tiệc lớp")).toEqual({ title: "Public channel", body: "Sắp diễn ra: tiệc lớp" });
+  });
+  it("says the day a season of the challenge starts (0123)", () => {
+    expect(localize("Thử thách 7 ngày bắt đầu ngày 3/12", "en")).toBe("The 7-day challenge starts on 3/12");
+    expect(localize("Thử thách 7 ngày bắt đầu", "en")).toBe("The 7-day challenge starts");
+  });
 });

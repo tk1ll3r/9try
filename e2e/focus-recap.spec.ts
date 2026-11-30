@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./signedIn";
 
+const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
 /** No friends, an empty hall; the week as the server tells it; every call kept. */
 async function server(page: Page, week: Record<string, unknown> = {}) {
   const calls: { name: string; body: Record<string, unknown> }[] = [];
@@ -47,6 +49,40 @@ test("on Sunday evening Mode shows the week in numbers, which can be put away fo
   await page.reload();
   await expect(page.getByRole("heading", { name: "Mọi người đang làm gì?" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Tuần qua của bạn" })).toHaveCount(0);
+});
+
+test("the week's picture: one photo picked from the week (the most loved first), from the device, or none, and saved where it cannot be shared", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 10, 29, 19, 30) });
+  await signIn(page);
+  await server(page, { photos: [
+    { id: "p1", path: "u/p1.jpg", width: 1080, height: 1350, caption: "Cà phê sáng", created_at: "2026-11-27T01:00:00Z", reactions: 1 },
+    { id: "p2", path: "u/p2.jpg", width: 1080, height: 1350, caption: "Đi học nhóm", created_at: "2026-11-26T01:00:00Z", reactions: 5 },
+  ] });
+  await page.route("**/storage/v1/object/**", route => {
+    const request = route.request();
+    if (request.method() === "GET") return route.fulfill({ body: pixel, contentType: "image/png" });
+    const paths = (request.postDataJSON() as { paths: string[] }).paths;
+    return route.fulfill({ json: paths.map(item => ({ path: item, signedURL: `/object/sign/moments/${item}?token=t`, error: null })) });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Tuần qua của bạn" });
+  const picks = card.getByRole("group", { name: "Ảnh trên tấm hình" });
+  await expect(picks.getByRole("radio", { name: "Đi học nhóm" })).toBeChecked(); // five reactions
+  await expect(picks.getByRole("radio")).toHaveCount(3); // two photos and "no photo"
+  const preview = card.getByRole("img", { name: "Xem trước tấm hình để chia sẻ" });
+  await expect.poll(() => preview.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBe(324);
+
+  await picks.locator("input[type=file]").setInputFiles({ name: "may.png", mimeType: "image/png", buffer: pixel });
+  await expect(picks.getByRole("radio", { name: "Ảnh từ máy" })).toBeChecked();
+  await picks.getByText("Không ảnh").click();
+  await expect(picks.getByRole("radio", { name: "Không ảnh" })).toBeChecked();
+
+  const saved = page.waitForEvent("download");
+  await card.getByRole("button", { name: "Chia sẻ lên Story" }).click();
+  expect((await saved).suggestedFilename()).toBe("tuan-qua.png");
+  await expect(card.getByRole("status")).toHaveText("Đã lưu ảnh. Đăng lên Story của bạn nhé.");
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("on a Wednesday there is no week card, and someone with no friends is offered to invite three", async ({ page }) => {

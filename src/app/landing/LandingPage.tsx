@@ -1,18 +1,15 @@
-import { ArrowRight, Download, Flower2, Gamepad2, LockKeyhole, Megaphone, Music2, Share, Smartphone, SquarePlus } from "lucide-react";
+import { ArrowRight, Download, Flower2, Gamepad2, Megaphone, Music2, Share, Smartphone, SquarePlus } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { installOffer } from "../../kernel/install";
 import { t } from "../../kernel/i18n";
-import { Button } from "../../kernel/ui/Button";
+import { GMark } from "../../kernel/ui/GMark";
 import { LanguageSwitch } from "../../kernel/ui/LanguageSwitch";
 import { ThemeSwitch } from "../../kernel/ui/ThemeSwitch";
 import { ActivityHoursChart } from "./ActivityHoursChart";
 import { formatPublicMetric, usePublicSiteMetrics } from "./publicMetrics";
 import { AnswerDrawing, BarDrawing, MeetDrawing, PhoneDrawing, RingsDrawing, screenDrawings, StepArrow, TurnOnDrawing } from "./drawings";
-
-const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--ink)] px-5 text-sm font-semibold text-[var(--paper)] shadow-[var(--e2)] transition-[transform,box-shadow] duration-200 ease-[var(--ease-out)] hover:-translate-y-0.5 active:scale-[.97]";
-const quiet = "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]";
-const card = "rounded-[var(--r-xl)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--e1)]";
+import "./landing.css";
 
 /** A part of the page that rises into place the first time it scrolls into view. Its arrows draw themselves then. */
 function Part({ id, label, title, intro, children }: { id: string; label: string; title: string; intro?: string; children: ReactNode }) {
@@ -26,16 +23,16 @@ function Part({ id, label, title, intro, children }: { id: string; label: string
     return () => seen.disconnect();
   }, []);
   return <section ref={box} id={id} aria-labelledby={`${id}-title`} className="reveal scroll-mt-24 py-12 sm:py-16">
-    <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--focus)]">{label}</p>
-    <h2 id={`${id}-title`} className="mt-2 max-w-2xl text-3xl font-black tracking-[-.04em] sm:text-4xl">{title}</h2>
+    <p className="lp-tag" data-tilt>{label}</p>
+    <h2 id={`${id}-title`} className="mt-4 max-w-2xl text-3xl font-black tracking-[-.04em] sm:text-4xl">{title}</h2>
     {intro && <p className="mt-3 max-w-2xl leading-7 text-[var(--muted)]">{intro}</p>}
     <div className="mt-8">{children}</div>
   </section>;
 }
 
 /**
- * What a visitor sees before signing in: what the app is, how a day with it goes, what is in it,
- * who sees what, and how to put it on a phone. It is told with drawings, in the app's own look.
+ * What a visitor sees before signing in: what the app is, how a day with it goes, what is in it, who sees what, and how
+ * to put it on a phone. Told with drawings in the app's sticker look, with the G of its mark.
  */
 export default function LandingPage() {
   const canInstall = useSyncExternalStore(installOffer.subscribe, installOffer.available);
@@ -76,49 +73,51 @@ export default function LandingPage() {
     <div className="aurora" aria-hidden="true"><i /><i /><i /></div>
     <header className="glass sticky top-0 z-30 border-b border-[var(--glass-line)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
-        <a href="#top" className="flex min-h-11 min-w-0 items-center gap-2 font-black tracking-tight"><img src="/icon.svg" alt="" width={32} height={32} decoding="async" className="size-8 shrink-0 rounded-xl" /> <span className="truncate">Gnouht Together</span></a>
-        <Link to="/login" state={signIn} className={`${primary} !min-h-11 shrink-0 whitespace-nowrap !px-3.5 sm:!px-5`}>{t("Đăng nhập")}</Link>
+        <a href="#top" className="flex min-h-11 min-w-0 items-center gap-2 font-black tracking-tight"><GMark className="size-9 shrink-0" /> <span className="truncate">Gnouht Together</span></a>
+        <Link to="/login" state={signIn} className="lp-cta !min-h-11 shrink-0 whitespace-nowrap !px-4 !text-sm">{t("Đăng nhập")}</Link>
       </div>
     </header>
 
     <main id="top" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
-      <section aria-labelledby="top-title" className="grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1.08fr_.92fr]">
+      <section aria-labelledby="top-title" className="lp-dots -mx-4 grid items-center gap-12 px-4 py-10 sm:-mx-6 sm:px-6 sm:py-16 lg:grid-cols-[1.08fr_.92fr]">
         <div>
-          <p className="animate-rise text-xs font-bold uppercase tracking-[.18em] text-[var(--focus)]">{t("Cho nhóm bạn thân và bạn cùng lớp")}</p>
-          <h1 id="top-title" className="animate-rise mt-3 text-[2.6rem] font-black leading-[.98] tracking-[-.05em] [animation-delay:80ms] sm:text-6xl">{t("Biết bạn bè đang làm gì. Hẹn nhau trong vài chạm.")}</h1>
+          <p className="lp-tag animate-rise" data-tilt>{t("Cho nhóm bạn thân và bạn cùng lớp")}</p>
+          <h1 id="top-title" className="animate-rise mt-5 text-[2.6rem] font-black leading-[1.04] tracking-[-.05em] [animation-delay:80ms] sm:text-6xl">
+            <span className="lp-marker">{t("Biết bạn bè đang làm gì.")}</span> <span className="block">{t("Hẹn nhau trong vài chạm.")}</span>
+          </h1>
           <p className="animate-rise mt-5 max-w-xl text-lg leading-8 text-[var(--muted)] [animation-delay:160ms]">{t("Gnouht Together cho bạn thấy ai đang rảnh, đang học hay đang thiền, để nhắn nhau, chốt lịch và cùng nhau tĩnh lặng. Mọi thứ là của riêng bạn cho tới khi bạn chọn chia sẻ.")}</p>
-          <div className="animate-rise mt-7 flex flex-col gap-2 [animation-delay:240ms] sm:flex-row sm:flex-wrap">
-            <Link to="/login" state={signIn} className={`${primary} !min-h-14 !px-6 !text-base`}>{t("Đăng nhập để bắt đầu")} <ArrowRight size={18} /></Link>
-            <a href="#how" className={quiet}>{t("Xem ứng dụng làm gì")}</a>
+          <div className="animate-rise mt-8 flex flex-col gap-3 [animation-delay:240ms] sm:flex-row sm:flex-wrap">
+            <Link to="/login" state={signIn} className="lp-cta !min-h-14 !px-7 !text-base">{t("Đăng nhập để bắt đầu")} <ArrowRight size={18} aria-hidden="true" /></Link>
+            <a href="#how" className="lp-cta !min-h-14" data-look="quiet">{t("Xem ứng dụng làm gì")}</a>
           </div>
-          <p className="animate-rise mt-4 flex items-center gap-2 text-sm text-[var(--muted)] [animation-delay:320ms]"><LockKeyhole size={16} className="shrink-0" /> {t("Miễn phí. Đăng nhập bằng Google hoặc email, không cần mật khẩu.")}</p>
         </div>
         <PhoneDrawing />
       </section>
 
-      <section aria-labelledby="community-metrics-title" className="pb-4">
-        <div className={`${card} grid gap-x-6 gap-y-5 sm:grid-cols-2`}>
-          <h2 id="community-metrics-title" className="sr-only">{t("Hoạt động cộng đồng")}</h2>
-          <div>
-            <p className="text-sm font-semibold text-[var(--muted)]">{t("Thành viên")}</p>
-            <p aria-live="polite" className="mt-1 text-3xl font-black tracking-tight">{formatPublicMetric(metrics.users)}</p>
+      <section aria-labelledby="community-metrics-title" className="pt-6">
+        <h2 id="community-metrics-title" className="sr-only">{t("Hoạt động cộng đồng")}</h2>
+        <div className="lp-card grid gap-6 md:grid-cols-[13rem_1fr] md:items-center" data-pop>
+          <div className="flex gap-6 md:flex-col md:gap-4">
+            <div>
+              <p aria-live="polite" className="text-4xl font-black tracking-tight"><span className="lp-marker">{formatPublicMetric(metrics.users)}</span></p>
+              <p className="mt-1 text-sm font-semibold text-[var(--muted)]">{t("Thành viên")}</p>
+            </div>
+            <div>
+              <p aria-live="polite" className="text-2xl font-black tracking-tight">{formatPublicMetric(metrics.visits)}</p>
+              <p className="mt-1 text-sm font-semibold text-[var(--muted)]">{t("Lượt xem trang")}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--muted)]">{t("Lượt xem trang")}</p>
-            <p aria-live="polite" className="mt-1 text-3xl font-black tracking-tight">{formatPublicMetric(metrics.visits)}</p>
-          </div>
-          <div className="sm:col-span-2"><ActivityHoursChart hours={metrics.hours} /></div>
-          <p className="text-xs leading-5 text-[var(--muted)] sm:col-span-2">{t("Lượt xem tính từ 08/10/2026. Giờ hoạt động là số lần nhắn tin, đăng ảnh, đăng bài, thả cảm xúc và ngồi thiền trong 50 ngày gần nhất, theo giờ Việt Nam, cập nhật mỗi 30 phút; không kể tài khoản thử.")}</p>
+          <ActivityHoursChart hours={metrics.hours} />
         </div>
       </section>
 
-      <Part id="how" label={t("Một ngày với Gnouht")} title={t("Từ “đang làm gì đó?” tới lúc gặp nhau")} intro={t("Ba bước, mỗi bước một hai chạm.")}>
-        <ol className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
+      <Part id="how" label={t("Một ngày với Gnouht")} title={t("Từ “đang làm gì đó?” tới lúc gặp nhau")}>
+        <ol className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-center">
           {steps.map((step, index) => <li key={step.title} className="contents">
             {index > 0 && <StepArrow />}
-            <div className={`${card} flex-1`}>
+            <div className={`lp-card flex-1 ${index === 1 ? "lp-tilt-r" : "lp-tilt-l"}`}>
               {step.drawing}
-              <p className="mt-4 flex items-center gap-2 text-lg font-black tracking-tight"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-sm text-[var(--ink)]">{index + 1}</span>{step.title}</p>
+              <p className="mt-4 flex items-center gap-2 text-lg font-black tracking-tight"><span className="lp-number">{index + 1}</span>{step.title}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{step.text}</p>
             </div>
           </li>)}
@@ -127,70 +126,67 @@ export default function LandingPage() {
 
       <Part id="features" label={t("Trong ứng dụng có gì")} title={t("Năm màn hình ở thanh dưới, mỗi màn hình một việc")}>
         <BarDrawing />
-        <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {screens.map((screen, index) => <li key={screen.name} className={`${card} !p-4`}>
+        <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {screens.map((screen, index) => <li key={screen.name} className="lp-card !p-4">
             {screenDrawings[index]}
-            <p className="mt-3 flex items-center gap-2 font-black tracking-tight"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-xs text-[var(--ink)]">{index + 1}</span>{screen.name}</p>
+            <p className="mt-3 flex items-center gap-2 font-black tracking-tight"><span className="lp-number !size-7 !text-xs">{index + 1}</span>{screen.name}</p>
             <p className="mt-1.5 text-sm leading-6 text-[var(--muted)]">{screen.text}</p>
           </li>)}
         </ol>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {extras.map(({ Icon, title, text }) => <li key={title} className={`${card} !p-4`}>
-            <p className="flex items-center gap-2 font-black tracking-tight"><span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--soft)] text-[var(--brand-ink)]"><Icon size={17} /></span>{title}</p>
-            <p className="mt-1.5 text-sm leading-6 text-[var(--muted)]">{text}</p>
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {extras.map(({ Icon, title, text }) => <li key={title} className="lp-card !p-4">
+            <p className="flex items-center gap-2.5 font-black tracking-tight"><span aria-hidden="true" className="lp-icon"><Icon size={17} /></span>{title}</p>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{text}</p>
           </li>)}
         </ul>
       </Part>
 
       <Part id="privacy" label={t("Ai thấy gì")} title={t("Riêng tư là mặc định, chia sẻ là lựa chọn")} intro={t("Không ai thấy gì của bạn cho tới khi bạn chia sẻ. Mỗi thứ bạn chia sẻ đều có người nhận, và phần lớn có thời hạn.")}>
-        <div className={`${card} grid items-center gap-6 md:grid-cols-[18rem_1fr]`}>
+        <div className="lp-card grid items-center gap-6 md:grid-cols-[18rem_1fr]" data-pop>
           <RingsDrawing />
-          <div>
-            <ul className="space-y-4">{circles.map(circle => <li key={circle.title} className="flex gap-3">
-              <i aria-hidden className={`mt-1 block size-4 shrink-0 rounded-full ${circle.swatch}`} />
-              <span><b className="block">{circle.title}</b><span className="text-sm leading-6 text-[var(--muted)]">{circle.text}</span></span>
-            </li>)}</ul>
-            <p className="mt-5 text-xs leading-5 text-[var(--muted)]">{t("Tin nhắn được bảo vệ bằng quyền truy cập trên máy chủ. Chúng không được mã hóa đầu cuối.")}</p>
-          </div>
+          <ul className="space-y-4">{circles.map(circle => <li key={circle.title} className="flex gap-3">
+            <i aria-hidden className={`mt-1 block size-4 shrink-0 rounded-full ${circle.swatch}`} />
+            <span><b className="block">{circle.title}</b><span className="text-sm leading-6 text-[var(--muted)]">{circle.text}</span></span>
+          </li>)}</ul>
         </div>
       </Part>
 
-      <Part id="install" label={t("Dùng như một ứng dụng")} title={t("Cài lên màn hình chính, không cần cửa hàng ứng dụng")} intro={t("Gnouht chạy trong trình duyệt. Cài xong, nó mở toàn màn hình và gửi được thông báo đẩy.")}>
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className={card}>
-            <p className="flex items-center gap-2 font-black tracking-tight"><Smartphone size={18} /> Android · Chrome</p>
-            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{t("Mở menu của trình duyệt rồi chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.")}</p>
-            {canInstall && <Button variant="secondary" className="mt-3" onClick={() => void installOffer.accept()}><Download size={17} /> {t("Cài ngay")}</Button>}
+      <Part id="install" label={t("Dùng như một ứng dụng")} title={t("Cài lên màn hình chính, không cần cửa hàng ứng dụng")} intro={t("Cài xong, Gnouht mở toàn màn hình và gửi được thông báo đẩy.")}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="lp-card">
+            <p className="flex items-center gap-2.5 font-black tracking-tight"><span aria-hidden="true" className="lp-icon"><Smartphone size={17} /></span>Android · Chrome</p>
+            <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{t("Mở menu của trình duyệt rồi chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.")}</p>
+            {canInstall && <button type="button" className="lp-cta mt-4" onClick={() => void installOffer.accept()}><Download size={17} aria-hidden="true" /> {t("Cài ngay")}</button>}
           </div>
-          <div className={card}>
-            <p className="flex items-center gap-2 font-black tracking-tight"><Smartphone size={18} /> iPhone · iPad</p>
+          <div className="lp-card">
+            <p className="flex items-center gap-2.5 font-black tracking-tight"><span aria-hidden="true" className="lp-icon"><Smartphone size={17} /></span>iPhone · iPad</p>
             <ol className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
-              <li className="inline-flex min-h-10 items-center gap-2 rounded-2xl bg-[var(--soft)] px-3"><Share size={16} /> {t("Chia sẻ")}</li>
-              <li aria-hidden className="text-[var(--muted)]">→</li>
-              <li className="inline-flex min-h-10 items-center gap-2 rounded-2xl bg-[var(--soft)] px-3"><SquarePlus size={16} /> {t("Thêm vào Màn hình chính")}</li>
+              <li className="lp-tag !normal-case !tracking-normal" data-tone="paper"><Share size={16} aria-hidden="true" /> {t("Chia sẻ")}</li>
+              <li aria-hidden className="font-black text-[var(--muted)]">→</li>
+              <li className="lp-tag !normal-case !tracking-normal" data-tone="paper"><SquarePlus size={16} aria-hidden="true" /> {t("Thêm vào Màn hình chính")}</li>
             </ol>
-            <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{t("Làm trong Safari. Trên iPhone và iPad, thông báo đẩy chỉ có sau bước này.")}</p>
           </div>
         </div>
       </Part>
 
       <Part id="questions" label={t("Câu hỏi thường gặp")} title={t("Trước khi bắt đầu")}>
-        <div className="grid gap-2 md:grid-cols-2">{questions.map(([question, answer]) => <details key={question} className={`${card} !p-0`}>
+        <div className="grid gap-3 md:grid-cols-2">{questions.map(([question, answer]) => <details key={question} className="lp-card lp-faq !p-0">
           <summary className="flex min-h-14 cursor-pointer items-center px-5 font-bold">{question}</summary>
           <p className="px-5 pb-5 text-sm leading-6 text-[var(--muted)]">{answer}</p>
         </details>)}</div>
       </Part>
 
-      <section aria-label={t("Bắt đầu")} className="mb-10 rounded-[2rem] border border-white/10 bg-[#24151f] p-8 text-center text-[#fff3f8] shadow-[var(--e3)] sm:p-12">
-        <p className="mx-auto max-w-xl text-3xl font-black leading-tight tracking-[-.04em] sm:text-4xl">{t("Ít nhắn “khi nào rảnh?” hơn. Gặp nhau nhiều hơn.")}</p>
-        <Link to="/login" state={signIn} className="mt-6 inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#f8c6dc] px-6 font-bold text-[#2b1422] shadow-[var(--e2)] transition-transform duration-200 hover:-translate-y-0.5 active:scale-[.97]">{t("Đăng nhập để bắt đầu")} <ArrowRight size={18} aria-hidden="true" /></Link>
+      <section aria-label={t("Bắt đầu")} className="lp-poster mb-12 mt-4 p-8 text-center sm:p-12">
+        <GMark className="mx-auto mb-6 size-16 -rotate-6 rounded-[18px] shadow-[4px_4px_0_#d62872]" />
+        <p className="mx-auto max-w-xl text-3xl font-black leading-tight tracking-[-.04em] sm:text-4xl"><span className="lp-marker">{t("Ít nhắn “khi nào rảnh?” hơn. Gặp nhau nhiều hơn.")}</span></p>
+        <Link to="/login" state={signIn} className="lp-poster-cta mt-8">{t("Đăng nhập để bắt đầu")} <ArrowRight size={18} aria-hidden="true" /></Link>
       </section>
     </main>
 
     <footer className="relative z-10 border-t border-black/8 dark:border-white/8">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="text-sm text-[var(--muted)]">
-          <p>Gnouht Together · 9try.gnouht.space</p>
+          <p className="flex items-center gap-2 font-semibold text-[var(--ink)]"><GMark className="size-6" /> Gnouht Together · 9try.gnouht.space</p>
           <p className="mt-1 flex gap-1"><Link to="/privacy" className="inline-flex min-h-11 items-center underline">{t("Quyền riêng tư")}</Link><span aria-hidden="true" className="inline-flex items-center">·</span><Link to="/terms" className="inline-flex min-h-11 items-center underline">{t("Điều khoản")}</Link></p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row"><div className="sm:w-48"><LanguageSwitch label={t("Ngôn ngữ")} /></div><div className="sm:w-72"><ThemeSwitch /></div></div>

@@ -38,6 +38,7 @@ const categories: [keys: string[], label: string, offUntilAsked?: boolean, modul
   [["personal_reminder"], t("Nhắc việc cá nhân")],
   [["weekly_recap"], t("Tuần qua của bạn (tối Chủ nhật)")],
   [["challenge"], t("Thử thách 7 ngày")],
+  [["announcement"], t("Thông báo từ Gnouht")],
 ];
 /** Off until asked for, unlike the others: it can be many pushes a day. */
 const modeAlerts = "friend_mode";

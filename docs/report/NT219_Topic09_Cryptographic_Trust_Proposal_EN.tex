@@ -1,0 +1,472 @@
+% ==============================================================================
+% Full English Project Proposal - VNU-HCM, University of Information Technology
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\geometry{a4paper, top=2.0cm, bottom=2.0cm, left=2.8cm, right=2.0cm}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0.75cm}
+\setlength{\parskip}{3.5pt}
+\renewcommand{\baselinestretch}{1.14}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+
+\begin{document}
+
+% ==============================================================================
+% ULTRA-MINIMALIST COVER PAGE (PLAIN BLACK ON WHITE, NO DECORATIVE FRAMES)
+% ==============================================================================
+\begin{titlepage}
+\centering
+\vspace*{1.6cm}
+{\fontsize{12pt}{15pt}\selectfont\bfseries VIETNAM NATIONAL UNIVERSITY, HO CHI MINH CITY}\\[0.15cm]
+{\fontsize{12pt}{15pt}\selectfont\bfseries UNIVERSITY OF INFORMATION TECHNOLOGY}\\[2.6cm]
+
+{\fontsize{15pt}{18pt}\selectfont\bfseries PROPOSAL}\\[1.2cm]
+
+{\fontsize{15pt}{21pt}\selectfont\bfseries CLOUD GATEWAY SIEM AND CRYPTOGRAPHIC\\TRUST ARCHITECTURE}\\[2.6cm]
+
+{\fontsize{10.5pt}{14pt}\selectfont\bfseries STUDENTS}\\[0.3cm]
+{\fontsize{11pt}{18pt}\selectfont
+\textbf{Nguyen Van Thuong} -- Student ID: 25521829\\
+\textbf{Vu Thi Thu Huong} -- Student ID: 25520671
+}
+
+\vfill
+{\fontsize{10.5pt}{14pt}\selectfont Ho Chi Minh City, November 2026}
+\vspace{0.6cm}
+\end{titlepage}
+
+% ==============================================================================
+% INTEGRITY DECLARATION & 10-STAGE PROGRESS MATRIX
+% ==============================================================================
+\newpage
+\begin{center}
+{\large\bfseries ACADEMIC INTEGRITY DECLARATION \& TASK ALLOCATION}
+\end{center}
+\vspace{0.2cm}
+
+We, \textbf{Nguyen Van Thuong} (Student ID: 25521829) and \textbf{Vu Thi Thu Huong} (Student ID: 25520671), declare that this NT219 (Topic 09) project proposal represents our own original design, implementation, and empirical verification. Every reported measurement is extracted directly from automated evidence logs collected against the live production web application \textbf{Platform G} (\texttt{https://9try.gnouht.space}), our local verification build, and our isolated Docker laboratory. All real defects discovered during live testing and all remaining final-phase tasks are disclosed openly.
+
+\vspace{0.3cm}
+\noindent\textbf{Contribution and Proposal Progress Matrix across the 10-Stage NT219 Curriculum.}
+\vspace{0.15cm}
+
+{\footnotesize
+\begin{tabular}{@{}c p{6.8cm} p{3.2cm} c c@{}}
+\toprule
+\textbf{Stage} & \textbf{10-Stage NT219 Deliverable} & \textbf{Lead Member} & \textbf{Share} & \textbf{Status} \\
+\midrule
+1 & System Analysis: Platform G web app \& flows F0--F6 & Nguyen Van Thuong & 100\% & PoC Done \\
+2 & Assets: 8 security asset groups A1--A8 \& actor model & Vu Thi Thu Huong & 100\% & PoC Done \\
+3 & Threat Model: Extended Dolev-Yao \& 9 threats T1--T9 & Thuong, Huong & 50--50\% & PoC Done \\
+4 & Security Requirements: 16 requirements T9-SR-01..16 & Vu Thi Thu Huong & 100\% & PoC Done \\
+5 & Security Architecture: 6-stage PEP \& Merkle ledger & Nguyen Van Thuong & 100\% & PoC Done \\
+6 & Cryptographic Requirements: Formal properties CR1--CR4 & Nguyen Van Thuong & 100\% & PoC Done \\
+7 & Cryptographic Mechanisms: DPoP, ES256/EdDSA, HMAC, Merkle & Thuong, Huong & 60--40\% & PoC Done \\
+8 & Implementation: Edge gateway, 8 memory shards, RLS \& HMAC & Nguyen Van Thuong & 100\% & Patching* \\
+9 & Security Testing: Live external HTTPS runs \& ablations & Thuong, Huong & 50--50\% & Live Done \\
+10 & Evaluation: Fairness controls, Before/After plots \& plan & Huong, Thuong & 50--50\% & Expanding* \\
+\bottomrule
+\end{tabular}
+}
+
+\vspace{0.15cm}
+\noindent{\footnotesize\emph{Note: (*) Core defenses (including live gateway-to-database HMAC enforcement) are verified via external HTTPS on Platform G. Final-phase work fixes a real database delete-cascade flaw discovered on the live audit ledger (record 242 of 251), raises SIEM precision on unseen data ($\ge 0.85$), and adds industrial gateway comparisons.}}
+
+\vspace{1.0cm}
+\begin{flushright}
+\begin{minipage}{0.58\textwidth}
+\centering
+\emph{Ho Chi Minh City, November 25, 2026}\\[0.2cm]
+\textbf{TEAM REPRESENTATIVES}\\[1.3cm]
+\textbf{Nguyen Van Thuong -- Vu Thi Thu Huong}
+\end{minipage}
+\end{flushright}
+
+% ==============================================================================
+% ABSTRACT
+% ==============================================================================
+\newpage
+\begin{center}
+{\large\bfseries PROPOSAL ABSTRACT}
+\end{center}
+\noindent
+This proposal presents the design, live prototype, and honest empirical evaluation of \textbf{CryptoTrust Gateway}, a cryptographic Policy Enforcement Point (PEP) and edge security monitor (SIEM) protecting \textbf{Platform G} (\texttt{https://9try.gnouht.space}) -- a live 17-module collaborative web application on Cloudflare Edge and Supabase/PostgreSQL. Following all ten stages of NT219, our gateway defends against four real cloud-API threats: stolen access tokens (browser-bound DPoP, RFC 9449), object-level privilege escalation and direct database bypass (dual-tier authorization plus gateway-to-database HMAC-SHA256 attestation), signature-verification CPU floods (a six-stage cost-ordered filter that locks abusive sources before expensive cryptography), and insider audit-log tampering (a SHA-256 hash chain sealed into RFC 6962 Merkle batches signed by an edge key outside the database).
+
+An independent external HTTPS test campaign (188 live calls via Cloudflare's Hong Kong edge plus live database ablations on November 25, 2026) directly against \texttt{https://9try.gnouht.space} confirms clear Before-vs-After protection: binding tokens with DPoP reduced both stolen-token abuse and proof-replay success from 12/12 to 0/12 (+0.6 ms median network overhead; 32 $\mu$s browser signing); temporarily turning off gateway HMAC on the live database allowed a direct database call with an active session to return HTTP 200 (253 audit records), whereas restoring HMAC immediately blocked 4/4 direct bypasses with HTTP 403; 8/8 forged JWT variants failed HTTP 401 live (versus 3/9 bypassing an unhardened local verifier); across 45 authorization test scenarios, edge leakage fell from $8 \to 1 \to 0$; and a 70-packet flood locked at request 62 (local 1,000-packet ablation: 93.9\% signature checks avoided and 74.0\% end-to-end CPU saved). Crucially, rigorous live testing also exposed a genuine schema flaw: deleting a throwaway test user triggered a database cascade that cleared the actor field on committed audit record 242 of 251 (caught immediately by chain verification, while sealed Merkle batch records 209--235 stayed intact). Final-phase work patches this audit schema and raises SIEM precision on unseen synthetic events ($\ge 0.85$).
+
+\vspace{0.2cm}
+\noindent\textbf{Keywords:} NT219 Proposal, Policy Enforcement Point (PEP), DPoP (RFC 9449), Merkle Audit Ledger (RFC 6962), Dual-Tier Authorization, SIEM, Platform G.
+
+\newpage
+\tableofcontents
+\listoftables
+\listoffigures
+\newpage
+
+% ==============================================================================
+% 1. SYSTEM ANALYSIS
+% ==============================================================================
+\section{System Analysis}
+
+\subsection{Visual Overview: What is Platform G and What Does CryptoTrust Do?}
+This proposal secures \textbf{Platform G} (\texttt{https://9try.gnouht.space}) -- a live 17-module collaborative web application operating publicly on Cloudflare Workers/Durable Objects and Supabase Auth/PostgreSQL RLS. Our team directly builds and deploys \textbf{CryptoTrust Gateway} between the browser and the database to defeat four cloud-API threats: stolen access tokens, asymmetric signature-verification floods, object-level privilege escalation (BOLA) or direct database bypass, and insider rewriting of audit records. Table~\ref{tab:scope} summarizes what is complete now versus final-phase work.
+
+\begin{table}[htbp]
+\centering
+\caption{Proposal scope summary -- what the team builds, current Proposal status, and final-phase work.}
+\label{tab:scope}
+{\footnotesize
+\begin{tabular}{@{}p{2.6cm} p{5.4cm} p{3.5cm} p{2.5cm}@{}}
+\toprule
+\textbf{Workstream} & \textbf{Designed \& Implemented} & \textbf{Proposal Status} & \textbf{Final-Phase Work} \\
+\midrule
+1. Edge PEP \& Keys & 6-stage edge pipeline, 8 memory shards, DPoP (RFC 9449), \texttt{kid}-pinned JWT (RFC 8725), 360 s overlap rotation. & Live on Platform G; 24/24 protocol compliance tests \& live key rotation pass. & Full operations guide \& multi-user load tests. \\
+2. DB \& Audit Ledger & PostgreSQL RLS, privileged RPCs, gateway HMAC-SHA256, SHA-256 chain \& edge-signed RFC 6962 Merkle batches. & Live HMAC enforced (4/4 bypasses 403); 27-record Merkle verified; live delete-cascade bug at 242/251; 131 DB tests. & Patch audit delete-cascade schema \& assess HSM/ML-DSA. \\
+3. SIEM \& Drills & 13 deduplicated SIEM rules, incident console, isolated live testbed \& Docker lab (Keycloak, Envoy/OPA, SPIRE, Vault). & 188 external HTTPS calls (Hong Kong) + live DB toggle + local ablations \& 30-rep lab runs. & Raise SIEM precision ($\ge 0.85$) \& benchmark gateways. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Technical Architecture, Flows F0--F6, and Three Verification Tiers}
+We separate three verification tiers and \textbf{never disguise local baselines as live production runs}: (1) \textbf{[Live Web Platform G]} (Hong Kong/Singapore edge + cloud PostgreSQL) for 188 external HTTPS calls, live database HMAC toggling, and aborted-transaction tamper testing; (2) \textbf{[Local Build]} for unhardened baselines never deployed to production (flood guard off, naive JWT verifier), 409 unit tests, and 131 DB security tests; (3) \textbf{[Docker Lab]} for 30-rep micro-benchmarks and extensions (mTLS/SPIFFE, RFC 8705, RFC 9421, SIEM). Figure~\ref{fig:arch} illustrates the four trust boundaries (TB-1--TB-4).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw=black, thick, minimum height=0.85cm, align=center, fill=white},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+  \node[box, minimum width=2.7cm] (cli) {\textbf{Web Browser}\\Platform G (WebCrypto)};
+  \node[box, minimum width=3.5cm, right=0.8cm of cli] (gw) {\textbf{CryptoTrust Gateway}\\6-Stage PEP + 8 Shards};
+  \node[box, minimum width=2.9cm, right=0.8cm of gw] (db) {\textbf{PostgreSQL RLS}\\Gateway HMAC + Ledger};
+  \node[box, minimum width=2.9cm, below=0.6cm of gw] (aud) {\textbf{Edge Audit Keystore}\\RFC 6962 Merkle Roots};
+  \node[box, minimum width=2.9cm, below=0.6cm of db] (lab) {\textbf{Docker Lab}\\mTLS, OPA, Vault, SIEM};
+  \draw[arr] (cli) -- node[above]{\tiny TLS + DPoP} (gw);
+  \draw[arr] (gw) -- node[above]{\tiny HMAC + RLS} (db);
+  \draw[arr] (gw) -- (aud);
+  \draw[arr, dashed] (db) -- node[right]{\tiny Extensions} (lab);
+\end{tikzpicture}
+\caption{High-level architecture of CryptoTrust Gateway across four trust boundaries on Platform G and the Docker lab.}
+\label{fig:arch}
+\end{figure}
+
+% ==============================================================================
+% 2. ASSETS
+% ==============================================================================
+\section{Security Asset Classification (Assets)}
+We distinguish three legitimate principals -- regular users ($\mathcal{P}_{\text{user}}$), security administrators ($\mathcal{P}_{\text{admin}}$), and offline auditors ($\mathcal{P}_{\text{auditor}}$) -- against external network attackers ($\mathcal{A}_{\text{net}}$), malicious tenants ($\mathcal{A}_{\text{tenant}}$), and rogue database admins ($\mathcal{A}_{\text{db}}$). Table~\ref{tab:assets} lists all eight asset groups.
+
+\begin{table}[htbp]
+\centering
+\caption{Classification of the eight security asset groups (A1--A8) on Platform G.}
+\label{tab:assets}
+{\footnotesize
+\begin{tabular}{@{}l p{3.5cm} p{3.2cm} l p{4.3cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Security Asset} & \textbf{Storage Location} & \textbf{Level} & \textbf{Primary Protection Goal} \\
+\midrule
+A1 & Token signing key ($K_{\text{priv,gw}}$) & Isolated edge keystore & Critical & Never exported to JWKS; signs access tokens only. \\
+A2 & Audit signing key ($K_{\text{priv,aud}}$) & Edge keystore (outside SQL) & Critical & Separated from DB; signs RFC 6962 Merkle roots. \\
+A3 & Browser private key ($K_{\text{priv,cli}}$) & Browser WebCrypto memory & Critical & Non-extractable session key; signs DPoP proofs. \\
+A4 & Gateway HMAC secret ($K_{\text{att}}$) & Gateway \& DB config & Critical & Creates HMAC-SHA256 tags preventing DB bypass. \\
+A5 & Bound admin token ($AT_{\text{DPoP}}$) & Admin browser memory & High & Lifetime $\le 300$ s, bound to \texttt{cnf.jkt} \& session. \\
+A6 & Audit ledger \& Merkle roots & SQL audit table \& roots & Integrity & Append-only; zero raw secrets; offline verifiable. \\
+A7 & Roles \& user records & Platform G PostgreSQL & High & Isolated per user via RLS and privileged RPCs. \\
+A8 & Edge verification CPU & Cloudflare Worker & Avail. & Shielded against forged-signature CPU floods. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 3. THREAT MODEL
+% ==============================================================================
+\section{Threat Model}
+Under an extended Dolev-Yao model with partial compromise, $\mathcal{A}_{\text{net}}$ steals tokens, forges JWTs, or floods signatures; $\mathcal{A}_{\text{tenant}}$ attempts BOLA or direct database API calls; and $\mathcal{A}_{\text{db}}$ edits SQL audit rows without possessing $K_{\text{priv,aud}}$. Table~\ref{tab:threats} summarizes the nine threats.
+
+\begin{table}[htbp]
+\centering
+\caption{Nine primary threat scenarios (T1--T9) mapped to STRIDE, OWASP/ATT\&CK, and core defenses.}
+\label{tab:threats}
+{\footnotesize
+\begin{tabular}{@{}l p{3.8cm} c p{1.7cm} p{1.8cm} p{4.2cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Threat Scenario} & \textbf{Actor} & \textbf{STRIDE} & \textbf{Taxonomy} & \textbf{Core Control} \\
+\midrule
+T1 & Token theft \& DPoP proof replay & $\mathcal{A}_{\text{net}}$ & Spoofing & T1550, API2 & DPoP (\texttt{cnf.jkt}, \texttt{ath}), 60 s window, \texttt{jti} cache. \\
+T2 & JWT forgery \& algorithm confusion & $\mathcal{A}_{\text{net}}$ & Tampering & API2, API8 & Pin algorithm per \texttt{kid} (RFC 8725). \\
+T3 & Revoked session / unauth access & $\mathcal{A}_{\text{net}}$ & Elevation & T1550.001 & Live session check on every admin request. \\
+T4 & Object/function escalation (BOLA) & $\mathcal{A}_{\text{tenant}}$ & Info Disc. & API1, API5 & Dual-tier policy (RBAC/ABAC/ReBAC + RLS). \\
+T5 & API probing \& CORS spoofing & $\mathcal{A}_{\text{net}}$ & Info Disc. & T1595, API9 & Strict CORS allowlist, minimal 404/403 replies. \\
+T6 & Direct database API bypass & $\mathcal{A}_{\text{tenant}}$ & Elevation & API5 & RLS plus gateway-to-database HMAC-SHA256 tag. \\
+T7 & Tokens signed by retired keys & $\mathcal{A}_{\text{net}}$ & Spoofing & T1550.001 & 360 s overlap rotation \& immediate early retire. \\
+T8 & Signature verification CPU flood & $\mathcal{A}_{\text{net}}$ & DoS & T1499, API4 & Pre-crypto flood guard locking IP (HTTP 429). \\
+T9 & Whole-ledger SQL rewriting & $\mathcal{A}_{\text{db}}$ & Tampering & T1562.008 & SHA-256 chain + edge-signed RFC 6962 Merkle. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 4. SECURITY REQUIREMENTS
+% ==============================================================================
+\section{Security Requirements}
+Sixteen quantitative security requirements (Table~\ref{tab:reqs}) define the acceptance criteria verified across Sections 9 and 10.
+
+\begin{table}[htbp]
+\centering
+\caption{Specification of the 16 security requirements (T9-SR-01 through T9-SR-16) and acceptance criteria.}
+\label{tab:reqs}
+{\footnotesize
+\begin{tabular}{@{}l p{3.5cm} l p{7.3cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Security Requirement} & \textbf{Threats} & \textbf{Measurable Acceptance Criterion} \\
+\midrule
+T9-SR-01 & TLS channel \& admin isolation & T3, T5 & TLS 1.3; foreign CORS returns 403; regular users requesting admin tokens get 403. \\
+T9-SR-02 & Key-pinned JWT verification & T2 & Accept only ES256/EdDSA matching \texttt{kid}; reject unsigned/HS256 with 401. \\
+T9-SR-03 & PKCE \& instant session revoke & T3 & PKCE S256 (lab); token lifetime $\le 300$ s; revoked sessions immediately return 403. \\
+T9-SR-04 & Sender-constrained tokens & T1 & DPoP (Live Web) \& RFC 8705 (lab) reject 100\% of stolen or replayed tokens (401). \\
+T9-SR-05 & Internal service identity & T3 & East--West calls accept only valid, unexpired mTLS/SPIFFE certificates (lab). \\
+T9-SR-06 & Dual-tier authorization & T4 & Database enforces 403 even under coarse edge RBAC (0 errors across 45 scenarios). \\
+T9-SR-07 & HTTP message integrity & T2 & RFC 9421 + RFC 9530 catch 12/12 tampered requests across intermediaries (lab). \\
+T9-SR-08 & Zero-downtime key rotation & T7 & 360 s overlap; JWKS omits private fields; retired keys fail 401; active protected (409). \\
+T9-SR-09 & Log tamper resistance & T9 & Detect 7/7 log manipulation modes; report SIEM Precision, Recall, and Macro-F1. \\
+T9-SR-10 & No secret leakage in logs & T1, T5 & Logs store IDs, hashes, and reason labels only; never store raw JWTs or keys. \\
+T9-SR-11 & Pre-crypto cut-off \& fail-closed & T8 & Return 429 after 60 errors (0 sig checks); policy outages fail closed (403/503). \\
+T9-SR-12 & Audited incident response & T8 & IP block/unblock writes audit first; prevents admin self-lock (HTTP 409). \\
+T9-SR-13 & Guarded account management & T4 & Require 3--300 char reason (400); refuse self-demotion and self-suspension (403). \\
+T9-SR-14 & Edge-signed Merkle batches & T9 & Offline auditor verifies 4/4 invariants via public key; any SQL edit triggers alert. \\
+T9-SR-15 & Database bypass prevention & T6 & Reject missing/forged/stale/wrong-op gateway HMAC tags with 403 (live enforced). \\
+T9-SR-16 & Deduplicated SIEM alerts & T1--T9 & 13 SIEM rules emit once per incident window (0 duplicates on re-scan). \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 5. SECURITY SOLUTION ARCHITECTURE
+% ==============================================================================
+\section{Security Solution Architecture}
+CryptoTrust Gateway enforces a six-stage cost-ordered Policy Enforcement Point (Figure~\ref{fig:pep}) paired with separation between audit storage and edge Merkle signing.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stage/.style={draw=black, thick, minimum width=1.95cm, minimum height=0.85cm, align=center, fill=white},
+  arr/.style={-{Stealth[length=1.8mm]}, thick}
+]
+  \node[stage] (s1) {1. Origin\\{\tiny CORS 403}};
+  \node[stage, right=0.28cm of s1] (s2) {2. Flood Guard\\{\tiny Lock 429}};
+  \node[stage, right=0.28cm of s2] (s3) {3. JWT Verify\\{\tiny \texttt{kid} Pin 401}};
+  \node[stage, right=0.28cm of s3] (s4) {4. DPoP Proof\\{\tiny 7 Rules + \texttt{jti}}};
+  \node[stage, right=0.28cm of s4] (s5) {5. Policy Tier\\{\tiny ReBAC 403}};
+  \node[stage, right=0.28cm of s5] (s6) {6. DB + Audit\\{\tiny HMAC + RLS}};
+  \draw[arr] (s1)--(s2); \draw[arr] (s2)--(s3); \draw[arr] (s3)--(s4);
+  \draw[arr] (s4)--(s5); \draw[arr] (s5)--(s6);
+\end{tikzpicture}
+\caption{Six-stage cost-ordered Policy Enforcement Point (PEP) pipeline (cheap filters before expensive cryptography).}
+\label{fig:pep}
+\end{figure}
+
+\begin{theorem}[Constant Upper Bound on Signature Checks Under Single-Source Flooding]
+Consider $N$ forged-token requests within 60 s with violation threshold $S = 60$ and per-signature verification cost $c_{\text{sig}}$. Whereas a naive gateway incurs linear cost $C_{\text{naive}}(N) = \Theta(N)$, progressive IP locking $T_{\text{block}}(k) = \min(60 \cdot 2^{k-1}, 900)$ s at the flood guard drops every request from index $S+2$ onward with zero signature verifications:
+\begin{equation}
+  C_{\text{sig,PEP}}(N) \le (S + 1) \cdot c_{\text{sig}} = O(1) \qquad (\forall N > S + 1).
+\end{equation}
+\end{theorem}
+
+% ==============================================================================
+% 6-7. CRYPTOGRAPHIC REQUIREMENTS & MECHANISMS
+% ==============================================================================
+\section{Cryptographic Requirements}
+Four formal cryptographic properties underpin Section 7: \textbf{(CR1)} SHA-256 preimage ($\le 2^{-256}$) and collision ($\le 2^{-128}$) resistance; \textbf{(CR2)} EUF-CMA unforgeability of ES256 and EdDSA; \textbf{(CR3)} zero acceptance for reused \texttt{jti} proofs or expired timestamps; and \textbf{(CR4)} full key and document-type domain separation:
+\begin{equation}
+  \mathbf{Adv}_{\Sigma}^{\text{EUF-CMA}}(\mathcal{A}) = \Pr\left[\text{Verify}(pk, m^*, \sigma^*) = 1 \land m^* \notin \mathcal{Q}\right] \le \text{negl}(\lambda),
+\end{equation}
+\begin{equation}
+  \Pr\left[\text{Accept}(\pi, t_{\text{now}}) = 1 \mid jti \in \mathcal{M}_{\text{seen}} \lor t_{\text{now}} - iat > 60\text{ s} \lor iat - t_{\text{now}} > 30\text{ s}\right] = 0.
+\end{equation}
+
+\begin{proposition}[Security-Reduction Sketch for DPoP Binding \& Merkle Sealing]
+Let a polynomial-time adversary $\mathcal{A}$ steal an access token $AT$ while lacking browser key $K_{\text{priv,cli}}$ and edge audit key $K_{\text{priv,aud}}$. Forging an accepted DPoP request $(m^*, u^*, AT, \pi^*)$ or altering a sealed Merkle batch without failing offline verification requires breaking CR2, breaking CR1, or bypassing the \texttt{jti} cache (probability 0 by CR3):
+\begin{equation}
+  \mathbf{Adv}_{\text{CT}}^{\text{forge}}(\mathcal{A}) \le \mathbf{Adv}_{\Sigma}^{\text{EUF-CMA}}(\mathcal{B}_1) + \mathbf{Adv}_{\text{SHA-256}}^{\text{CR}}(\mathcal{B}_2) \le \text{negl}(\lambda).
+\end{equation}
+\end{proposition}
+
+\section{Cryptographic Mechanisms}
+A DPoP proof $\pi$ passes if and only if all seven clauses in (5) hold, and every attested administrative call from the gateway to PostgreSQL carries the 60 s HMAC-SHA256 tag in (6):
+\begin{equation}
+  \text{Accept}_{\text{DPoP}}(m, u, AT, \pi, t) = 1 \iff
+  \begin{cases}
+    \pi.\text{typ} = \text{dpop+jwt} \land \pi.\text{alg} = \text{ES256} \land \text{d} \notin JWK_{\text{cli}} \\
+    \text{VerifySig}(JWK_{\text{cli}}, \pi) = 1 \\
+    \text{Thumbprint}_{\text{SHA-256}}(JWK_{\text{cli}}) = AT.\text{cnf.jkt} \\
+    \pi.\text{ath} = \text{Base64URL}(\text{SHA-256}(AT)) \\
+    \pi.\text{htm} = m \land \text{Norm}(\pi.\text{htu}) = \text{Norm}(u) \\
+    -30\text{ s} \le t - \pi.\text{iat} \le 60\text{ s} \land \pi.\text{jti} \notin \mathcal{M}_{\text{seen}}
+  \end{cases}
+\end{equation}
+\begin{equation}
+  \tau_{\text{gw}} = \text{v1}.t.\text{Hex}\Big(\text{HMAC-SHA256}\big(K_{\text{att}},\; \text{v1}.t.\text{sub}.\text{op}\big)\Big).
+\end{equation}
+
+% ==============================================================================
+% 8. IMPLEMENTATION
+% ==============================================================================
+\section{Implementation on Platform G}
+The prototype runs directly on Platform G's edge layer (Cloudflare Worker, 8 sharded Durable Object memory partitions, isolated edge keystore, and PostgreSQL RLS) across six modules (Table~\ref{tab:impl}), with testbed counters isolated from live administration. Live external verification uncovered a genuine database schema flaw: deleting a throwaway test user triggered a foreign-key delete cascade that cleared the actor identifier to NULL on committed audit record 242 of 251 (flagged immediately by chain verification, while earlier links 1--241 and sealed Merkle batch 209--235 stayed intact).
+
+\begin{table}[htbp]
+\centering
+\caption{Six software modules implementing CryptoTrust Gateway on Platform G.}
+\label{tab:impl}
+{\footnotesize
+\begin{tabular}{@{}p{3.1cm} p{2.6cm} p{6.2cm} p{2.1cm}@{}}
+\toprule
+\textbf{Software Module} & \textbf{Layer} & \textbf{Core Responsibilities} & \textbf{Reqs} \\
+\midrule
+PEP Orchestrator & Edge Worker & Strict 6-stage order, decision traces, CORS filtering. & SR-01, 11 \\
+Flood Guard \& Replay & 8 Memory Shards & Quotas, progressive IP lock after 60 errors, \texttt{jti} cache. & SR-04, 11, 12 \\
+Token \& Keystore & Worker \& Keystore & \texttt{kid}-pinned JWT, 7-clause DPoP, 360 s overlap \& retire. & SR-02, 03, 08 \\
+Policy \& DB Guard & Worker \& SQL & RBAC/ABAC/ReBAC, gateway HMAC, session check, RLS. & SR-06, 13, 15 \\
+Merkle Audit Ledger & Worker \& SQL & Serialized SHA-256 chain, edge-signed RFC 6962 batches. & SR-09, 10, 14 \\
+Real-Time Edge SIEM & Telemetry \& SQL & 13 deduplicated hunting rules with reasoned alert close. & SR-10, 16 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 9. SECURITY TESTING
+% ==============================================================================
+\section{Empirical Before-vs-After Security Testing}
+On November 25, 2026 we ran 188 external HTTPS requests directly against \texttt{https://9try.gnouht.space} via Cloudflare's Hong Kong edge (paired with live database HMAC toggle/restore and an aborted-transaction tamper test on record 31, complementing earlier Singapore edge runs), alongside [Local Build] (409 unit tests, 131 DB security tests) and [Docker Lab]. We \emph{never disabled the flood guard or deployed a naive JWT verifier on live production}. Table~\ref{tab:beforeafter} summarizes Before-vs-After results across all six attack groups.
+
+\begin{table}[htbp]
+\centering
+\caption{Unified Before-vs-After empirical comparison across six attack groups (live Nov 25, 2026 evidence).}
+\label{tab:beforeafter}
+{\footnotesize
+\begin{tabular}{@{}p{2.3cm} p{2.1cm} p{4.4cm} p{5.3cm}@{}}
+\toprule
+\textbf{Attack Group} & \textbf{Test Scope} & \textbf{BEFORE CryptoTrust} & \textbf{AFTER CryptoTrust (\texttt{9try.gnouht.space})} \\
+\midrule
+1. External Boundary \& Regular User & [Live Web: Hong Kong/Singapore] & No strict isolation across CORS origins, regular accounts, and direct DB API calls. & 8 external checks pass (JWKS 200 without private fields, unauth admin 401, CORS 204/403, anonymous DB 401); 3/3 regular-user privilege probes blocked 403. \\
+2. Stolen Token \& DPoP Replay & [Live Web: Hong Kong] \& [Lab] & Plain Bearer tokens let stolen credentials succeed \textbf{12/12 trials} HTTP 200 ($p_{50}=204.8$ ms). & DPoP blocked \textbf{12/12 Bearer-only} + wrong key 401; 12 replay pairs: 12$\times$200 ($205.4$ ms, $+0.6$ ms) $\to$ \textbf{12/12 replays blocked 401}; 24/24 protocol tests \& 120/120 lab. \\
+3. Forged JWT \& HTTP Tampering & Pre: Local*; Post: Live/Lab & *Naive verifier not on live web. Local naive verifier bypassed on \textbf{3/9 variants} (\texttt{none}, HS256, wrong type). & Live web rejected \textbf{8/8 forged JWTs} with 401 ($p_{50}=108.6$ ms); local rejected \textbf{9/9}; lab RFC 9421 caught \textbf{12/12 tampered HTTP messages}. \\
+4. BOLA \& Direct DB Bypass & [Live Web: Hong Kong] (DB Toggle) & Coarse edge RBAC leaked \textbf{8/15 attempts}. Turning live HMAC off under active session returned \textbf{200} ($220.8$ ms, 253 records). & \textbf{45 authorization scenarios}: \textbf{45/45 exact} (edge leak $8\to 1\to 0$); 4/4 admin self-protection. Restoring HMAC blocked \textbf{4/4 direct bypasses 403} ($141.3$--$204.9$ ms). \\
+5. Signature CPU Flood & Pre: Local*; Post: Live/Local & *Guard never disabled on live web. 5$\times$1,000 pkts: pure \textbf{122 ms} (CPU 132.8 ms), full \textbf{567.3 ms} (645.3 ms). & Locks at packet 62 (\textbf{93.9\%} ECDSA avoided): pure \textbf{7 ms} (93.8\% CPU), full \textbf{136.9 ms} (74.0\% CPU). Live 70 pkts: 61$\times$401$\to$9$\times$429 (Singapore 10/10 admin 200). \\
+6. SQL Ledger \& Foundational & [Live Web], [Local], [Lab] & SQL hash chain alone can be edited by a DBA; live delete triggered NULL cascade at \textbf{record 242/251}. & Aborted-tx edit on record 31 caught; live verifier flagged 242 immediately; Merkle batch 209--235 passed 4/4; 409 unit, 131 DB tests, 9/9 fail-closed pass. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 10. EVALUATION & ROADMAP
+% ==============================================================================
+\section{Fairness Evaluation, Initial Findings \& Final-Phase Plan}
+
+\subsection{Evaluation Criteria, Five Fairness Controls, and Metric Formulas}
+Evaluation spans four quantitative axes (Before-vs-After blocking, latency overhead, flood CPU savings, and SIEM accuracy) governed by five fairness controls (Table~\ref{tab:fairness}) and equations (7)--(9):
+
+\begin{table}[htbp]
+\centering
+\caption{Five experimental fairness and honesty controls across all three test tiers.}
+\label{tab:fairness}
+{\footnotesize
+\begin{tabular}{@{}p{3.5cm} p{10.7cm}@{}}
+\toprule
+\textbf{Fairness Control} & \textbf{Concrete Enforcement \& Transparent Disclosure} \\
+\midrule
+1. Identical Stack \& Context & Every paired run executes back-to-back on the same Cloudflare edge node, PostgreSQL instance, and payload size. \\
+2. Repetition \& Percentiles & Lab micro-benchmarks run 30 post-warmup reps (1,000-pkt local ablations: 5 reps) and report $p_{50}, p_{95}, p_{99}$. \\
+3. Live vs. Local Boundary & Explicitly separates external HTTPS live runs from local baselines never disabled on production. \\
+4. Safe Production Isolation & Isolated testbed counters; record 31 edit ran inside an aborted transaction; live HMAC restored after one probe. \\
+5. Full Defect Disclosure & Openly reports all 5 findings: (i) record 242/251 NULL cascade on user delete; (ii) Hong Kong admin probe omitted session token (guard pass only, not 200); (iii) SIEM Macro-F1 = 0.724 on unseen data; (iv) 74.0\% full vs 93.8\% pure CPU savings; (v) OS hardware-counter limits. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{align}
+  \text{ABR} &= \frac{N_{\text{blocked}}}{N_{\text{attack}}}, \qquad \Delta p_{50} = p_{50,\text{treat}} - p_{50,\text{ctrl}}, \qquad p_q = x_{(\lceil q \cdot n \rceil)}, \\
+  \eta_{\text{sig}}(N) &= 1 - \frac{\min(N,\, S+1)}{N}, \qquad \text{Macro-}F_1 = \frac{1}{M}\sum_{i=1}^{M} F_{1,i}, \\
+  \text{Precision} &= \frac{TP}{TP+FP}, \qquad \text{Recall} = \frac{TP}{TP+FN}, \qquad F_1 = \frac{2\cdot\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}}.
+\end{align}
+
+\subsection{Initial Findings, Micro-Benchmarks, and 4-Week Roadmap}
+Live Hong Kong measurements verify ABR = 100\% for both DPoP theft and replay (+0.6 ms median overhead; +13.7 ms Singapore), live HMAC toggle cutting HTTP 200 (253 records) to 4/4 blocked 403, $8 \to 1 \to 0$ BOLA edge-leakage reduction across 45 scenarios, and $O(1)$ flood cut-off from request 62 ($\eta_{\text{sig}}(70)=12.9\%$, $\eta_{\text{sig}}(111)=45.0\%$, $\eta_{\text{sig}}(1000)=93.9\%$). At micro-level (Figure~\ref{fig:bench}), server ES256/EdDSA sign 18.6--23.3$\times$ faster than RS256 and browser WebCrypto ES256 signing takes just 32 $\mu$s ($p_{95}=36\,\mu$s); across 10,200 requests, DPoP adds only 0.39 ms over Bearer. SIEM precision drops from 0.900 on 240 dev events to 0.615 (Macro-F1 = 0.724) on 500 unseen synthetic events. Table~\ref{tab:roadmap} sets our four-week plan to patch the audit delete-cascade bug and finalize NT219.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=11pt, width=12.6cm, height=4.8cm,
+  ylabel={Time ($\mu$s)}, ymin=0, ymax=520,
+  symbolic x coords={HS256, ES256, EdDSA, RS256},
+  xtick=data, nodes near coords, every node near coord/.append style={font=\scriptsize},
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none, font=\scriptsize},
+  ymajorgrids=true, grid style={dashed, black!20}
+]
+  \addplot[fill=black, draw=black] coordinates {(HS256,1.88) (ES256,57.02) (EdDSA,77.44) (RS256,16.10)};
+  \addplot[fill=black!25, draw=black] coordinates {(HS256,1.69) (ES256,20.00) (EdDSA,25.00) (RS256,466.02)};
+  \legend{Verify, Sign}
+\end{axis}
+\end{tikzpicture}
+\caption{Server median ($p_{50}$, $\mu$s) signing and verification times across four algorithms ($n=30$; browser Chromium WebCrypto ES256 sign is 32 $\mu$s).}
+\label{fig:bench}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Four-week final-phase execution roadmap from Proposal to NT219 final defense.}
+\label{tab:roadmap}
+{\footnotesize
+\begin{tabular}{@{}p{1.5cm} p{3.4cm} p{5.8cm} p{3.4cm}@{}}
+\toprule
+\textbf{Phase} & \textbf{Milestone} & \textbf{Concrete Technical Deliverables} & \textbf{Acceptance Criteria} \\
+\midrule
+Week 1 & Audit Fix \& SIEM & Remove delete-to-NULL cascade on audit table, store immutable pseudonymous digest; upgrade SIEM to multi-field correlation. & User delete keeps 100\% hash chain; SIEM F1 $\ge 0.85$. \\
+Week 2 & Admin Re-Test \& Bench & Re-run Hong Kong/Singapore admin-during-lock probes with full session headers; benchmark Envoy, Kong, API Shield. & 100\% admin 200 during lock; 8-criterion matrix. \\
+Week 3 & Proofs \& PQC & Complete CR1--CR4 proofs, FIPS 140-3 HSM custody, WebAuthn MFA \& NIST FIPS 204 (ML-DSA) study. & Proof appendix \& ML-DSA trade-off analysis. \\
+Week 4 & Packaging \& Defense & Package reproducible JSON/Merkle evidence bundle, finalize bilingual report \& rehearse live attack-defense demo. & Complete final report \& 100\% live demo pass. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{thebibliography}{10}
+\bibitem{rfc9449} D. Fett, B. Campbell, J. Bradley, T. Lodderstedt, M. Jones, and D. Waite, \emph{"OAuth 2.0 Demonstrating Proof of Possession (DPoP),"} IETF RFC 9449, Sept. 2023.
+\bibitem{rfc7519} M. Jones, J. Bradley, and N. Sakimura, \emph{"JSON Web Signature (JWS),"} IETF RFC 7515, and \emph{"JSON Web Token (JWT),"} IETF RFC 7519, May 2015.
+\bibitem{rfc8725} Y. Sheffer, D. Hardt, and M. Jones, \emph{"JSON Web Token Best Current Practices,"} IETF BCP 225, RFC 8725, Feb. 2020.
+\bibitem{rfc6962} B. Laurie, A. Langley, and E. Kasper, \emph{"Certificate Transparency,"} IETF RFC 6962, June 2013.
+\bibitem{rfc8705} B. Campbell, J. Bradley, N. Sakimura, and T. Lodderstedt, \emph{"OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens,"} IETF RFC 8705, Feb. 2020.
+\bibitem{rfc8032} S. Josefsson and I. Liusvaara, \emph{"Edwards-Curve Digital Signature Algorithm (EdDSA),"} IETF RFC 8032, Jan. 2017.
+\bibitem{rfc9421} A. Backman, J. Richer, and M. Sporny, \emph{"HTTP Message Signatures,"} IETF RFC 9421; and R. Polli and L. Pardue, \emph{"Digest Fields,"} IETF RFC 9530, Feb. 2024.
+\bibitem{nist800207} S. Rose, O. Borchert, S. Mitchell, and S. Connelly, \emph{"Zero Trust Architecture,"} NIST Special Publication 800-207, Aug. 2020.
+\bibitem{owasp2023} OWASP Foundation, \emph{"OWASP API Security Top 10:2023,"} Open Web Application Security Project, Dec. 2023.
+\bibitem{fips204} NIST, \emph{"Module-Lattice-Based Digital Signature Standard (ML-DSA),"} FIPS PUB 204, Aug. 2024.
+\end{thebibliography}
+
+\end{document}

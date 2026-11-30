@@ -82,6 +82,25 @@ Scoped strictly to the Mode stage and Feed showcase so utility screens stay sere
 - **Mode Foot & Buttons (`.mode-foot-change`, `.suggest-add`, `.feed-news-tag`)**: pill-rounded stickers with `1.5–2px` `--pop-ink` strokes and compact color-shifting offset shadows.
 - **Feed Zine Cards**: tilted street-marker highlight behind `"Bảng tin"` & Mode hero, vibrant pastel `28px` Quote stickers (`4px 4px 0 var(--pop-shadow)`), Polaroid-framed photos (`1.5px solid var(--pop-ink)`), and active `/mode` friend cards combining offset mode shadows with soft halos (`.mode-glow`).
 
+## Graffiti Pop beyond Mode: the landing page and shared pictures (2026-12-01)
+
+The sticker accent also dresses the public landing page (`src/app/landing/landing.css`, `lp-*` classes) and the
+pictures people share (the week's picture, `src/modules/home/presentation/weekPoster.ts`; the share card,
+`src/kernel/shareCard.ts`). Utility screens (settings, `/admin`, the console) stay serene.
+
+- **The G**: the mark of `public/icon.svg` (white G, pale dot, rose gradient `#f472b6`→`#be185d`, corner 128/512),
+  described once in `src/kernel/brand.ts`; `<GMark>` draws it on a page, `drawGMark()` on a canvas. It is the
+  signature: header, footer, the last poster of the landing page, a stamp on a shared picture. One per view of a
+  picture is enough beside the footer mark; never recoloured, never stretched.
+- **Stickers**: `--pop-ink` rim (1.5–2.5px), a rose offset shadow (`3–8px`, no blur), lime or surface fill,
+  `#2b1422` text on lime in both themes.
+- **Marker**: a rose stroke behind the lower part of a few words (`.lp-marker`), never a whole paragraph.
+- **Tilt**: −6° to 8°, only from 1024px up on a page (a phone reads everything straight), and through the
+  `rotate` property so that pop-in animations do not undo it.
+- **Shared picture** (1080×1920, its own colours in both themes): plum `#1d0f17` ground with a dot grid, the
+  chosen photo full-bleed across the top, a strip of rose tape across its foot with the G and "TUẦN QUA CỦA TÔI",
+  the leading number over a marker stroke, up to three more, the G and the address at the foot.
+
 ## Accessibility rules (enforced by `e2e/ui-audit.spec.ts`)
 
 - Text ≥ 12px except elements marked `data-dense` (11px).

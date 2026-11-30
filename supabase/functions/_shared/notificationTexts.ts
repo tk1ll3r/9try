@@ -113,6 +113,8 @@ const patterned: readonly [vietnamese: RegExp, english: string][] = [
   [/^Admin đã trừ (\d+) xu khỏi ví hội thao\.$/s, "The admin took $1 coins from your tournament wallet."],
   [/^Admin đã cộng (\d+) xu vào ví hội thao\.$/s, "The admin added $1 coins to your tournament wallet."],
   [/^Bắt đầu lúc (\d{2}:\d{2})$/, "Starts at $1"],
+  // A season of the 7-day challenge opened for a later day (0123).
+  [/^Thử thách 7 ngày bắt đầu ngày (\d{1,2}\/\d{1,2})$/, "The 7-day challenge starts on $1"],
 ];
 
 /**
@@ -158,8 +160,8 @@ export function localize(text: string, language: Language): string {
   return text;
 }
 
-/** The kinds of notification about a message (0107): their titles are names and their texts are what someone wrote. */
-const chatKinds = new Set(["chat_message", "chat_mention"]);
+/** The kinds of notification about a message (0107, and Kênh chung's since 0120): their texts are what someone wrote. */
+const chatKinds = new Set(["chat_message", "chat_mention", "public_chat"]);
 /** What the database writes in place of a message's words: a photo, a card, a message taken back, a group's photo. */
 const messageStandIns = new Set(["Đã gửi ảnh", "Đã chia sẻ một mục", "Tin nhắn đã thu hồi", "Đã đăng một tấm ảnh"]);
 /** The lines the app itself writes into a group's chat (0100) that carry names. */
@@ -185,7 +187,7 @@ export function localizeFor(text: string, language: Language, category: string |
   // A room opened on a mode is named by the activity's key ("mode:coffee"): its name, in either language.
   if (part === "title") text = text.replace(/mode:[a-z0-9_]+$/, key => localize(key, language));
   if (language === "vi") return text;
-  if (part === "title") return category === "chat_mention" || /^Tin nhắn mới · /.test(text) ? localize(text, language) : personName(text, language);
+  if (part === "title") return category === "chat_mention" || category === "public_chat" || /^Tin nhắn mới · /.test(text) ? localize(text, language) : personName(text, language);
   const whole = appLine(text);
   if (whole !== null) return whole;
   const said = /^(.+?): (.+)$/s.exec(text);

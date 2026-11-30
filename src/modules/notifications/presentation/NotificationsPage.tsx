@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { AlarmClock, AtSign, Flag, Megaphone, Sparkles, Trophy, Bell, CalendarCheck2, CalendarClock, CalendarDays, Camera, Check, Coins, Flower2, Heart, HeartHandshake, MapPin, MessageCircle, MessageSquareText, Gamepad2, Newspaper, Radio, Repeat2, Settings, UserPlus, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import { AlarmClock, AtSign, BellRing, Flag, Megaphone, Sparkles, Trophy, Bell, CalendarCheck2, CalendarClock, CalendarDays, Camera, Check, Coins, Flower2, Heart, HeartHandshake, MapPin, MessageCircle, MessageSquareText, Gamepad2, Newspaper, Radio, Repeat2, Settings, UserPlus, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import { memo, useCallback, useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { errorMessage } from "../../../kernel/errors";
@@ -28,6 +28,7 @@ const kinds: [match: (category: string) => boolean, Icon: LucideIcon, tone: stri
   [c => c.endsWith("_reaction"), Heart, "var(--danger)"],
   [c => c.endsWith("_repost"), Repeat2, "var(--ok)"],
   [c => c === "public_chat", Megaphone, "var(--cta)"],
+  [c => c === "announcement", BellRing, "var(--brand-ink)"],
   [c => c === "weekly_recap", Sparkles, "var(--brand-ink)"],
   [c => c === "challenge", Trophy, "var(--warn)"],
   [c => c === "chat_mention", AtSign, "var(--cta)"],

@@ -1,0 +1,490 @@
+% ==============================================================================
+% Bao cao De xuat Do an Mon hoc (Proposal) - UIT (DHQG-HCM)
+% ==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5,T1]{fontenc}
+\usepackage[vietnamese,english]{babel}
+\usepackage{geometry}
+\geometry{a4paper, top=2.0cm, bottom=2.0cm, left=2.8cm, right=2.0cm}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0.75cm}
+\setlength{\parskip}{3.5pt}
+\renewcommand{\baselinestretch}{1.14}
+
+\newtheorem{theorem}{Định lý}
+\newtheorem{proposition}{Mệnh đề}
+
+\begin{document}
+\selectlanguage{vietnamese}
+
+% ==============================================================================
+% TRANG BIA PROPOSAL TOI GIAN (KHONG KHUNG, CHI GOM THONG TIN COT LOI)
+% ==============================================================================
+\begin{titlepage}
+\centering
+\vspace*{1.6cm}
+{\fontsize{12pt}{15pt}\selectfont\bfseries ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\[0.15cm]
+{\fontsize{12pt}{15pt}\selectfont\bfseries TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN}\\[2.6cm]
+
+{\fontsize{15pt}{18pt}\selectfont\bfseries PROPOSAL}\\[1.2cm]
+
+{\fontsize{15pt}{21pt}\selectfont\bfseries KIẾN TRÚC ĐIỂM THỰC THI CHÍNH SÁCH MẬT MÃ (PEP)\\VÀ GIÁM SÁT AN NINH SIEM TẠI CỔNG ĐÁM MÂY}\\[0.35cm]
+{\fontsize{11pt}{15pt}\selectfont\itshape (Cloud Gateway SIEM and Cryptographic Trust Architecture)}\\[2.4cm]
+
+{\fontsize{10.5pt}{14pt}\selectfont\bfseries SINH VIÊN THỰC HIỆN}\\[0.3cm]
+{\fontsize{11pt}{18pt}\selectfont
+\textbf{Nguyễn Văn Thương} -- MSSV: 25521829\\
+\textbf{Vũ Thị Thu Hường} -- MSSV: 25520671
+}
+
+\vfill
+{\fontsize{10.5pt}{14pt}\selectfont TP. Hồ Chí Minh, tháng 11 năm 2026}
+\vspace{0.6cm}
+\end{titlepage}
+
+% ==============================================================================
+% LOI CAM DOAN VA PHAN CONG DE XUAT
+% ==============================================================================
+\newpage
+\begin{center}
+{\large\bfseries LỜI CAM ĐOAN VÀ PHÂN CÔNG ĐỀ XUẤT}
+\end{center}
+\vspace{0.2cm}
+
+Nhóm sinh viên \textbf{Nguyễn Văn Thương} (MSSV: 25521829) và \textbf{Vũ Thị Thu Hường} (MSSV: 25520671) cam đoan toàn bộ nội dung bản đề xuất đồ án môn học NT219 (Topic 09) là kết quả thiết kế, lập trình và thực nghiệm trung thực của nhóm. Mọi số liệu trích xuất trực tiếp từ biên bản đo tự động trên ứng dụng web vận hành thực tế \textbf{Nền tảng G} (\texttt{https://9try.gnouht.space}), bản dựng cục bộ và phòng thí nghiệm Docker cô lập; mọi lỗi thực tế phát hiện trong quá trình kiểm thử và kế hoạch hoàn thiện đến cuối kỳ đều được báo cáo công khai, khách quan.
+
+\vspace{0.3cm}
+\noindent\textbf{Bảng phân công và tiến độ thực hiện theo chu trình 10 giai đoạn NT219 (trạng thái Proposal).}
+\vspace{0.15cm}
+
+{\footnotesize
+\begin{tabular}{@{}c p{6.8cm} p{3.2cm} c c@{}}
+\toprule
+\textbf{GĐ} & \textbf{Nội dung theo chu trình 10 giai đoạn} & \textbf{Phụ trách} & \textbf{Tỷ lệ} & \textbf{Tiến độ} \\
+\midrule
+1 & Phân tích hệ thống: đặc tả web Nền tảng G \& luồng F0--F6 & Nguyễn Văn Thương & 100\% & Xong PoC \\
+2 & Phân loại tài sản: 8 nhóm tài sản A1--A8 \& mô hình chủ thể & Vũ Thị Thu Hường & 100\% & Xong PoC \\
+3 & Mô hình đe dọa: Dolev-Yao mở rộng \& 9 mối đe dọa T1--T9 & Thương, Hường & 50--50\% & Xong PoC \\
+4 & Yêu cầu an toàn: đặc tả 16 yêu cầu T9-SR-01..16 & Vũ Thị Thu Hường & 100\% & Xong PoC \\
+5 & Kiến trúc giải pháp: đường ống PEP 6 bước \& sổ cái Merkle & Nguyễn Văn Thương & 100\% & Xong PoC \\
+6 & Yêu cầu mật mã học: hình thức hóa tính chất CR1--CR4 & Nguyễn Văn Thương & 100\% & Xong PoC \\
+7 & Cơ chế mật mã: DPoP, ES256/EdDSA, HMAC \& cây Merkle & Thương, Hường & 60--40\% & Xong PoC \\
+8 & Hiện thực hóa: Cổng biên, 8 phân vùng nhớ, RLS \& HMAC thật & Nguyễn Văn Thương & 100\% & Đang vá* \\
+9 & Kiểm thử an ninh: chạy thực nghiệm HTTPS bên ngoài \& đối chứng & Thương, Hường & 50--50\% & Đã chạy thật \\
+10 & Đánh giá: kiểm soát công bằng, biểu đồ Trước--Sau \& lộ trình & Hường, Thương & 50--50\% & Mở rộng* \\
+\bottomrule
+\end{tabular}
+}
+
+\vspace{0.15cm}
+\noindent{\footnotesize\emph{Ghi chú: (*) Toàn bộ cơ chế bảo vệ cốt lõi (gồm xác thực HMAC trực tuyến giữa Cổng và CSDL) đã được kiểm chứng bằng yêu cầu HTTPS từ bên ngoài lên Nền tảng G; giai đoạn cuối kỳ sẽ vá lỗi ràng buộc xóa tài khoản làm lệch chuỗi sổ cái (phát hiện ở bản ghi thứ 242 trên 251), nâng độ chính xác SIEM trên dữ liệu mới ($\ge 0{,}85$) và đối chiếu với các cổng công nghiệp.}}
+
+\vspace{1.0cm}
+\begin{flushright}
+\begin{minipage}{0.58\textwidth}
+\centering
+\emph{TP. Hồ Chí Minh, ngày 25 tháng 11 năm 2026}\\[0.2cm]
+\textbf{ĐẠI DIỆN NHÓM SINH VIÊN THỰC HIỆN}\\[1.3cm]
+\textbf{Nguyễn Văn Thương -- Vũ Thị Thu Hường}
+\end{minipage}
+\end{flushright}
+
+% ==============================================================================
+% TOM TAT DE XUAT (TIENG VIET & TIENG ANH)
+% ==============================================================================
+\newpage
+\begin{center}
+{\large\bfseries TÓM TẮT ĐỀ XUẤT}
+\end{center}
+\noindent
+Đề xuất trình bày thiết kế, nguyên mẫu vận hành thực tế và kết quả đo đối chứng trung thực của \textbf{CryptoTrust Gateway} -- Điểm Thực thi Chính sách Mật mã (PEP) kết hợp giám sát an ninh SIEM bảo vệ \textbf{Nền tảng G} (\texttt{https://9try.gnouht.space}), ứng dụng web cộng tác 17 phân hệ chạy trên Cloudflare Edge và Supabase/PostgreSQL. Bám sát 10 giai đoạn NT219, cổng xử lý bốn nguy cơ cốt lõi: đánh cắp thẻ truy cập (DPoP RFC 9449), leo thang quyền BOLA và gọi vòng thẳng vào CSDL (phân quyền 2 lớp kết hợp chứng thực cổng HMAC-SHA256), làm ngập CPU xác minh chữ ký (đường ống 6 bước khóa sớm IP trước bước mật mã đắt tiền) và sửa sổ cái kiểm toán nội bộ (chuỗi băm SHA-256 gắn lô Merkle RFC 6962 ký bằng khóa nằm ngoài CSDL).
+
+Đợt kiểm thử độc lập 188 yêu cầu HTTPS từ bên ngoài qua cụm biên Hồng Kông kèm phép đối chứng trực tiếp trên CSDL thật của \texttt{https://9try.gnouht.space} (25/11/2026) chứng minh: DPoP giảm tỷ lệ lọt thẻ bị đánh cắp và gửi lại chữ ký từ 12/12 lần thử xuống 0/12 (phụ phí trung vị +0,6 ms; ký tại trình duyệt 32 $\mu$s); tạm tắt xác thực HMAC trên CSDL thật khiến lời gọi vòng có phiên sống đọc được HTTP 200 (253 bản ghi), còn bật lại chặn ngay 4/4 mũi gọi vòng bằng HTTP 403; 8/8 dạng JWT giả bị chặn 401 trực tiếp (bộ kiểm tra đơn giản cục bộ bị vượt 3/9); qua 45 tình huống phân quyền, số ca lọt biên giảm từ $8 \to 1 \to 0$; đợt ngập 70 gói tự khóa từ yêu cầu thứ 62 (đối chứng cục bộ 1.000 gói: tránh 93,9\% phép xác minh chữ ký, giảm 74,0\% CPU toàn đường ống). Kiểm thử trung thực cũng phát hiện một lỗi thật trên lược đồ CSDL: xóa tài khoản thử làm ràng buộc CSDL tự đặt rỗng ô định danh người thực hiện ở bản ghi 242 trên 251 (hệ thống phát hiện ngay, trong khi lô Merkle 209--235 vẫn nguyên vẹn). Giai đoạn cuối kỳ sẽ vá lỗi sổ cái này và nâng độ chính xác SIEM ($\ge 0{,}85$).
+
+\vspace{0.15cm}
+\noindent\textbf{Từ khóa:} Proposal NT219, PEP, DPoP (RFC 9449), Cây Merkle (RFC 6962), Phân quyền hai lớp, SIEM, Nền tảng G.
+
+\vspace{0.5cm}
+\begin{center}
+{\large\bfseries PROPOSAL ABSTRACT}
+\end{center}
+\noindent
+This proposal presents \textbf{CryptoTrust Gateway}, a cryptographic Policy Enforcement Point (PEP) and edge SIEM protecting \textbf{Platform G} (\texttt{https://9try.gnouht.space}), a live 17-module web application on Cloudflare Edge and Supabase/PostgreSQL. Following all ten NT219 stages, it addresses token theft (browser-bound RFC 9449 DPoP), BOLA and direct database bypass (dual-tier authorization plus gateway HMAC-SHA256 attestation), signature-verification floods (a six-stage cost-ordered filter), and insider audit rewriting (a SHA-256 chain sealed into edge-signed RFC 6962 Merkle batches). External HTTPS testing (188 live calls via the Hong Kong edge plus live database ablations on Nov 25, 2026) confirms DPoP cuts theft and replay leakage from 12/12 to 0/12 (+0.6 ms median; 32 $\mu$s browser signing), toggling live HMAC leaks HTTP 200 (253 records) under an active session versus 4/4 blocked 403 when enforced, 8/8 forged JWTs fail 401 live, edge BOLA leakage drops $8 \to 1 \to 0$ across 45 scenarios, and flooding locks at request 62 (93.9\% fewer ECDSA checks, 74.0\% end-to-end CPU saved locally). Live auditing also exposed a real schema defect where deleting a test account triggered a NULL cascade on committed record 242 of 251 (flagged immediately; sealed Merkle batch 209--235 intact). Final-phase work patches this audit schema and raises SIEM precision ($\ge 0.85$).
+
+\vspace{0.15cm}
+\noindent\textbf{Keywords:} NT219 Proposal, PEP, DPoP (RFC 9449), Merkle Ledger (RFC 6962), Dual-Tier Authorization, SIEM, Platform G.
+
+\newpage
+\tableofcontents
+\listoftables
+\listoffigures
+\newpage
+
+% ==============================================================================
+% 1. SYSTEM ANALYSIS
+% ==============================================================================
+\section{Phân tích hệ thống (System Analysis)}
+
+\subsection{Tổng quan trực quan: Nền tảng G là gì và CryptoTrust làm gì?}
+Đề tài hướng tới bảo vệ \textbf{Nền tảng G} (\texttt{https://9try.gnouht.space}) -- ứng dụng web cộng tác 17 phân hệ đang vận hành công khai trên Internet (React PWA chạy trên Cloudflare Workers/Durable Objects và Supabase Auth/PostgreSQL RLS). Nhóm trực tiếp xây dựng cổng kiểm soát mật mã \textbf{CryptoTrust Gateway} đặt chắn giữa trình duyệt và cơ sở dữ liệu nhằm ngăn bốn rủi ro chính: đánh cắp thẻ truy cập, làm ngập CPU xác minh chữ ký, leo thang đặc quyền BOLA hoặc gọi vòng thẳng vào CSDL, và sửa xóa sổ cái kiểm toán từ bên trong. Bảng~\ref{tab:scope} tóm lược phạm vi Proposal và kế hoạch cuối kỳ.
+
+\begin{table}[htbp]
+\centering
+\caption{Tóm lược phạm vi đề xuất -- Nhóm trực tiếp xây dựng gì, trạng thái hiện tại và kế hoạch cuối kỳ.}
+\label{tab:scope}
+{\footnotesize
+\begin{tabular}{@{}p{2.6cm} p{5.4cm} p{3.5cm} p{2.5cm}@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Nhóm thiết kế \& lập trình} & \textbf{Trạng thái Proposal} & \textbf{Bổ sung cuối kỳ} \\
+\midrule
+1. Cổng biên PEP \& Khóa & Đường ống 6 bước, 8 phân vùng bộ nhớ, DPoP (RFC 9449), JWT khóa theo \texttt{kid} (RFC 8725), xoay khóa 360 s. & Đang chạy thật; đạt 24/24 kiểm thử giao thức \& xoay khóa thật. & Tài liệu vận hành \& tải nhiều người dùng. \\
+2. CSDL \& Sổ cái Merkle & Chính sách RLS, thủ tục đặc quyền, HMAC cổng, chuỗi SHA-256 \& lô Merkle RFC 6962 ký ngoài CSDL. & Bật HMAC thật (4/4 gọi vòng 403); Merkle 27 bản ghi đạt; lộ lỗi xóa user bản ghi 242/251; 131 test CSDL. & Vá lỗi xóa user sổ cái \& đánh giá HSM/ML-DSA. \\
+3. SIEM \& Thực nghiệm & 13 luật SIEM chống trùng, giao diện sự cố, vùng thử cô lập \& lab Docker (Keycloak, Envoy/OPA, SPIRE, Vault). & 188 yêu cầu HTTPS đo ngoài (Hồng Kông) + bật/tắt CSDL thật + cục bộ \& lab 30 lượt. & Nâng SIEM ($\ge 0{,}85$) \& so sánh cổng công nghiệp. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Kiến trúc kỹ thuật, bảy luồng F0--F6 và ba môi trường kiểm thử}
+Đề tài tách bạch ba môi trường đo và \textbf{tuyệt đối không đánh tráo số liệu cục bộ thành số liệu web thật}: (1) \textbf{[Web thật Nền tảng G]} (cụm biên Cloudflare Hồng Kông/Singapore + PostgreSQL đám mây) cho 188 yêu cầu HTTPS đo ngoài, bật/tắt HMAC trực tiếp và thử sửa sổ cái trong giao dịch tự hủy; (2) \textbf{[Bản dựng cục bộ]} cho các phép đối chứng không bao giờ tắt trên web thật (tắt bộ lọc chống ngập, dùng bộ JWT yếu), 409 kiểm thử đơn vị và 131 kiểm thử bảo mật CSDL; (3) \textbf{[Phòng lab Docker]} cho đo vi mô 30 lượt và các chuẩn mở rộng (mTLS/SPIFFE, RFC 8705, RFC 9421, SIEM). Hình~\ref{fig:arch} minh họa bốn ranh giới tin cậy (TB-1--TB-4).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw=black, thick, minimum height=0.85cm, align=center, fill=white},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+  \node[box, minimum width=2.7cm] (cli) {\textbf{Trình duyệt Web}\\Nền tảng G (WebCrypto)};
+  \node[box, minimum width=3.5cm, right=0.8cm of cli] (gw) {\textbf{CryptoTrust Gateway}\\PEP 6 bước + 8 phân vùng};
+  \node[box, minimum width=2.9cm, right=0.8cm of gw] (db) {\textbf{PostgreSQL RLS}\\HMAC cổng + Sổ cái};
+  \node[box, minimum width=2.9cm, below=0.6cm of gw] (aud) {\textbf{Kho khóa ngoài CSDL}\\Ký lô Merkle RFC 6962};
+  \node[box, minimum width=2.9cm, below=0.6cm of db] (lab) {\textbf{Phòng lab Docker}\\mTLS, OPA, Vault, SIEM};
+  \draw[arr] (cli) -- node[above]{\tiny TLS + DPoP} (gw);
+  \draw[arr] (gw) -- node[above]{\tiny HMAC + RLS} (db);
+  \draw[arr] (gw) -- (aud);
+  \draw[arr, dashed] (db) -- node[right]{\tiny Đối chứng} (lab);
+\end{tikzpicture}
+\caption{Tổng quan kiến trúc bốn ranh giới tin cậy của CryptoTrust Gateway trên ứng dụng web Nền tảng G và phòng lab đối chứng.}
+\label{fig:arch}
+\end{figure}
+
+% ==============================================================================
+% 2. ASSETS
+% ==============================================================================
+\section{Phân loại tài sản bảo mật (Assets)}
+Hệ thống phân định ba chủ thể hợp lệ -- người dùng phổ thông ($\mathcal{P}_{\text{user}}$), quản trị viên an ninh ($\mathcal{P}_{\text{admin}}$), kiểm toán viên độc lập ngoại tuyến ($\mathcal{P}_{\text{auditor}}$) -- và ba nhóm đối thủ: kẻ tấn công mạng ($\mathcal{A}_{\text{net}}$), tài khoản nội bộ vượt quyền ($\mathcal{A}_{\text{tenant}}$) và quản trị viên CSDL bất hảo ($\mathcal{A}_{\text{db}}$). Tám nhóm tài sản trọng yếu liệt kê trong Bảng~\ref{tab:assets}.
+
+\begin{table}[htbp]
+\centering
+\caption{Danh mục tám nhóm tài sản bảo mật (A1--A8) trên ứng dụng web Nền tảng G.}
+\label{tab:assets}
+{\footnotesize
+\begin{tabular}{@{}l p{3.5cm} p{3.2cm} l p{4.3cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Tài sản bảo mật} & \textbf{Vị trí lưu trữ} & \textbf{Mức độ} & \textbf{Mục tiêu bảo vệ cốt lõi} \\
+\midrule
+A1 & Khóa ký thẻ ($K_{\text{priv,gw}}$) & Kho khóa biên & Tối mật & Không xuất ra JWKS; chỉ ký thẻ quản trị. \\
+A2 & Khóa kiểm toán ($K_{\text{priv,aud}}$) & Kho khóa ngoài CSDL & Tối mật & Tách khỏi SQL; chỉ ký gốc lô Merkle. \\
+A3 & Khóa trình duyệt ($K_{\text{priv,cli}}$) & Bộ nhớ WebCrypto & Tối mật & Không cho trích xuất; ký bằng chứng DPoP. \\
+A4 & Bí mật HMAC cổng ($K_{\text{att}}$) & Cổng biên \& cấu hình CSDL & Tối mật & Tạo thẻ HMAC ngăn gọi vòng thẳng CSDL. \\
+A5 & Thẻ quản trị ($AT_{\text{DPoP}}$) & Bộ nhớ phiên trình duyệt & Cao & Hạn $\le 300$ s, gắn \texttt{cnf.jkt} \& phiên sống. \\
+A6 & Sổ cái \& lô Merkle & Bảng nhật ký SQL \& gốc ký & Toàn vẹn & Chỉ nối thêm; không chứa bí mật; kiểm ngoại tuyến. \\
+A7 & Vai trò \& dữ liệu người dùng & PostgreSQL Nền tảng G & Cao & Cô lập bằng chính sách RLS \& thủ tục đặc quyền. \\
+A8 & CPU tại cổng biên & Cloudflare Worker & Khả dụng & Không cạn kiệt khi bị làm ngập chữ ký giả. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 3. THREAT MODEL
+% ==============================================================================
+\section{Mô hình đe dọa (Threat Model)}
+Đề tài áp dụng mô hình Dolev-Yao mở rộng với giả định xâm nhập một phần: $\mathcal{A}_{\text{net}}$ có thể trộm thẻ, giả JWT hoặc gửi ngập; $\mathcal{A}_{\text{tenant}}$ dùng tài khoản thường cố vượt quyền hoặc gọi thẳng CSDL; $\mathcal{A}_{\text{db}}$ sửa bảng nhật ký SQL nhưng không nắm khóa kiểm toán $K_{\text{priv,aud}}$. Chín mối đe dọa trọng tâm được tóm tắt tại Bảng~\ref{tab:threats}.
+
+\begin{table}[htbp]
+\centering
+\caption{Chín mối đe dọa chính (T1--T9) theo STRIDE, OWASP/ATT\&CK và cơ chế phòng vệ.}
+\label{tab:threats}
+{\footnotesize
+\begin{tabular}{@{}l p{3.8cm} c p{1.7cm} p{1.8cm} p{4.2cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Kịch bản đe dọa} & \textbf{Tác nhân} & \textbf{STRIDE} & \textbf{Chuẩn} & \textbf{Cơ chế phòng vệ} \\
+\midrule
+T1 & Đánh cắp thẻ \& phát lại DPoP & $\mathcal{A}_{\text{net}}$ & Giả mạo & T1550, API2 & DPoP (\texttt{cnf.jkt}, \texttt{ath}), hạn 60 s, chặn \texttt{jti}. \\
+T2 & Giả chữ ký \& đổi thuật toán JWT & $\mathcal{A}_{\text{net}}$ & Sửa đổi & API2, API8 & Khóa thuật toán theo \texttt{kid} (RFC 8725). \\
+T3 & Dùng phiên đã thu hồi & $\mathcal{A}_{\text{net}}$ & Leo thang & T1550.001 & Kiểm tra phiên sống trên mọi lệnh quản trị. \\
+T4 & Leo thang đối tượng (BOLA) & $\mathcal{A}_{\text{tenant}}$ & Lộ dữ liệu & API1, API5 & Phân quyền 2 lớp (RBAC/ABAC/ReBAC + RLS). \\
+T5 & Rà quét API \& giả nguồn CORS & $\mathcal{A}_{\text{net}}$ & Lộ dữ liệu & T1595, API9 & Danh sách tên miền chặt chẽ, lỗi 404/403 gọn. \\
+T6 & Gọi vòng cổng thẳng vào CSDL & $\mathcal{A}_{\text{tenant}}$ & Leo thang & API5 & RLS kết hợp chứng thực cổng HMAC-SHA256. \\
+T7 & Dùng thẻ từ khóa đã thu hồi & $\mathcal{A}_{\text{net}}$ & Giả mạo & T1550.001 & Xoay khóa gối đầu 360 s \& thu hồi khẩn cấp. \\
+T8 & Làm ngập CPU chữ ký giả & $\mathcal{A}_{\text{net}}$ & Từ chối DV & T1499, API4 & Bước chống ngập khóa IP 429 trước xác minh. \\
+T9 & Sửa hoặc viết lại sổ cái SQL & $\mathcal{A}_{\text{db}}$ & Sửa đổi & T1562.008 & Chuỗi SHA-256 + lô Merkle RFC 6962 ký biên. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 4. SECURITY REQUIREMENTS
+% ==============================================================================
+\section{Yêu cầu an toàn thông tin (Security Requirements)}
+Mười sáu yêu cầu an toàn thông tin định lượng (Bảng~\ref{tab:reqs}) xác định ranh giới nghiệm thu trực tiếp cho Mục 9 và Mục 10.
+
+\begin{table}[htbp]
+\centering
+\caption{Đặc tả 16 yêu cầu an toàn thông tin (T9-SR-01 đến T9-SR-16) và tiêu chí nghiệm thu.}
+\label{tab:reqs}
+{\footnotesize
+\begin{tabular}{@{}l p{3.5cm} l p{7.3cm}@{}}
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu an toàn} & \textbf{Đe dọa} & \textbf{Tiêu chí nghiệm thu định lượng} \\
+\midrule
+T9-SR-01 & Kênh TLS \& cô lập quản trị & T3, T5 & TLS 1.3; CORS lạ trả 403; tài khoản thường xin thẻ quản trị nhận 403. \\
+T9-SR-02 & Khóa thuật toán theo \texttt{kid} & T2 & Chỉ nhận ES256/EdDSA khớp \texttt{kid}; chặn 401 thẻ không ký hoặc HS256. \\
+T9-SR-03 & PKCE \& thu hồi phiên tức thì & T3 & PKCE S256 (lab); hạn thẻ $\le 300$ s; phiên thu hồi nhận 403 ngay. \\
+T9-SR-04 & Ràng buộc người gửi & T1 & DPoP (web thật) \& RFC 8705 (lab) chặn 100\% thẻ trộm hoặc gửi lại (401). \\
+T9-SR-05 & Định danh dịch vụ nội bộ & T3 & Chỉ nhận chứng chỉ mTLS/SPIFFE còn hiệu lực (lab). \\
+T9-SR-06 & Phân quyền hai lớp & T4 & Hậu phương chặn 403 kể cả khi biên bật RBAC thô (0/45 tình huống sai). \\
+T9-SR-07 & Toàn vẹn thông điệp HTTP & T2 & RFC 9421 + RFC 9530 phát hiện 12/12 gói HTTP bị sửa (lab). \\
+T9-SR-08 & Xoay khóa không gián đoạn & T7 & Gối đầu 360 s; JWKS không lộ bí mật; thu hồi sớm chặn 401; cấm thu khóa chính (409). \\
+T9-SR-09 & Chống thao túng nhật ký & T9 & Phát hiện 7/7 dạng sửa sổ cái; đo minh bạch Precision/Recall/F1 của SIEM. \\
+T9-SR-10 & Không rò bí mật vào nhật ký & T1, T5 & Chỉ lưu mã sự kiện, băm và lý do; không lưu JWT hoặc khóa thô. \\
+T9-SR-11 & Chặn sớm \& đóng an toàn & T8 & Chặn 429 sau 60 lỗi (0 phép ký); dịch vụ chính sách lỗi phải đóng 403/503. \\
+T9-SR-12 & Phản ứng sự cố có kiểm soát & T8 & Khóa/mở khóa IP ghi sổ cái trước; ngăn quản trị tự khóa mình (409). \\
+T9-SR-13 & Quản trị tài khoản an toàn & T4 & Bắt buộc lý do 3--300 ký tự (400); cấm tự hạ quyền hoặc tự khóa (403). \\
+T9-SR-14 & Lô Merkle ký khóa biên & T9 & Kiểm toán viên ngoại tuyến xác minh 4/4 tiêu chí bằng khóa công khai. \\
+T9-SR-15 & Chống gọi vòng qua cổng & T6 & CSDL chặn 403 khi thiếu/sai/hết hạn thẻ HMAC cổng (đã bật thật). \\
+T9-SR-16 & SIEM quét chống trùng lặp & T1--T9 & 13 luật SIEM tạo đúng 1 cảnh báo theo cửa sổ thời gian (0 trùng lặp). \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 5. SECURITY SOLUTION ARCHITECTURE
+% ==============================================================================
+\section{Kiến trúc giải pháp bảo mật (Security Solution Architecture)}
+CryptoTrust Gateway kết hợp đường ống thực thi chính sách 6 bước sắp xếp theo chi phí tăng dần (Hình~\ref{fig:pep}) và sổ cái kiểm toán tách biệt khóa ký khỏi CSDL.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stage/.style={draw=black, thick, minimum width=1.95cm, minimum height=0.85cm, align=center, fill=white},
+  arr/.style={-{Stealth[length=1.8mm]}, thick}
+]
+  \node[stage] (s1) {1. Nguồn gốc\\{\tiny CORS 403}};
+  \node[stage, right=0.28cm of s1] (s2) {2. Chống ngập\\{\tiny Khóa 429}};
+  \node[stage, right=0.28cm of s2] (s3) {3. Kiểm JWT\\{\tiny Khóa \texttt{kid} 401}};
+  \node[stage, right=0.28cm of s3] (s4) {4. Bằng DPoP\\{\tiny 7 đk + \texttt{jti}}};
+  \node[stage, right=0.28cm of s4] (s5) {5. Phân quyền\\{\tiny ReBAC 403}};
+  \node[stage, right=0.28cm of s5] (s6) {6. CSDL + Log\\{\tiny HMAC + RLS}};
+  \draw[arr] (s1)--(s2); \draw[arr] (s2)--(s3); \draw[arr] (s3)--(s4);
+  \draw[arr] (s4)--(s5); \draw[arr] (s5)--(s6);
+\end{tikzpicture}
+\caption{Đường ống kiểm duyệt chính sách 6 bước theo chi phí tăng dần (từ lọc rẻ trước đến xác minh đắt sau).}
+\label{fig:pep}
+\end{figure}
+
+\begin{theorem}[Chặn trên hằng số cho chi phí chữ ký khi bị làm ngập từ một nguồn]
+Xét $N$ yêu cầu giả mạo trong cửa sổ 60 s với ngưỡng vi phạm $S = 60$ và chi phí một phép xác minh là $c_{\text{sig}}$. Trong khi cổng thông thường tiêu tốn chi phí tuyến tính $C_{\text{naive}}(N) = \Theta(N)$, bước chống ngập kích hoạt khóa lũy tiến $T_{\text{block}}(k) = \min(60 \cdot 2^{k-1}, 900)$ s và loại bỏ toàn bộ yêu cầu từ thứ $S+2$ trở đi với 0 phép xác minh chữ ký:
+\begin{equation}
+  C_{\text{sig,PEP}}(N) \le (S + 1) \cdot c_{\text{sig}} = O(1) \qquad (\forall N > S + 1).
+\end{equation}
+\end{theorem}
+
+% ==============================================================================
+% 6-7. CRYPTOGRAPHIC REQUIREMENTS & MECHANISMS
+% ==============================================================================
+\section{Yêu cầu mật mã học (Cryptographic Requirements)}
+Bốn tính chất hình thức làm nền cho Mục 7 gồm: \textbf{(CR1)} kháng tiền ảnh ($\le 2^{-256}$) và va chạm ($\le 2^{-128}$) của SHA-256; \textbf{(CR2)} bất khả giả mạo EUF-CMA của ES256/EdDSA; \textbf{(CR3)} kháng phát lại tuyệt đối theo mã \texttt{jti} và cửa sổ thời gian; \textbf{(CR4)} tách biệt hoàn toàn miền khóa và loại tài liệu giữa thẻ truy cập, bằng chứng DPoP, lô Merkle và bí mật HMAC cổng:
+\begin{equation}
+  \mathbf{Adv}_{\Sigma}^{\text{EUF-CMA}}(\mathcal{A}) = \Pr\left[\text{Verify}(pk, m^*, \sigma^*) = 1 \land m^* \notin \mathcal{Q}\right] \le \text{negl}(\lambda),
+\end{equation}
+\begin{equation}
+  \Pr\left[\text{Accept}(\pi, t_{\text{now}}) = 1 \mid jti \in \mathcal{M}_{\text{seen}} \lor t_{\text{now}} - iat > 60\text{ s} \lor iat - t_{\text{now}} > 30\text{ s}\right] = 0.
+\end{equation}
+
+\begin{proposition}[Phác thảo quy giảm an toàn cho ràng buộc DPoP và niêm phong Merkle]
+Giả sử kẻ tấn công thời gian đa thức $\mathcal{A}$ trộm được thẻ $AT$ nhưng không sở hữu khóa trình duyệt $K_{\text{priv,cli}}$ và khóa kiểm toán $K_{\text{priv,aud}}$. Để giả mạo yêu cầu DPoP mới $(m^*, u^*, AT, \pi^*)$ hoặc sửa bản ghi trong lô Merkle mà kiểm toán ngoại tuyến vẫn chấp nhận, $\mathcal{A}$ buộc phải phá CR2, phá CR1 hoặc vượt bộ nhớ đơn dùng \texttt{jti} (xác suất 0 theo CR3):
+\begin{equation}
+  \mathbf{Adv}_{\text{CT}}^{\text{forge}}(\mathcal{A}) \le \mathbf{Adv}_{\Sigma}^{\text{EUF-CMA}}(\mathcal{B}_1) + \mathbf{Adv}_{\text{SHA-256}}^{\text{CR}}(\mathcal{B}_2) \le \text{negl}(\lambda).
+\end{equation}
+\end{proposition}
+
+\section{Cơ chế và giao thức mật mã (Cryptographic Mechanisms)}
+Hệ thống triển khai hai trụ cột mật mã: (a) ràng buộc trình duyệt DPoP (RFC 9449) kết hợp khóa thuật toán theo \texttt{kid} (RFC 8725), xoay khóa gối đầu 360 s và thẻ xác thực cổng HMAC-SHA256; (b) sổ cái hai tầng gồm chuỗi SHA-256 trong PostgreSQL gắn với các lô cây Merkle RFC 6962 \S2.1 ký bằng khóa đặt ngoài CSDL. Bằng chứng DPoP $\pi$ chỉ được chấp nhận khi thỏa đồng thời bảy điều kiện (5), và mỗi lời gọi quản trị tới CSDL phải kèm thẻ HMAC 60 s trong (6):
+\begin{equation}
+  \text{Accept}_{\text{DPoP}}(m, u, AT, \pi, t) = 1 \iff
+  \begin{cases}
+    \pi.\text{typ} = \text{dpop+jwt} \land \pi.\text{alg} = \text{ES256} \land \text{d} \notin JWK_{\text{cli}} \\
+    \text{VerifySig}(JWK_{\text{cli}}, \pi) = 1 \\
+    \text{Thumbprint}_{\text{SHA-256}}(JWK_{\text{cli}}) = AT.\text{cnf.jkt} \\
+    \pi.\text{ath} = \text{Base64URL}(\text{SHA-256}(AT)) \\
+    \pi.\text{htm} = m \land \text{Norm}(\pi.\text{htu}) = \text{Norm}(u) \\
+    -30\text{ s} \le t - \pi.\text{iat} \le 60\text{ s} \land \pi.\text{jti} \notin \mathcal{M}_{\text{seen}}
+  \end{cases}
+\end{equation}
+\begin{equation}
+  \tau_{\text{gw}} = \text{v1}.t.\text{Hex}\Big(\text{HMAC-SHA256}\big(K_{\text{att}},\; \text{v1}.t.\text{sub}.\text{op}\big)\Big).
+\end{equation}
+
+% ==============================================================================
+% 8. IMPLEMENTATION
+% ==============================================================================
+\section{Hiện thực hóa hệ thống trên Nền tảng G (Implementation)}
+Nguyên mẫu đã triển khai trực tiếp trên tầng biên của Nền tảng G (Cloudflare Worker, 8 phân vùng bộ nhớ Durable Objects phân tải theo hàm băm, kho khóa biên tách biệt và chính sách RLS PostgreSQL), với bộ đếm lỗi vùng thử nghiệm cô lập hoàn toàn khỏi luồng quản trị. Sáu khối mô-đun được tổng hợp trong Bảng~\ref{tab:impl}. Quá trình đo thật cũng phát hiện một lỗi thiết kế lược đồ CSDL thật: thao tác xóa tài khoản thử làm ràng buộc CSDL tự đặt rỗng ô định danh người thực hiện ở bản ghi lịch sử thứ 242 trên 251, khiến phép kiểm tra chuỗi lập tức báo lệch mã băm (trong khi các liên kết 1--241 và lô Merkle 209--235 vẫn nguyên vẹn).
+
+\begin{table}[htbp]
+\centering
+\caption{Sáu khối mô-đun phần mềm hiện thực CryptoTrust Gateway trên ứng dụng web Nền tảng G.}
+\label{tab:impl}
+{\footnotesize
+\begin{tabular}{@{}p{3.1cm} p{2.6cm} p{6.2cm} p{2.1cm}@{}}
+\toprule
+\textbf{Khối mô-đun} & \textbf{Tầng triển khai} & \textbf{Chức năng thực thi chính} & \textbf{Đáp ứng} \\
+\midrule
+Điều phối PEP & Cổng biên Worker & Đường ống 6 bước, dấu vết quyết định, lọc CORS. & SR-01, 11 \\
+Chống ngập \& phát lại & 8 phân vùng nhớ & Giới hạn tốc độ, tự khóa IP sau 60 lỗi, lưu vết \texttt{jti}. & SR-04, 11, 12 \\
+Thẻ bài \& kho khóa & Cổng \& Kho khóa & JWT khóa theo \texttt{kid}, DPoP 7 đk, xoay 360 s \& thu sớm. & SR-02, 03, 08 \\
+Phân quyền \& CSDL & Cổng \& SQL & RBAC/ABAC/ReBAC, HMAC cổng, phiên sống, RLS. & SR-06, 13, 15 \\
+Sổ cái Merkle & Cổng \& SQL & Chuỗi SHA-256 tuần tự, lô RFC 6962 ký biên. & SR-09, 10, 14 \\
+Giám sát SIEM & Sự kiện \& SQL & Quét 13 luật chống trùng lặp, đóng có lý do. & SR-10, 16 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 9. SECURITY TESTING
+% ==============================================================================
+\section{Kiểm thử an ninh thực nghiệm Trước -- Sau (Security Testing)}
+Ngày 25/11/2026 nhóm đã thực hiện đợt kiểm thử độc lập 188 yêu cầu HTTPS từ bên ngoài gửi trực tiếp tới \texttt{https://9try.gnouht.space} (qua cụm biên Hồng Kông, kèm bật/tắt HMAC trực tiếp trên CSDL và thử sửa bản ghi 31 trong giao dịch tự hủy, bổ sung cho đợt đo Singapore), song song với [Bản dựng cục bộ] (409 bài kiểm thử đơn vị, 131 bài kiểm thử CSDL) và [Phòng lab Docker]. Nhóm \emph{tuyệt đối không tắt bộ lọc chống ngập hay cài bộ JWT yếu trên web đang chạy}. Bảng~\ref{tab:beforeafter} đối chiếu toàn diện Trước và Sau CryptoTrust trên sáu nhóm tấn công.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp đối chứng thực nghiệm Trước và Sau CryptoTrust trên sáu nhóm tấn công (dữ liệu thật 25/11/2026).}
+\label{tab:beforeafter}
+{\footnotesize
+\begin{tabular}{@{}p{2.3cm} p{2.1cm} p{4.4cm} p{5.3cm}@{}}
+\toprule
+\textbf{Nhóm tấn công} & \textbf{Môi trường} & \textbf{TRƯỚC CryptoTrust} & \textbf{SAU CryptoTrust (\texttt{9try.gnouht.space})} \\
+\midrule
+1. Biên ngoài \& tài khoản thường & [Web thật: Hồng Kông/Singapore] & Chưa tách chặt nguồn gốc CORS, tài khoản thường \& API trực tiếp CSDL. & 8 phép đo biên đạt (JWKS 200 không lộ bí mật, quản trị chưa đăng nhập 401, CORS 204/403, gọi CSDL ẩn danh 401); 3/3 vượt quyền thường bị chặn 403. \\
+2. Trộm thẻ \& phát lại DPoP & [Web thật: Hồng Kông] \& [Lab] & Thẻ thường cho phép kẻ trộm đi qua \textbf{12/12 lần thử} HTTP 200 ($p_{50}=204{,}8$ ms). & DPoP chặn \textbf{12/12 lần} không kèm chữ ký + sai khóa 401; 12 cặp phát lại: 12$\times$200 ($205{,}4$ ms, $+0{,}6$ ms) $\to$ \textbf{12/12 chặn 401}; đạt 24/24 giao thức \& 120/120 lab. \\
+3. Giả JWT \& sửa HTTP & Trước: Cục bộ*; Sau: Web/Lab & *Không cài bộ yếu lên web thật. Bộ đơn giản cục bộ bị vượt \textbf{3/9 biến thể} (\texttt{none}, HS256, sai loại). & Web thật chặn \textbf{8/8 dạng JWT giả} bằng 401 ($p_{50}=108{,}6$ ms); cục bộ chặn \textbf{9/9}; lab RFC 9421 bắt \textbf{12/12 gói bị sửa}. \\
+4. BOLA \& gọi vòng CSDL & [Web thật: Hồng Kông] (Đảo DB thật) & RBAC biên lọt \textbf{8/15 tình huống}. Tắt HMAC thật: có phiên sống trả \textbf{HTTP 200} ($220{,}8$ ms, 253 bản ghi). & \textbf{45 tình huống phân quyền}: đúng \textbf{45/45} (lọt biên $8\to 1\to 0$); 4/4 chống tự hạ quyền. Bật lại HMAC chặn \textbf{4/4 gọi vòng 403} ($141{,}3$--$204{,}9$ ms). \\
+5. Làm ngập chữ ký CPU & Trước: Cục bộ*; Sau: Web/Cục bộ & *Không tắt chống ngập trên web thật. 5$\times$1.000 gói: thuần \textbf{122 ms} (CPU 132,8 ms), toàn ống \textbf{567,3 ms} (645,3 ms). & Khóa từ gói 62 (tránh \textbf{93,9\%} ECDSA): thuần \textbf{7 ms} (93,8\% CPU), toàn ống \textbf{136,9 ms} (74,0\% CPU). Web 70 gói: 61$\times$401$\to$9$\times$429 (Singapore 10/10 quản trị 200). \\
+6. Sửa sổ cái \& kiểm thử nền & [Web thật], [Cục bộ], [Lab] & Chuỗi SQL dễ bị DBA sửa; đo thật lộ lỗi xóa tài khoản làm đặt rỗng ô định danh ở \textbf{bản ghi 242/251}. & Sửa bản ghi 31 trong tx hủy bị bắt ngay; chuỗi thật cảnh báo ngay bản ghi 242; lô Merkle 209--235 đạt 4/4; 409 unit, 131 test CSDL, 9/9 đóng an toàn đạt. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% 10. EVALUATION & ROADMAP
+% ==============================================================================
+\section{Đánh giá công bằng, kết quả đo \& lộ trình cuối kỳ (Evaluation)}
+
+\subsection{Tiêu chí đánh giá, năm nguyên tắc công bằng và công thức tính toán}
+Hệ thống được đánh giá theo bốn trục tiêu chí (hiệu quả chặn Trước--Sau, phụ phí thời gian mật mã, mức tiết kiệm CPU khi ngập và độ chính xác SIEM) dưới năm nguyên tắc công bằng (Bảng~\ref{tab:fairness}) và bộ công thức (7)--(9):
+
+\begin{table}[htbp]
+\centering
+\caption{Năm nguyên tắc bảo đảm tính công bằng và minh bạch thực nghiệm.}
+\label{tab:fairness}
+{\footnotesize
+\begin{tabular}{@{}p{3.5cm} p{10.7cm}@{}}
+\toprule
+\textbf{Nguyên tắc công bằng} & \textbf{Cách áp dụng thực tế và công khai giới hạn trong Proposal} \\
+\midrule
+1. Cùng hạ tầng \& điều kiện & Mọi cặp đo Trước--Sau chạy nối tiếp trên cùng cụm biên Cloudflare, cùng CSDL và cùng kích thước gói tin. \\
+2. Lặp thống kê \& phân vị & Đo phòng lab lặp 30 lượt (đối chứng chống ngập 1.000 gói lặp 5 lượt); báo cáo phân vị $p_{50}, p_{95}, p_{99}$. \\
+3. Tách Web thật \& Cục bộ & Gắn nhãn rõ số đo HTTPS trên web thật so với mốc nền cục bộ cho các cơ chế không được tắt trên web thật. \\
+4. Cô lập an toàn khi đo & Tách bộ đếm vùng thử khỏi quản trị; sửa bản ghi 31 trong giao dịch tự hủy; bật lại HMAC ngay sau 1 phép thử. \\
+5. Không che giấu lỗi thật & Công khai đủ 5 giới hạn: (i) đứt chuỗi bản ghi 242/251 do ràng buộc xóa tài khoản; (ii) lời gọi quản trị đợt Hồng Kông thiếu mã phiên nên chưa hoàn tất 200; (iii) SIEM F1 = 0,724 trên dữ liệu mới; (iv) CPU toàn ống 74,0\% vs thuần 93,8\%; (v) giới hạn đọc bộ đếm phần cứng CPU của hệ điều hành. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{align}
+  \text{ABR} &= \frac{N_{\text{blocked}}}{N_{\text{attack}}}, \qquad \Delta p_{50} = p_{50,\text{treat}} - p_{50,\text{ctrl}}, \qquad p_q = x_{(\lceil q \cdot n \rceil)}, \\
+  \eta_{\text{sig}}(N) &= 1 - \frac{\min(N,\, S+1)}{N}, \qquad \text{Macro-}F_1 = \frac{1}{M}\sum_{i=1}^{M} F_{1,i}, \\
+  \text{Precision} &= \frac{TP}{TP+FP}, \qquad \text{Recall} = \frac{TP}{TP+FN}, \qquad F_1 = \frac{2\cdot\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}}.
+\end{align}
+
+\subsection{Kết quả định lượng bước đầu và đo vi mô}
+Trên web thật (25/11/2026), DPoP đạt $\text{ABR}=100\%$ trên cả 12 lần thử trộm thẻ lẫn 12 lần gửi lại chữ ký với $\Delta p_{50}=+0{,}6$ ms tại Hồng Kông (+13,7 ms tại Singapore); bật/tắt HMAC thật khẳng định chênh lệch HTTP 200 (253 bản ghi) so với 4/4 chặn HTTP 403; 45 tình huống phân quyền kéo số ca lọt biên từ $8 \to 1 \to 0$; và làm ngập tự khóa từ gói thứ 62 ($\eta_{\text{sig}}(70)=12{,}9\%$, $\eta_{\text{sig}}(111)=45{,}0\%$, $\eta_{\text{sig}}(1000)=93{,}9\%$). Ở mức vi mô (Hình~\ref{fig:bench}), ký ES256/EdDSA nhanh hơn RS256 18,6--23,3 lần trên máy chủ và ký ES256 trên trình duyệt Chromium chỉ tốn 32 $\mu$s ($p_{95}=36\,\mu$s); thử nghiệm 10.200 yêu cầu cho thấy DPoP chỉ thêm 0,39 ms so với thẻ thường. SIEM đạt Precision 0,900 trên 240 sự kiện phát triển và 0,615 (Macro-F1 = 0,724) trên 500 sự kiện tổng hợp chưa từng thấy.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=11pt, width=12.6cm, height=4.8cm,
+  ylabel={Thời gian ($\mu$s)}, ymin=0, ymax=520,
+  symbolic x coords={HS256, ES256, EdDSA, RS256},
+  xtick=data, nodes near coords, every node near coord/.append style={font=\scriptsize},
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none, font=\scriptsize},
+  ymajorgrids=true, grid style={dashed, black!20}
+]
+  \addplot[fill=black, draw=black] coordinates {(HS256,1.88) (ES256,57.02) (EdDSA,77.44) (RS256,16.10)};
+  \addplot[fill=black!25, draw=black] coordinates {(HS256,1.69) (ES256,20.00) (EdDSA,25.00) (RS256,466.02)};
+  \legend{Xác minh (Verify), Ký số (Sign)}
+\end{axis}
+\end{tikzpicture}
+\caption{Thời gian trung vị ($p_{50}$, $\mu$s) của bốn thuật toán ký/xác minh trên máy chủ ($n=30$; ký ES256 tại trình duyệt Chromium chỉ 32 $\mu$s).}
+\label{fig:bench}
+\end{figure}
+
+\subsection{Lộ trình hoàn thiện 4 tuần đến báo cáo cuối kỳ}
+Bảng~\ref{tab:roadmap} xác lập lộ trình 4 tuần nhằm vá triệt để lỗi xóa tài khoản trên bảng sổ cái kiểm toán và nâng cấp độ chính xác SIEM cho bản cuối kỳ.
+
+\begin{table}[htbp]
+\centering
+\caption{Lộ trình thực hiện 4 tuần từ bản Proposal đến nghiệm thu báo cáo cuối kỳ NT219.}
+\label{tab:roadmap}
+{\footnotesize
+\begin{tabular}{@{}p{1.5cm} p{3.4cm} p{5.8cm} p{3.4cm}@{}}
+\toprule
+\textbf{Giai đoạn} & \textbf{Hạng mục} & \textbf{Công việc kỹ thuật chi tiết} & \textbf{Tiêu chí nghiệm thu} \\
+\midrule
+Tuần 1 & Vá lỗi sổ cái \& SIEM & Bỏ ràng buộc tự đặt rỗng khi xóa tài khoản, lưu mã băm ẩn danh bất biến; nâng luật SIEM đa trường. & Xóa tài khoản không đứt chuỗi; SIEM F1 $\ge 0{,}85$. \\
+Tuần 2 & Đo quản trị \& đối chiếu & Bổ sung mã phiên đầy đủ cho bài đo quản trị khi khóa tải; so sánh Envoy, Kong, API Shield. & 100\% quản trị 200 khi khóa; bảng 8 tiêu chí. \\
+Tuần 3 & Chứng minh \& PQC & Hoàn thiện chứng minh CR1--CR4, lưu khóa HSM FIPS 140-3, WebAuthn \& hậu lượng tử ML-DSA. & Phụ lục chứng minh \& đánh đổi ML-DSA. \\
+Tuần 4 & Đóng gói \& bảo vệ & Đóng gói minh chứng tái lập, báo cáo cuối kỳ song ngữ \& diễn tập tấn công--phòng thủ trực tiếp. & Báo cáo cuối kỳ \& demo đạt 100\%. \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+% ==============================================================================
+% TAI LIEU THAM KHAO
+% ==============================================================================
+\begin{thebibliography}{10}
+\bibitem{rfc9449} D. Fett, B. Campbell, J. Bradley, T. Lodderstedt, M. Jones, and D. Waite, \emph{"OAuth 2.0 Demonstrating Proof of Possession (DPoP),"} IETF RFC 9449, Sept. 2023.
+\bibitem{rfc7519} M. Jones, J. Bradley, and N. Sakimura, \emph{"JSON Web Signature (JWS),"} IETF RFC 7515, and \emph{"JSON Web Token (JWT),"} IETF RFC 7519, May 2015.
+\bibitem{rfc8725} Y. Sheffer, D. Hardt, and M. Jones, \emph{"JSON Web Token Best Current Practices,"} IETF BCP 225, RFC 8725, Feb. 2020.
+\bibitem{rfc6962} B. Laurie, A. Langley, and E. Kasper, \emph{"Certificate Transparency,"} IETF RFC 6962, June 2013.
+\bibitem{rfc8705} B. Campbell, J. Bradley, N. Sakimura, and T. Lodderstedt, \emph{"OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens,"} IETF RFC 8705, Feb. 2020.
+\bibitem{rfc8032} S. Josefsson and I. Liusvaara, \emph{"Edwards-Curve Digital Signature Algorithm (EdDSA),"} IETF RFC 8032, Jan. 2017.
+\bibitem{rfc9421} A. Backman, J. Richer, and M. Sporny, \emph{"HTTP Message Signatures,"} IETF RFC 9421; and R. Polli and L. Pardue, \emph{"Digest Fields,"} IETF RFC 9530, Feb. 2024.
+\bibitem{nist800207} S. Rose, O. Borchert, S. Mitchell, and S. Connelly, \emph{"Zero Trust Architecture,"} NIST Special Publication 800-207, Aug. 2020.
+\bibitem{owasp2023} OWASP Foundation, \emph{"OWASP API Security Top 10:2023,"} Open Web Application Security Project, Dec. 2023.
+\bibitem{fips204} NIST, \emph{"Module-Lattice-Based Digital Signature Standard (ML-DSA),"} FIPS PUB 204, Aug. 2024.
+\end{thebibliography}
+
+\end{document}
