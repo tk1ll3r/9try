@@ -1,15 +1,17 @@
 # Deploy Gnouht Together
 
-## Prepared 2026-12-01 (not released): /admin operations and analytics (0124)
+## Released 2026-12-01 (prepared the same day): /admin operations and analytics (0124)
 
-The cloud is at 0123. In this order:
+Released by Claude at the owner's request ("deploy cho mình nhé"): the dry run listed only 0124, `db push` applied it (cloud now 0124); `admin-delete-account` deployed; `npm run deploy` → worker version `3d1e8e83-d620-4cb7-9156-88361c215e33`, live entry `index-B-i1DvIb.js` = `dist/index.html`. Read back: `/`, `/admin`, `/privacy`, `/terms` 200; anonymous `admin_dashboard`, `admin_analytics`, `admin_cohorts` refused (42501); `admin-delete-account` without a token 401. Step 4's signed-in checks are the owner's.
+
+The steps were:
 
 1. `npx --no-install supabase@2.119.0 db push --dry-run` must list **0124 only**; then `db push`.
 2. `npx --no-install supabase@2.119.0 functions deploy admin-delete-account` (new; checks the caller's token, as `delete-account`).
 3. `npm run deploy`.
 4. Read back: `/admin` and its 8 tabs as the app admin; switch the period; open a member; on a test account (the QA one), suspend for an hour and lift it, then look for the two `app-admin-v1` events in the console's audit; anonymous `admin_dashboard` refused.
 
-## Prepared 2026-12-01 (not released): admin area, the week's picture, the landing page (0123)
+## Released by the owner 2026-12-01: admin area, the week's picture, the landing page (0123)
 
 The cloud is at 0122. In this order:
 
