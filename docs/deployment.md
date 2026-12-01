@@ -1,5 +1,14 @@
 # Deploy Gnouht Together
 
+## Prepared 2026-12-01 (not released): /admin operations and analytics (0124)
+
+The cloud is at 0123. In this order:
+
+1. `npx --no-install supabase@2.119.0 db push --dry-run` must list **0124 only**; then `db push`.
+2. `npx --no-install supabase@2.119.0 functions deploy admin-delete-account` (new; checks the caller's token, as `delete-account`).
+3. `npm run deploy`.
+4. Read back: `/admin` and its 8 tabs as the app admin; switch the period; open a member; on a test account (the QA one), suspend for an hour and lift it, then look for the two `app-admin-v1` events in the console's audit; anonymous `admin_dashboard` refused.
+
 ## Prepared 2026-12-01 (not released): admin area, the week's picture, the landing page (0123)
 
 The cloud is at 0122. In this order:

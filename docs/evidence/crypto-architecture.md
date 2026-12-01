@@ -250,6 +250,15 @@ T9-SR-12 (0087), T9-SR-13 for account administration (0088), and T9-SR-14 signed
 path around the gateway, T9-SR-16 runtime detection and response (0090). A recorded run sets the status of every
 requirement it tested: pass when all its checks passed, fail otherwise.
 
+**A second path for account administration (0124, 2026-12-01, the owner's decision).** App admins can also suspend,
+sign out, edit, grant and revoke features on, clear the public writing of, and delete accounts from the app's own
+/admin pages, without the console. That path is guarded by the Supabase session and the `app_admin` feature, not by a
+bound DPoP session. Each change still needs a written reason and is appended to the same hash chain with its before
+and after (`policy_version = 'app-admin-v1'`, `source = 'dashboard'`, `metadata.via = 'admin'`, `session_id` null), so
+the chain verification and the signed batches cover it. The H10 correlation compares only chained events that carry a
+session, so these raise no "write outside the gateway" detection; they are told apart by their policy version.
+T9-SR-13 and T9-SR-15 therefore hold for the console's path; the /admin path is a documented exception to them.
+
 Experiments (each recorded as a run: settings, raw samples, checks, percentiles):
 
 | Id | Runs in | What it shows |

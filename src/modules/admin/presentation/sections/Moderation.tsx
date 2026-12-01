@@ -4,10 +4,10 @@ import { useState } from "react";
 import { t } from "../../../../kernel/i18n";
 import { Avatar } from "../../../../kernel/ui/Avatar";
 import { Button } from "../../../../kernel/ui/Button";
-import { Card } from "../../../../kernel/ui/Card";
 import { Chip } from "../../../../kernel/ui/Chip";
 import type { PublicItem, PublicKind, Report, ReportState } from "../../domain/Admin";
 import { adminKey, ConfirmButton, Empty, Failed, Loading, useAct, useAdmin, when } from "../parts";
+import { Panel } from "../ui/kit";
 
 type View = "reports" | "message" | "wish" | "mutes";
 const views: [View, string][] = [["reports", t("Báo cáo")], ["message", t("Kênh chung")], ["wish", t("Cây Điều Ước")], ["mutes", t("Đang tắt tiếng")]];
@@ -19,26 +19,25 @@ const states: [ReportState, string][] = [["open", t("Đang chờ")], ["removed",
  * What is written where everyone reads, and what people reported. Feed posts are for friends: they come here only
  * when reported. Moments and private wishes never do.
  */
-export default function Content() {
+export default function Moderation() {
   const [view, setView] = useState<View>("reports");
-  const { run, busy, notice } = useAct();
-  return <div className="space-y-4">
-    <div role="group" aria-label={t("Loại nội dung")} className="flex gap-2 overflow-x-auto pb-1">
+  const { run, busy } = useAct();
+  return <div className="admin-grid">
+    <div role="group" aria-label={t("Loại nội dung")} className="admin-chips">
       {views.map(([value, label]) => <Chip key={value} pressed={view === value} onClick={() => setView(value)}>{label}</Chip>)}
     </div>
-    {notice}
     {view === "reports" ? <Reports run={run} busy={busy} /> : view === "mutes" ? <Mutes run={run} busy={busy} /> : <Recent kind={view} run={run} busy={busy} />}
   </div>;
 }
 
-type Act = { run(job: () => Promise<string>): void; busy: boolean };
+type Act = { run(job: () => Promise<string>, done?: () => void): void; busy: boolean };
 
 function Reports({ run, busy }: Act) {
   const admin = useAdmin();
   const [state, setState] = useState<ReportState>("open");
   const [muteWriter, setMuteWriter] = useState<Record<string, boolean>>({});
   const reports = useQuery({ queryKey: [...adminKey, "reports", state], queryFn: () => admin.reports(state) });
-  return <Card title={t("Báo cáo vi phạm")} action={<Flag size={18} aria-hidden="true" className="text-[var(--muted)]" />}>
+  return <Panel title={t("Báo cáo vi phạm")} hint={t("Bài viết Bảng tin chỉ tới đây khi bị báo cáo; khoảnh khắc và điều ước riêng không bao giờ.")}>
     <div role="group" aria-label={t("Trạng thái báo cáo")} className="mb-3 flex flex-wrap gap-2">
       {states.map(([value, label]) => <Chip key={value} pressed={state === value} onClick={() => setState(value)}>{label}</Chip>)}
     </div>
@@ -46,10 +45,10 @@ function Reports({ run, busy }: Act) {
       ? <Empty>{state === "open" ? t("Không có báo cáo nào đang chờ.") : t("Chưa có báo cáo nào ở đây.")}</Empty>
       : <ul className="grid gap-3">{reports.data.map(item => {
         const key = `${item.kind}:${item.id}`;
-        return <li key={key} className="rounded-2xl border border-[var(--border)] bg-[var(--soft)] p-3">
-          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{kindNames[item.kind]} · {t("{0} báo cáo", item.reports)} · {when(item.lastAt)}</p>
+        return <li key={key} className="admin-row block">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--a-muted)]">{kindNames[item.kind]} · {t("{0} báo cáo", item.reports)} · {when(item.lastAt)}</p>
           <p className="mt-1 break-words font-semibold">“{item.excerpt || t("(không có chữ)")}”</p>
-          <p className="mt-1 text-sm text-[var(--muted)]">{t("Người viết: {0}", item.ownerName || "—")} · {item.reasons.map(reason => reasonNames[reason] ?? reason).join(", ")}{item.note ? ` · “${item.note}”` : ""}</p>
+          <p className="mt-1 text-sm text-[var(--a-muted)]">{t("Người viết: {0}", item.ownerName || "—")} · {item.reasons.map(reason => reasonNames[reason] ?? reason).join(", ")}{item.note ? ` · “${item.note}”` : ""}</p>
           {item.mutedUntil && <p className="mt-1 text-xs font-semibold text-[var(--danger)]">{t("Đang bị tắt tiếng tới {0}", when(item.mutedUntil))}</p>}
           {state === "open" && <>
             <label className="mt-2 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={!!muteWriter[key]} onChange={event => setMuteWriter({ ...muteWriter, [key]: event.target.checked })} /> {t("Tắt tiếng người viết ở Kênh chung 24 giờ")}</label>
@@ -60,7 +59,7 @@ function Reports({ run, busy }: Act) {
           </>}
         </li>;
       })}</ul>}
-  </Card>;
+  </Panel>;
 }
 
 function Recent({ kind, run, busy }: Act & { kind: PublicKind }) {
@@ -73,14 +72,14 @@ function Recent({ kind, run, busy }: Act & { kind: PublicKind }) {
   });
   const items = lines.data?.pages.flat() ?? [];
   const title = kind === "message" ? t("Tin mới ở Kênh chung") : t("Điều ước mới trên cây");
-  return <Card title={title}>
+  return <Panel title={title}>
     {lines.isError ? <Failed error={lines.error} /> : lines.isPending ? <Loading className="h-48" /> : items.length === 0 ? <Empty>{t("Chưa có gì.")}</Empty> :
       <ul className="grid gap-2">{items.map(item => <li key={item.id} className="admin-row">
         <Avatar name={item.authorName || "?"} src={item.authorAvatar} className="size-10 shrink-0 bg-[var(--ink)] text-sm font-black text-[var(--paper)]" />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <b>{item.authorName}</b>
-            <span className="text-[var(--muted)]">{when(item.createdAt)}</span>
+            <span className="text-[var(--a-muted)]">{when(item.createdAt)}</span>
             {item.anonymous && <span className="admin-badge">{t("Ẩn danh với mọi người")}</span>}
             {kind === "message" && item.detail === "photo" && <span className="admin-badge"><ImageIcon size={12} aria-hidden="true" />{t("Ảnh")}</span>}
             {item.reports > 0 && <span className="admin-badge" data-tone="danger"><Flag size={12} aria-hidden="true" />{t("{0} báo cáo", item.reports)}</span>}
@@ -98,21 +97,21 @@ function Recent({ kind, run, busy }: Act & { kind: PublicKind }) {
         </div>
       </li>)}</ul>}
     {lines.hasNextPage && <Button variant="ghost" className="mt-3" disabled={lines.isFetchingNextPage} onClick={() => void lines.fetchNextPage()}>{t("Xem thêm")}</Button>}
-  </Card>;
+  </Panel>;
 }
 
 function Mutes({ run, busy }: Act) {
   const admin = useAdmin();
   const mutes = useQuery({ queryKey: [...adminKey, "mutes"], queryFn: () => admin.mutes() });
-  return <Card title={t("Đang tắt tiếng ở Kênh chung")}>
+  return <Panel title={t("Đang tắt tiếng ở Kênh chung")}>
     {mutes.isError ? <Failed error={mutes.error} /> : mutes.isPending ? <Loading /> : !mutes.data?.length ? <Empty>{t("Không ai đang bị tắt tiếng.")}</Empty> :
       <ul className="grid gap-2">{mutes.data.map(mute => <li key={mute.userId} className="admin-row items-center">
         <Avatar name={mute.name || "?"} src={mute.avatarUrl} className="size-10 shrink-0 bg-[var(--ink)] text-sm font-black text-[var(--paper)]" />
         <div className="min-w-0 flex-1 text-sm">
-          <p><b>{mute.name}</b>{mute.username && <span className="text-[var(--muted)]"> @{mute.username}</span>}</p>
-          <p className="text-[var(--muted)]">{t("Tới {0}", when(mute.mutedUntil))}{mute.reason ? ` · ${mute.reason}` : ""}{mute.mutedBy ? ` · ${t("bởi {0}", mute.mutedBy)}` : ""}</p>
+          <p><b>{mute.name}</b>{mute.username && <span className="text-[var(--a-muted)]"> @{mute.username}</span>}</p>
+          <p className="text-[var(--a-muted)]">{t("Tới {0}", when(mute.mutedUntil))}{mute.reason ? ` · ${mute.reason}` : ""}{mute.mutedBy ? ` · ${t("bởi {0}", mute.mutedBy)}` : ""}</p>
         </div>
         <Button variant="secondary" disabled={busy} onClick={() => run(async () => { await admin.mute(mute.userId, 0, ""); return t("Đã bỏ tắt tiếng."); })}><BellRing size={16} aria-hidden="true" />{t("Bỏ tắt tiếng")}</Button>
       </li>)}</ul>}
-  </Card>;
+  </Panel>;
 }

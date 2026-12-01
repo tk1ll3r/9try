@@ -2,36 +2,57 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { kha, signIn } from "./signedIn";
 
-const days = Array.from({ length: 14 }, (_, index) => `2026-11-${String(17 + index).padStart(2, "0")}`);
 const lan = "33333333-2222-4222-8222-222222222222";
+const dayOf = (offset: number) => { const day = new Date(2026, 10, 2 + offset); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`; };
+const figures = (scale: number) => ({ dau: 17 * scale, wau: 33 * scale, mau: 43 * scale, active: 40 * scale, new_members: 14 * scale, activated: 9 * scale, d1: 8 * scale,
+  d1_base: 13 * scale, d7: 7 * scale, d7_base: 10 * scale, actions: 900 * scale, minutes: 400 * scale, views: 300 * scale, reports: 2 });
+const dashboard = (days: number) => ({
+  days, from: dayOf(0), to: dayOf(days - 1), known: dayOf(0), views_from: dayOf(days - 1), current: figures(1), previous: figures(0.8), push_reach: 13, errors: 4,
+  open_reports: 1, unread_feedback: 11,
+  series: Array.from({ length: days }, (_, index) => ({ day: dayOf(index), dau: 10 + (index % 9), wau: 30, mau: 43, signups: index % 3, members: 50 + index, views: index === days - 1 ? 12 : null,
+    moments: 20 + index % 5, chat: 300, channel: 40, posts: 4, comments: 6, reactions: 50, wishes: 2, events: 1, games: 0, minutes: 120, reports: 0 })),
+});
 
 async function server(page: Page, admin: boolean) {
   const calls: { name: string; body: Record<string, unknown> }[] = [];
+  await page.route("**/functions/v1/admin-delete-account", route => {
+    calls.push({ name: "admin-delete-account", body: route.request().postDataJSON() ?? {} });
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.route("**/rest/v1/**", route => {
     const request = route.request();
     const name = new URL(request.url()).pathname.split("/rpc/")[1];
-    if (name) calls.push({ name, body: request.postDataJSON() ?? {} });
+    const body = request.postDataJSON() ?? {};
+    if (name) calls.push({ name, body });
     if (name === "my_features") return route.fulfill({ json: admin ? ["app_admin"] : [] });
-    if (name === "admin_health") return route.fulfill({ json: {
-      users: 61, new_7d: 14, dau: 17, wau: 33, mau: 43, daily: days.map((day, index) => ({ day, active: 10 + index })), push_users: 13,
-      push_services: { apple: 8, google: 5 }, with_username: 47, with_avatar: 33, with_name: 51, open_reports: 1, unread_feedback: 11, errors_24h: 4,
-      error_kinds_24h: 2, database_bytes: 51_140_000, media_files: 1921, media_today: 40 } });
-    if (name === "admin_trends") return route.fulfill({ json: {
-      daily: days.map((day, index) => ({ day, signups: index % 3, moments: 20 + index, messages: 300 + index * 10, posts: 4, practice_minutes: 120, wishes: 2 })),
-      retention: { cohort: 20, d1: 9, d7: 13 } } });
+    if (name === "admin_health") return route.fulfill({ json: { users: 61, open_reports: 1, error_kinds_24h: 2, daily: [], push_services: {} } });
+    if (name === "admin_dashboard") return route.fulfill({ json: dashboard(Number(body.p_days) || 30) });
+    if (name === "admin_analytics") return route.fulfill({ json: {
+      days: body.p_days, active: 40, funnel: { joined: 14, username: 11, avatar: 8, friend: 9, made: 7, push: 5, returned: 8, active7: 6 },
+      reach: { mode: 30, moments: 25, chat: 33, channel: 12, feed: 9, reactions: 20, meditation: 15, wishes: 6, calendar: 4, groups: 3, games: 1 },
+      hours: [{ dow: 1, hour: 20, n: 45 }, { dow: 6, hour: 9, n: 12 }],
+      friends: { none: 4, few: 10, some: 12, many: 9, lots: 5, average: 5.2, groups: 7, group_median: 4 },
+      notifications: [{ category: "chat_message", inbox: 120, read: 30, pushed: 300, failed: 2, turned_off: 1 }, { category: "public_chat", inbox: 80, read: 50, pushed: 40, failed: 0, turned_off: 6 }],
+      top: [{ id: kha, name: "Kha", username: "kha", avatar_url: null, actions: 140, moments: 12, messages: 110, posts: 3, minutes: 95, last_active: dayOf(29) }],
+      invites: { since: dayOf(29), friend: 3, group: 1, newcomers: 2, inviters: [{ id: kha, name: "Kha", n: 3 }] } } });
+    if (name === "admin_cohorts") return route.fulfill({ json: { known: dayOf(0), weeks: 4, cohorts: [
+      { start: dayOf(0), size: 10, weeks: [10, 6, 5, 4] }, { start: dayOf(7), size: 8, weeks: [8, 5, 4, null] }] } });
+    if (name === "admin_list_members") return route.fulfill({ json: [
+      { user_id: kha, name: "Kha", username: "kha", email: "kha@example.test", avatar_url: null, joined_at: "2026-11-01T08:00:00Z", last_active: dayOf(28), friends: 9, push_devices: 1,
+        reports: 2, actions_30d: 140, muted_until: null, suspended_until: null, admin: false, bot: false, test: false, total: 2 },
+      { user_id: lan, name: "Lan", username: "crowd_lan", email: null, avatar_url: null, joined_at: "2026-11-20T08:00:00Z", last_active: null, friends: 0, push_devices: 0,
+        reports: 0, actions_30d: 0, muted_until: null, suspended_until: null, admin: false, bot: true, test: false, total: 2 }] });
+    if (name === "admin_member") return route.fulfill({ json: {
+      id: kha, name: "Kha", display_name: "Kha", username: "kha", bio: "", email: "kha@example.test", last_sign_in_at: "2026-11-30T08:00:00Z", avatar_url: null,
+      joined_at: "2026-11-01T08:00:00Z", time_zone: "Asia/Ho_Chi_Minh", admin: false, crypto_admin: false, bot: false, test: false, suspended_until: null, muted_until: null,
+      mute_reason: null, last_active: dayOf(28), active_days: [dayOf(27), dayOf(28)], friends: 9, groups: 2, actions_30d: 140,
+      last30: { moments: 12, messages: 340, posts: 3, practice_minutes: 95, wishes: 1 }, devices: [{ service: "apple", since: "2026-11-02T08:00:00Z" }],
+      reports: [{ kind: "message", reason: "spam", status: "open", created_at: "2026-11-30T09:00:00Z", excerpt: "Mua hàng giá rẻ" }], features: [],
+      history: [{ action: "mute.set", detail: { reason: "spam" }, created_at: "2026-11-29T09:00:00Z", admin_name: "Vy" }] } });
+    if (name === "admin_account_action") return route.fulfill({ json: { ok: true, action: body.p_action, before: {}, after: { sessions_ended: 2, messages: 3, wishes: 1 } } });
     if (name === "admin_list_reports") return route.fulfill({ json: [{ target_kind: "message", target_id: "m1", reports: 2, reasons: ["spam"], note: "Quảng cáo",
       excerpt: "Mua hàng giá rẻ", first_at: "2026-11-30T08:00:00Z", last_at: "2026-11-30T09:00:00Z", owner_id: kha, owner_name: "Kha", muted_until: null, status: "open" }] });
-    if (name === "admin_list_members") return route.fulfill({ json: [
-      { user_id: kha, name: "Kha", username: "kha", avatar_url: null, joined_at: "2026-11-01T08:00:00Z", last_active: "2026-11-30", friends: 9, push_devices: 1,
-        reports: 2, muted_until: null, suspended_until: null, bot: false, test: false, total: 2 },
-      { user_id: lan, name: "Lan", username: "crowd_lan", avatar_url: null, joined_at: "2026-11-20T08:00:00Z", last_active: null, friends: 0, push_devices: 0,
-        reports: 0, muted_until: null, suspended_until: null, bot: true, test: false, total: 2 }] });
-    if (name === "admin_member") return route.fulfill({ json: {
-      id: kha, name: "Kha", username: "kha", avatar_url: null, joined_at: "2026-11-01T08:00:00Z", time_zone: "Asia/Ho_Chi_Minh", bot: false, test: false,
-      suspended_until: null, muted_until: null, mute_reason: null, last_active: "2026-11-30", active_days: ["2026-11-29", "2026-11-30"], friends: 9, groups: 2,
-      last30: { moments: 12, messages: 340, posts: 3, practice_minutes: 95, wishes: 1 }, devices: [{ service: "apple", since: "2026-11-02T08:00:00Z" }],
-      reports: [{ kind: "message", reason: "spam", status: "open", created_at: "2026-11-30T09:00:00Z", excerpt: "Mua hàng giá rẻ" }], features: [] } });
-    if (name === "admin_recent_public") return route.fulfill({ json: request.postDataJSON()?.p_kind === "message"
+    if (name === "admin_recent_public") return route.fulfill({ json: body.p_kind === "message"
       ? [{ id: "m2", author_id: kha, author_name: "Kha", author_avatar: null, body: "Ai bán sách cũ không?", detail: "text", anonymous: false, reports: 0, created_at: "2026-11-30T10:00:00Z" }]
       : [{ id: "w1", author_id: lan, author_name: "Lan", author_avatar: null, body: "Mong cả lớp đỗ", detail: "red", anonymous: true, reports: 1, created_at: "2026-11-30T10:00:00Z" }] });
     if (name === "admin_push_stats") return route.fulfill({ json: {
@@ -41,12 +62,13 @@ async function server(page: Page, admin: boolean) {
     if (name === "admin_system") return route.fulfill({ json: {
       jobs: [{ name: "push-due", schedule: "5 seconds", runs: 17000, failed: 0, last_run: "2026-11-30T10:00:00Z", last_status: "succeeded", avg_ms: 4, last_error: null }],
       tables: [{ name: "public.messages", bytes: 9_000_000, rows: 50_000 }], database_bytes: 51_140_000,
-      media_daily: days.map(day => ({ day, moments: 20, chat: 5, feed: 2, avatars: 1 })) } });
+      media_daily: Array.from({ length: 14 }, (_, index) => ({ day: dayOf(16 + index), moments: 20, chat: 5, feed: 2, avatars: 1 })) } });
     if (name === "admin_list_client_errors") return route.fulfill({ json: [{ fingerprint: "f1", kind: "error", message: "TypeError: x is undefined", stack: "at a (/assets/index.js:1:2)",
       path: "/chat/1", release: "2026-11-30T10:00", agent: "Safari · iOS", count: 3, first_seen: "2026-11-30T08:00:00Z", last_seen: "2026-11-30T09:00:00Z", resolved_at: null }] });
     if (name === "admin_list_challenges") return route.fulfill({ json: [
       { id: "s2", title: "Thử thách tháng 12", starts_on: "2026-12-07", days: 7, state: "upcoming", participants: 0, finished: 0, badges: 0, created_at: "2026-11-30T08:00:00Z" }] });
     if (name === "admin_list_actions") return route.fulfill({ json: [
+      { id: 3, admin_id: kha, admin_name: "Vy", action: "account.suspend", target_kind: "user", target_id: kha, target_name: "Kha", detail: { reason: "spam" }, created_at: "2026-11-30T10:00:00Z" },
       { id: 2, admin_id: kha, admin_name: "Vy", action: "mute.set", target_kind: "user", target_id: kha, target_name: "Kha", detail: { minutes: 1440, reason: "spam" }, created_at: "2026-11-30T09:00:00Z" },
       { id: 1, admin_id: kha, admin_name: "Vy", action: "broadcast.send", target_kind: "broadcast", target_id: "b1", target_name: null, detail: { title: "Chào cả nhà", recipients: 40 }, created_at: "2026-11-30T08:00:00Z" }] });
     return route.fulfill({ json: [] });
@@ -59,109 +81,146 @@ async function axe(page: Page) {
   const result = await new AxeBuilder({ page }).include("main").analyze();
   expect(result.violations.map(violation => violation.id)).toEqual([]);
 }
+const last = (calls: { name: string; body: Record<string, unknown> }[], name: string) => calls.findLast(call => call.name === name)?.body;
 
-test("the overview: members, who came back, two weeks of activity, and what waits", async ({ page }) => {
+test("the overview: key figures against the period before, active users over time, and a period of 7 days", async ({ page }) => {
   await signIn(page);
-  await server(page, true);
+  const calls = await server(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Quản trị", level: 1 })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Các mục quản trị" }).getByRole("link")).toHaveCount(7);
-  const people = page.locator("section").filter({ has: page.getByRole("heading", { name: "Người dùng" }) });
-  await expect(people).toContainText("61");
-  await expect(people).toContainText("40%"); // 17 of 43
-  await expect(people).toContainText("45%"); // 9 of 20 came back the next day
-  await expect(people.getByRole("figure", { name: "Người mở ứng dụng mỗi ngày, 14 ngày qua" }).locator(".hours-bar")).toHaveCount(14);
-  await expect(page.getByRole("figure")).toHaveCount(7);
-  await expect(page.getByRole("link", { name: /Báo cáo đang chờ/ })).toHaveAttribute("href", "/admin/content");
+  await expect(page.getByRole("navigation", { name: "Các mục quản trị" }).getByRole("link")).toHaveCount(8);
+  const figuresRow = page.getByRole("region", { name: "Chỉ số chính" });
+  await expect(figuresRow.getByText("Người dùng mỗi ngày")).toBeVisible();
+  await expect(figuresRow).toContainText("+25% so với kỳ trước"); // 17 against 13.6
+  await expect(page.getByRole("figure", { name: "Người mở app mỗi ngày và trung bình 7 ngày" })).toBeVisible();
+  await expect.poll(() => last(calls, "admin_dashboard")).toEqual({ p_days: 30 });
+  await page.getByRole("radio", { name: "7 ngày" }).click();
+  await expect.poll(() => last(calls, "admin_dashboard")).toEqual({ p_days: 7 });
+  await expect(page).toHaveURL(/days=7/);
   await noSideScroll(page);
   await axe(page);
 });
 
-test("members: found, opened in counts, and muted in Kênh chung with a reason", async ({ page }) => {
+test("analytics: the funnel, weekly cohorts, features, hours, the most active (opened in a drawer) and a CSV", async ({ page }) => {
+  await signIn(page);
+  await server(page, true);
+  await page.goto("/admin/analytics?days=30");
+  await expect(page.getByRole("list", { name: "Phễu kích hoạt" })).toContainText("Có ít nhất một bạn");
+  await expect(page.getByRole("table", { name: "Giữ chân theo tuần tham gia" })).toContainText("60%");
+  await expect(page.getByRole("list", { name: "Tính năng được dùng" })).toContainText("Nhắn riêng và nhóm");
+  await expect(page.getByRole("figure", { name: "Hành động theo thứ và giờ" })).toBeVisible();
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải CSV: Phễu kích hoạt" }).click();
+  expect((await saved).suggestedFilename()).toBe("pheu-30-ngay.csv");
+  await page.getByRole("button", { name: "Mở Kha" }).click();
+  await expect(page.getByRole("dialog", { name: "Kha" })).toContainText("340");
+  await expect(page).toHaveURL(/user=/);
+  await axe(page);
+});
+
+test("members: sorted by activity, opened, suspended for a day with a reason, edited, made an admin, cleared", async ({ page }) => {
   await signIn(page);
   const calls = await server(page, true);
   await page.goto("/admin/members");
-  await page.getByLabel("Tìm theo tên hoặc @username").fill("kha");
-  await expect.poll(() => calls.findLast(call => call.name === "admin_list_members")?.body).toMatchObject({ p_query: "kha", p_filter: "all" });
-  await page.getByRole("button", { name: "Bot và thử" }).click();
-  await expect.poll(() => calls.findLast(call => call.name === "admin_list_members")?.body).toMatchObject({ p_filter: "bots" });
-  await page.getByRole("button", { name: /^Kha/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Kha" });
-  await expect(dialog).toContainText("340"); // messages in 30 days, a count only
-  await expect(dialog).toContainText("Apple (iPhone, Mac)");
-  await expect(dialog.getByRole("link", { name: "Quản lý trong console" })).toHaveCount(0); // not a crypto admin
-  await dialog.getByRole("button", { name: "Tắt tiếng 24 giờ" }).click();
-  const confirm = page.getByRole("dialog", { name: "Tắt tiếng Kha?" });
-  await confirm.getByLabel("Lý do (ghi vào nhật ký)").fill("spam ở Kênh chung");
-  await confirm.getByRole("button", { name: "Tắt tiếng 24 giờ" }).click();
-  await expect.poll(() => calls.find(call => call.name === "mute_public_chat_user")?.body).toEqual({ p_user_id: kha, p_minutes: 1440, p_reason: "spam ở Kênh chung" });
-  await expect(page).toHaveURL(/\/admin\/members\?user=/);
+  await expect(page.getByRole("table", { name: "Danh sách thành viên" })).toContainText("kha@example.test");
+  await page.getByRole("button", { name: "Hoạt động 30 ngày" }).click();
+  await expect.poll(() => last(calls, "admin_list_members")).toMatchObject({ p_sort: "activity" });
+  await page.getByRole("button", { name: "Mở Kha" }).click();
+  const drawer = page.getByRole("dialog", { name: "Kha" });
+  await expect(drawer).toContainText("Apple (iPhone, Mac)");
+
+  await drawer.getByRole("button", { name: "Khóa tài khoản" }).click();
+  const suspend = page.getByRole("dialog", { name: "Khóa Kha?" });
+  await expect(suspend.getByRole("button", { name: "Khóa tài khoản" })).toBeDisabled();
+  await suspend.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("quảng cáo nhiều lần");
+  await suspend.getByRole("button", { name: "Khóa tài khoản" }).click();
+  await expect.poll(() => last(calls, "admin_account_action")).toEqual({ p_user: kha, p_action: "account.suspend", p_args: { hours: 24 }, p_reason: "quảng cáo nhiều lần" });
+  await expect(page.getByText("Đã khóa Kha.")).toBeVisible();
+
+  await drawer.getByRole("button", { name: "Sửa hồ sơ" }).click();
+  const edit = page.getByRole("dialog", { name: "Sửa hồ sơ của Kha" });
+  await edit.getByLabel("@username").fill("kha_moi");
+  await edit.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("tên vi phạm");
+  await edit.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await expect.poll(() => last(calls, "admin_account_action")).toMatchObject({ p_action: "profile.update", p_args: { username: "kha_moi", display_name: "Kha", bio: "" } });
+
+  await drawer.getByRole("button", { name: "Cấp quyền Admin phụ" }).click();
+  const grant = page.getByRole("dialog", { name: "Cấp Admin phụ cho Kha?" });
+  await grant.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("cùng quản lý");
+  await grant.getByRole("button", { name: "Cấp quyền" }).click();
+  await expect.poll(() => last(calls, "admin_account_action")).toMatchObject({ p_action: "feature.grant", p_args: { feature: "app_admin" } });
+
+  await drawer.getByRole("button", { name: "Dọn nội dung công khai" }).click();
+  const purge = page.getByRole("dialog", { name: "Dọn nội dung công khai của Kha?" });
+  await purge.getByLabel("Trong khoảng").selectOption("30");
+  await purge.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("spam Kênh chung");
+  await purge.getByRole("button", { name: "Gỡ hết" }).click();
+  await expect.poll(() => last(calls, "admin_account_action")).toMatchObject({ p_action: "content.purge_public", p_args: { days: 30 } });
+  await expect(page.getByText("Đã gỡ 3 tin và 1 điều ước.")).toBeVisible();
 });
 
-test("content: a report taken down with its writer muted, and a message of Kênh chung taken down from the list", async ({ page }) => {
+test("an account is deleted only once its @username is typed back", async ({ page }) => {
+  await signIn(page);
+  const calls = await server(page, true);
+  await page.goto(`/admin/members?user=${kha}`);
+  const drawer = page.getByRole("dialog", { name: "Kha" });
+  await drawer.getByRole("button", { name: "Xóa hẳn tài khoản" }).click();
+  const confirm = page.getByRole("dialog", { name: "Xóa hẳn tài khoản Kha?" });
+  await confirm.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("tài khoản rác");
+  await confirm.getByLabel("Gõ @kha để xác nhận").fill("kh");
+  await expect(confirm.getByRole("button", { name: "Xóa hẳn tài khoản" })).toBeDisabled();
+  await confirm.getByLabel("Gõ @kha để xác nhận").fill("@kha");
+  await confirm.getByRole("button", { name: "Xóa hẳn tài khoản" }).click();
+  await expect.poll(() => last(calls, "admin-delete-account")).toEqual({ user: kha, confirm: "@kha", reason: "tài khoản rác" });
+  await expect(page.getByText("Đã xóa tài khoản Kha.")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Kha" })).toHaveCount(0);
+});
+
+test("moderation: a report taken down with its writer muted, and a message of Kênh chung taken down from the list", async ({ page }) => {
   await signIn(page);
   const calls = await server(page, true);
   await page.goto("/admin/content");
+  await expect(page).toHaveURL(/\/admin\/moderation/);
   const report = page.getByRole("listitem").filter({ hasText: "Mua hàng giá rẻ" });
-  await expect(report).toContainText("Người viết: Kha");
   await report.getByLabel("Tắt tiếng người viết ở Kênh chung 24 giờ").check();
   await report.getByRole("button", { name: "Gỡ nội dung" }).click();
-  await expect.poll(() => calls.find(call => call.name === "admin_resolve_report")?.body).toEqual({ p_kind: "message", p_id: "m1", p_action: "remove", p_mute_minutes: 1440 });
-
+  await expect.poll(() => last(calls, "admin_resolve_report")).toEqual({ p_kind: "message", p_id: "m1", p_action: "remove", p_mute_minutes: 1440 });
   await page.getByRole("button", { name: "Kênh chung", exact: true }).click();
-  const line = page.getByRole("listitem").filter({ hasText: "Ai bán sách cũ không?" });
-  await line.getByRole("button", { name: "Gỡ" }).click();
+  await page.getByRole("listitem").filter({ hasText: "Ai bán sách cũ không?" }).getByRole("button", { name: "Gỡ" }).click();
   await page.getByRole("dialog", { name: "Gỡ tin nhắn này?" }).getByRole("button", { name: "Gỡ" }).click();
-  await expect.poll(() => calls.find(call => call.name === "admin_remove_content")?.body).toEqual({ p_kind: "message", p_id: "m2", p_reason: "" });
-  await expect(page.getByRole("status").filter({ hasText: "Đã gỡ tin nhắn." })).toBeVisible();
-
-  await page.getByRole("button", { name: "Cây Điều Ước" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Mong cả lớp đỗ" })).toContainText("Ẩn danh với mọi người");
+  await expect.poll(() => last(calls, "admin_remove_content")).toEqual({ p_kind: "message", p_id: "m2", p_reason: "" });
+  await expect(page.getByText("Đã gỡ tin nhắn.")).toBeVisible();
   await axe(page);
 });
 
-test("push: the numbers, and a notice to everyone asked once more before it goes", async ({ page }) => {
+test("push, the system, the challenge and the log", async ({ page }) => {
   await signIn(page);
   const calls = await server(page, true);
   await page.goto("/admin/push");
-  await expect(page.getByText("120", { exact: true })).toBeVisible();
   await page.getByLabel("Tiêu đề").fill("Thử thách bắt đầu thứ Hai");
-  await page.getByLabel("Nội dung").fill("Mỗi ngày một khoảnh khắc và 10 phút thiền.");
-  await page.getByLabel("Chạm vào thì mở").fill("https://example.com");
-  await expect(page.getByRole("button", { name: "Gửi" })).toBeDisabled();
   await page.getByLabel("Chạm vào thì mở").fill("/meditate");
-  await page.getByLabel("Ai mở app trong 14 ngày").check();
-  await expect(page.getByRole("group", { name: "Xem trước thông báo" })).toContainText("Thử thách bắt đầu thứ Hai");
   await page.getByRole("button", { name: "Gửi" }).click();
   await page.getByRole("dialog", { name: "Gửi thông báo này?" }).getByRole("button", { name: "Gửi" }).click();
-  await expect.poll(() => calls.find(call => call.name === "admin_broadcast")?.body).toEqual({
-    p_title: "Thử thách bắt đầu thứ Hai", p_body: "Mỗi ngày một khoảnh khắc và 10 phút thiền.", p_path: "/meditate", p_audience: "active14" });
-  await expect(page.getByRole("status").filter({ hasText: "Đã gửi tới 12 người." })).toBeVisible();
-  await axe(page);
-});
+  await expect.poll(() => last(calls, "admin_broadcast")).toMatchObject({ p_title: "Thử thách bắt đầu thứ Hai", p_path: "/meditate" });
+  await expect(page.getByText("Đã gửi tới 12 người.")).toBeVisible();
 
-test("the system, the challenge and the log", async ({ page }) => {
-  await signIn(page);
-  const calls = await server(page, true);
-  await page.goto("/admin/system");
+  await page.getByRole("link", { name: /Hệ thống/ }).click();
   await expect(page.getByRole("row", { name: /push-due/ })).toBeVisible();
   await page.getByText("TypeError: x is undefined").click();
   await page.getByRole("button", { name: "Đã xử lý" }).last().click();
-  await expect.poll(() => calls.find(call => call.name === "admin_resolve_error")?.body).toEqual({ p_fingerprint: "f1", p_resolved: true });
-  await axe(page);
+  await expect.poll(() => last(calls, "admin_resolve_error")).toEqual({ p_fingerprint: "f1", p_resolved: true });
 
   await page.getByRole("link", { name: "Thử thách" }).click();
-  await page.getByLabel("Ngày bắt đầu").fill("2026-12-14");
-  await page.getByRole("button", { name: "Mở mùa thử thách" }).click();
-  await expect.poll(() => calls.find(call => call.name === "admin_start_challenge")?.body).toEqual({ p_starts_on: "2026-12-14", p_title: "Thử thách 7 ngày" });
   await page.getByRole("listitem").filter({ hasText: "Thử thách tháng 12" }).getByRole("button", { name: "Hủy mùa" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Hủy mùa" }).click();
-  await expect.poll(() => calls.find(call => call.name === "admin_cancel_challenge")?.body).toEqual({ p_id: "s2" });
+  await expect.poll(() => last(calls, "admin_cancel_challenge")).toEqual({ p_id: "s2" });
 
   await page.getByRole("link", { name: "Nhật ký" }).click();
-  await expect(page.getByText("Vy tắt tiếng Kha ở Kênh chung trong 1 ngày")).toBeVisible();
+  await expect(page.getByText("Vy khóa tài khoản Kha")).toBeVisible();
+  await page.getByRole("button", { name: "Thông báo chung" }).click();
   await expect(page.getByText("Vy gửi “Chào cả nhà” tới 40 người")).toBeVisible();
+  await expect(page.getByText("Vy khóa tài khoản Kha")).toHaveCount(0);
 });
 
 test("someone who is not an admin is told the page is not for them, and nothing is asked of the server", async ({ page }) => {

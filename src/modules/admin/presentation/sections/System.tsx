@@ -3,10 +3,11 @@ import { CheckCircle2, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { locale, t } from "../../../../kernel/i18n";
 import { Button } from "../../../../kernel/ui/Button";
-import { Card } from "../../../../kernel/ui/Card";
 import { Chip } from "../../../../kernel/ui/Chip";
 import { bytes, type ErrorState } from "../../domain/Admin";
-import { adminKey, dayLabel, Empty, Failed, Loading, MiniBars, number, Stat, useAct, useAdmin, when } from "../parts";
+import { adminKey, dayLabel, Empty, Failed, Loading, number, Stat, useAct, useAdmin, when } from "../parts";
+import { BarChart } from "../ui/charts";
+import { Panel } from "../ui/kit";
 
 const errorStates: [ErrorState, string][] = [["open", t("Đang mở")], ["resolved", t("Đã xử lý")], ["all", t("Tất cả")]];
 
@@ -16,13 +17,12 @@ export default function System() {
   const system = useQuery({ queryKey: [...adminKey, "system"], queryFn: () => admin.system() });
   const [state, setState] = useState<ErrorState>("open");
   const errors = useQuery({ queryKey: [...adminKey, "errors", state], queryFn: () => admin.errors(state) });
-  const { run, busy, notice } = useAct();
+  const { run, busy } = useAct();
   const data = system.data;
   const today = data?.mediaDaily.at(-1);
 
-  return <div className="space-y-4">
-    {notice}
-    <Card title={t("Lỗi trên thiết bị")}>
+  return <div className="admin-grid">
+    <Panel title={t("Lỗi trên thiết bị")}>
       <div role="group" aria-label={t("Trạng thái lỗi")} className="mb-3 flex flex-wrap gap-2">
         {errorStates.map(([value, label]) => <Chip key={value} pressed={state === value} onClick={() => setState(value)}>{label}</Chip>)}
       </div>
@@ -34,9 +34,9 @@ export default function System() {
               <b className="tabular-nums">×{item.count}</b><span className="admin-badge">{item.kind}</span>
               {item.resolvedAt && <span className="admin-badge" data-tone="ok">{t("Đã xử lý")}</span>}
               <span className="min-w-0 flex-1 break-words font-semibold">{item.message}</span>
-              <span className="text-xs text-[var(--muted)]">{when(item.lastSeen)}</span>
+              <span className="text-xs text-[var(--a-muted)]">{when(item.lastSeen)}</span>
             </summary>
-            <p className="pb-2 text-xs text-[var(--muted)]">{[t("lần đầu {0}", when(item.firstSeen)), item.path, item.agent, item.release].filter(Boolean).join(" · ")}</p>
+            <p className="pb-2 text-xs text-[var(--a-muted)]">{[t("lần đầu {0}", when(item.firstSeen)), item.path, item.agent, item.release].filter(Boolean).join(" · ")}</p>
             {item.stack && <pre className="mb-3 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[var(--surface)] p-2 text-xs">{item.stack}</pre>}
             <div className="pb-3">
               {item.resolvedAt
@@ -45,12 +45,12 @@ export default function System() {
             </div>
           </details>
         </li>)}</ul>}
-    </Card>
+    </Panel>
 
     {system.isError && <Failed error={system.error} />}
-    <Card title={t("Việc chạy theo giờ")}>
+    <Panel title={t("Việc chạy theo giờ")}>
       {!data ? <Loading className="h-40" /> : data.jobs.length === 0 ? <Empty>{t("Không đọc được danh sách việc chạy theo giờ.")}</Empty> :
-        <div className="admin-scroll"><table className="admin-table">
+        <div className="admin-scroll"><table className="admin-plain">
           <thead><tr><th scope="col">{t("Việc")}</th><th scope="col">{t("Lịch")}</th><th scope="col" className="num">{t("Lần chạy 24 giờ")}</th><th scope="col" className="num">{t("Lỗi")}</th><th scope="col" className="num">{t("Trung bình")}</th><th scope="col">{t("Lần cuối")}</th></tr></thead>
           <tbody>{data.jobs.map(job => <tr key={job.name}>
             <th scope="row" className="!text-[var(--ink)]">{job.name}{job.lastError && <span className="block max-w-xs whitespace-normal break-words text-xs font-normal text-[var(--danger)]">{job.lastError}</span>}</th>
@@ -61,25 +61,23 @@ export default function System() {
             <td className="whitespace-nowrap">{job.lastRun ? when(job.lastRun) : "—"}</td>
           </tr>)}</tbody>
         </table></div>}
-    </Card>
+    </Panel>
 
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title={t("Dung lượng")}>
+      <Panel className="span-6" title={t("Dung lượng")}>
         {!data ? <Loading className="h-40" /> : <div className="space-y-3">
           <Stat label={t("Cơ sở dữ liệu")} value={bytes(data.databaseBytes, locale)} />
-          <div className="admin-scroll"><table className="admin-table">
+          <div className="admin-scroll"><table className="admin-plain">
             <thead><tr><th scope="col">{t("Bảng")}</th><th scope="col" className="num">{t("Dung lượng")}</th><th scope="col" className="num">{t("Số dòng")}</th></tr></thead>
             <tbody>{data.tables.map(table => <tr key={table.name}><th scope="row" className="!text-[var(--ink)]">{table.name}</th><td className="num">{bytes(table.bytes, locale)}</td><td className="num">{number(table.rows)}</td></tr>)}</tbody>
           </table></div>
         </div>}
-      </Card>
-      <Card title={t("Ảnh mới")}>
+      </Panel>
+      <Panel className="span-6" title={t("Ảnh mới")}>
         {!data ? <Loading className="h-40" /> : <div className="space-y-3">
-          <MiniBars title={t("Ảnh mới mỗi ngày, 14 ngày qua")} days={data.mediaDaily.map(item => ({ day: item.day, value: item.moments + item.chat + item.feed + item.avatars }))} />
-          {today && <p className="text-sm text-[var(--muted)]">{t("{0}: khoảnh khắc {1} · trò chuyện {2} · bảng tin {3} · ảnh đại diện {4}", dayLabel(today.day), today.moments, today.chat, today.feed, today.avatars)}</p>}
-          <p className="text-xs text-[var(--muted)]">{t("Mỗi người tối đa 30 ảnh mới một ngày.")}</p>
+          <BarChart label={t("Ảnh mới mỗi ngày, 14 ngày qua")} days={data.mediaDaily.map(item => item.day)} values={data.mediaDaily.map(item => item.moments + item.chat + item.feed + item.avatars)} height={160} average />
+          {today && <p className="text-sm text-[var(--a-muted)]">{t("{0}: khoảnh khắc {1} · trò chuyện {2} · bảng tin {3} · ảnh đại diện {4}", dayLabel(today.day), today.moments, today.chat, today.feed, today.avatars)}</p>}
+          <p className="text-xs text-[var(--a-muted)]">{t("Mỗi người tối đa 30 ảnh mới một ngày.")}</p>
         </div>}
-      </Card>
-    </div>
+      </Panel>
   </div>;
 }

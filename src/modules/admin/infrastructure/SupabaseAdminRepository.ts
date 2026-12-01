@@ -1,11 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  AdminAction, AdminRepository, Audience, Broadcast, ClientError, CronJob, ErrorState, Health, Member, MemberDetail, MemberFilter, MemberPage,
-  MemberSort, Mute, PublicItem, PublicKind, PushCounts, PushStats, Report, ReportKind, ReportState, Season, SystemInfo, Trends,
+import {
+  actionArgs,
+  type AccountAction, type AdminAction, type AdminRepository, type Analytics, type Audience, type Broadcast, type ClientError, type Cohorts, type CronJob,
+  type Dashboard, type DashboardDay, type ErrorState, type Figures, type Health, type Member, type MemberDetail, type MemberFilter, type MemberPage,
+  type MemberSort, type Mute, type Period, type PublicItem, type PublicKind, type PushCounts, type PushStats, type Report, type ReportKind, type ReportState,
+  type Season, type SystemInfo,
 } from "../domain/Admin";
 
 const number = (value: unknown) => Number(value ?? 0) || 0;
 const text = (value: unknown) => value == null ? null : String(value);
+const maybe = (value: unknown) => value == null ? null : Number(value);
+const figures = (row: any): Figures => ({
+  dau: maybe(row?.dau), wau: maybe(row?.wau), mau: maybe(row?.mau), active: number(row?.active), newMembers: number(row?.new_members),
+  activated: number(row?.activated), d1: number(row?.d1), d1Base: number(row?.d1_base), d7: number(row?.d7), d7Base: number(row?.d7_base),
+  actions: number(row?.actions), minutes: number(row?.minutes), views: maybe(row?.views), reports: number(row?.reports),
+});
 const counts = (row: any): PushCounts => ({ delivered: number(row?.delivered), failed: number(row?.failed), canceled: number(row?.canceled), waiting: number(row?.waiting) });
 const services = (row: unknown): [string, number][] => Object.entries((row ?? {}) as Record<string, unknown>).map(([name, count]) => [name, number(count)]);
 
@@ -31,14 +40,49 @@ export class SupabaseAdminRepository implements AdminRepository {
     };
   }
 
-  async trends(): Promise<Trends> {
-    const row = await this.call<Record<string, any>>("admin_trends");
+  async dashboard(days: Period): Promise<Dashboard> {
+    const row = await this.call<Record<string, any>>("admin_dashboard", { p_days: days });
     return {
-      daily: (row?.daily ?? []).map((item: any) => ({
-        day: String(item.day), signups: number(item.signups), moments: number(item.moments), messages: number(item.messages),
-        posts: number(item.posts), practiceMinutes: number(item.practice_minutes), wishes: number(item.wishes),
+      days, from: String(row.from), to: String(row.to), known: text(row.known), viewsFrom: text(row.views_from),
+      current: figures(row.current), previous: figures(row.previous), pushReach: number(row.push_reach), errors: number(row.errors),
+      openReports: number(row.open_reports), unreadFeedback: number(row.unread_feedback),
+      series: (row.series ?? []).map((item: any): DashboardDay => ({
+        day: String(item.day), dau: maybe(item.dau), wau: maybe(item.wau), mau: maybe(item.mau), signups: number(item.signups), members: number(item.members),
+        views: maybe(item.views), moments: number(item.moments), chat: number(item.chat), channel: number(item.channel), posts: number(item.posts),
+        comments: number(item.comments), reactions: number(item.reactions), wishes: number(item.wishes), events: number(item.events), games: number(item.games),
+        minutes: number(item.minutes), reports: number(item.reports),
       })),
-      retention: { cohort: number(row?.retention?.cohort), d1: number(row?.retention?.d1), d7: number(row?.retention?.d7) },
+    };
+  }
+
+  async analytics(days: Period): Promise<Analytics> {
+    const row = await this.call<Record<string, any>>("admin_analytics", { p_days: days });
+    const funnel = row.funnel ?? {};
+    const friends = row.friends ?? {};
+    const invites = row.invites ?? {};
+    return {
+      days, active: number(row.active),
+      funnel: { joined: number(funnel.joined), username: number(funnel.username), avatar: number(funnel.avatar), friend: number(funnel.friend), made: number(funnel.made),
+        push: number(funnel.push), returned: number(funnel.returned), active7: number(funnel.active7) },
+      reach: Object.fromEntries(Object.entries(row.reach ?? {}).map(([key, value]) => [key, number(value)])),
+      hours: (row.hours ?? []).map((item: any) => ({ dow: number(item.dow), hour: number(item.hour), n: number(item.n) })),
+      friends: { none: number(friends.none), few: number(friends.few), some: number(friends.some), many: number(friends.many), lots: number(friends.lots),
+        average: maybe(friends.average), groups: number(friends.groups), groupMedian: maybe(friends.group_median) },
+      notifications: (row.notifications ?? []).map((item: any) => ({ category: String(item.category), inbox: number(item.inbox), read: number(item.read),
+        pushed: number(item.pushed), failed: number(item.failed), turnedOff: number(item.turned_off) })),
+      top: (row.top ?? []).map((item: any) => ({ id: String(item.id), name: String(item.name ?? ""), username: item.username ?? null, avatarUrl: item.avatar_url ?? null,
+        actions: number(item.actions), moments: number(item.moments), messages: number(item.messages), posts: number(item.posts), minutes: number(item.minutes),
+        lastActive: text(item.last_active) })),
+      invites: { since: text(invites.since), friend: number(invites.friend), group: number(invites.group), newcomers: number(invites.newcomers),
+        inviters: (invites.inviters ?? []).map((item: any) => ({ id: String(item.id), name: String(item.name ?? ""), n: number(item.n) })) },
+    };
+  }
+
+  async cohorts(weeks: number): Promise<Cohorts> {
+    const row = await this.call<Record<string, any>>("admin_cohorts", { p_weeks: weeks });
+    return {
+      known: text(row.known), weeks: number(row.weeks),
+      cohorts: (row.cohorts ?? []).map((item: any) => ({ start: String(item.start), size: number(item.size), weeks: (item.weeks ?? []).map(maybe) })),
     };
   }
 
@@ -58,9 +102,10 @@ export class SupabaseAdminRepository implements AdminRepository {
   async members(query: string, filter: MemberFilter, sort: MemberSort, limit: number): Promise<MemberPage> {
     const rows = await this.call<any[]>("admin_list_members", { p_query: query, p_filter: filter, p_sort: sort, p_limit: limit, p_offset: 0 });
     const members: Member[] = (rows ?? []).map(row => ({
-      id: row.user_id, name: row.name ?? "", username: row.username ?? null, avatarUrl: row.avatar_url ?? null, joinedAt: row.joined_at,
+      id: row.user_id, name: row.name ?? "", username: row.username ?? null, email: row.email ?? null, avatarUrl: row.avatar_url ?? null, joinedAt: row.joined_at,
       lastActive: text(row.last_active), friends: number(row.friends), pushDevices: number(row.push_devices), reports: number(row.reports),
-      mutedUntil: row.muted_until ?? null, suspendedUntil: row.suspended_until ?? null, bot: !!row.bot, test: !!row.test,
+      actions30d: number(row.actions_30d), mutedUntil: row.muted_until ?? null, suspendedUntil: row.suspended_until ?? null, admin: !!row.admin,
+      bot: !!row.bot, test: !!row.test,
     }));
     return { members, total: number(rows?.[0]?.total) };
   }
@@ -69,15 +114,31 @@ export class SupabaseAdminRepository implements AdminRepository {
     const row = await this.call<Record<string, any>>("admin_member", { p_user: id });
     const last30 = row?.last30 ?? {};
     return {
-      id: String(row.id), name: row.name ?? "", username: row.username ?? null, avatarUrl: row.avatar_url ?? null, joinedAt: row.joined_at,
-      timeZone: row.time_zone ?? null, bot: !!row.bot, test: !!row.test, suspendedUntil: row.suspended_until ?? null, mutedUntil: row.muted_until ?? null,
-      muteReason: row.mute_reason ?? null, lastActive: text(row.last_active), activeDays: (row.active_days ?? []).map(String),
-      friends: number(row.friends), groups: number(row.groups),
+      id: String(row.id), name: row.name ?? "", displayName: row.display_name ?? "", username: row.username ?? null, bio: row.bio ?? null, email: row.email ?? null,
+      lastSignInAt: row.last_sign_in_at ?? null, avatarUrl: row.avatar_url ?? null, joinedAt: row.joined_at, timeZone: row.time_zone ?? null,
+      admin: !!row.admin, cryptoAdmin: !!row.crypto_admin, bot: !!row.bot, test: !!row.test, suspendedUntil: row.suspended_until ?? null,
+      mutedUntil: row.muted_until ?? null, muteReason: row.mute_reason ?? null, lastActive: text(row.last_active), activeDays: (row.active_days ?? []).map(String),
+      friends: number(row.friends), groups: number(row.groups), actions30d: number(row.actions_30d),
       last30: { moments: number(last30.moments), messages: number(last30.messages), posts: number(last30.posts), practiceMinutes: number(last30.practice_minutes), wishes: number(last30.wishes) },
       devices: (row.devices ?? []).map((item: any) => ({ service: String(item.service), since: String(item.since) })),
       reports: (row.reports ?? []).map((item: any) => ({ kind: item.kind, reason: item.reason, status: item.status, createdAt: item.created_at, excerpt: item.excerpt ?? null })),
       features: (row.features ?? []).map(String),
+      history: (row.history ?? []).map((item: any) => ({ action: String(item.action), detail: (item.detail ?? {}) as Record<string, unknown>, createdAt: item.created_at, adminName: String(item.admin_name ?? "") })),
     };
+  }
+
+  async act(userId: string, request: AccountAction, reason: string): Promise<Record<string, unknown>> {
+    return await this.call<Record<string, unknown>>("admin_account_action", { p_user: userId, p_action: request.action, p_args: actionArgs(request), p_reason: reason });
+  }
+
+  async deleteAccount(userId: string, confirm: string, reason: string): Promise<void> {
+    const { data, error } = await this.db.functions.invoke("admin-delete-account", { body: { user: userId, confirm, reason } });
+    if (error) {
+      // The error only says that the function refused; the reason is in the function's answer.
+      const why = await (error as { context?: Response }).context?.json?.().then(body => body?.error, () => undefined);
+      throw new Error(typeof why === "string" ? why : error.message);
+    }
+    if (data?.error) throw new Error(data.error);
   }
 
   async recent(kind: PublicKind, before?: string): Promise<PublicItem[]> {

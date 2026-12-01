@@ -1,4 +1,4 @@
-/** What the admin pages show. Every call is refused by the server for anyone but an app admin. */
+/** What the admin pages show and do. Every call is refused by the server for anyone but an app admin. */
 export interface Health {
   users: number;
   new7d: number;
@@ -21,21 +21,88 @@ export interface Health {
   mediaToday: number;
 }
 
-/** One day of the overview, real members only. */
-export interface TrendDay {
-  day: string;
-  signups: number;
-  moments: number;
-  messages: number;
-  posts: number;
-  practiceMinutes: number;
-  wishes: number;
+export type Period = 7 | 30 | 90;
+export const periods: readonly Period[] = [7, 30, 90];
+export const periodOf = (value: string | null): Period => value === "7" ? 7 : value === "90" ? 90 : 30;
+
+/** One period's numbers (public.admin_dashboard), for the period and the one before it. */
+export interface Figures {
+  /** People who opened the app, on average a day; null before the app counted it. */
+  dau: number | null;
+  wau: number | null;
+  mau: number | null;
+  active: number;
+  newMembers: number;
+  activated: number;
+  d1: number;
+  d1Base: number;
+  d7: number;
+  d7Base: number;
+  actions: number;
+  minutes: number;
+  views: number | null;
+  reports: number;
 }
 
-export interface Trends {
-  daily: TrendDay[];
-  /** Of those who joined 8 to 30 days ago: how many came back the next day, and within a week. */
-  retention: { cohort: number; d1: number; d7: number };
+export interface DashboardDay {
+  day: string;
+  dau: number | null;
+  wau: number | null;
+  mau: number | null;
+  signups: number;
+  members: number;
+  views: number | null;
+  moments: number;
+  chat: number;
+  channel: number;
+  posts: number;
+  comments: number;
+  reactions: number;
+  wishes: number;
+  events: number;
+  games: number;
+  minutes: number;
+  reports: number;
+}
+
+export interface Dashboard {
+  days: Period;
+  from: string;
+  to: string;
+  /** The first day the app counted who opened it. */
+  known: string | null;
+  /** The first day visits of the landing page were counted a day. */
+  viewsFrom: string | null;
+  current: Figures;
+  previous: Figures;
+  pushReach: number;
+  errors: number;
+  openReports: number;
+  unreadFeedback: number;
+  series: DashboardDay[];
+}
+
+export type Feature = "mode" | "moments" | "chat" | "channel" | "feed" | "reactions" | "meditation" | "wishes" | "calendar" | "groups" | "games";
+export const features: readonly Feature[] = ["mode", "moments", "chat", "channel", "feed", "reactions", "meditation", "wishes", "calendar", "groups", "games"];
+
+export interface Analytics {
+  days: Period;
+  active: number;
+  funnel: { joined: number; username: number; avatar: number; friend: number; made: number; push: number; returned: number; active7: number };
+  reach: Partial<Record<Feature, number>>;
+  /** Actions by weekday (1 Monday … 7 Sunday) and hour, Vietnam's time. */
+  hours: { dow: number; hour: number; n: number }[];
+  friends: { none: number; few: number; some: number; many: number; lots: number; average: number | null; groups: number; groupMedian: number | null };
+  notifications: { category: string; inbox: number; read: number; pushed: number; failed: number; turnedOff: number }[];
+  top: { id: string; name: string; username: string | null; avatarUrl: string | null; actions: number; moments: number; messages: number; posts: number; minutes: number; lastActive: string | null }[];
+  invites: { since: string | null; friend: number; group: number; newcomers: number; inviters: { id: string; name: string; n: number }[] };
+}
+
+export interface Cohorts {
+  known: string | null;
+  weeks: number;
+  /** Each week's newcomers, and how many of them opened the app in each week since; null for a week not seen yet. */
+  cohorts: { start: string; size: number; weeks: (number | null)[] }[];
 }
 
 export type ReportKind = "message" | "wish" | "feed_post";
@@ -56,21 +123,24 @@ export interface Report {
   status: ReportState;
 }
 
-export type MemberFilter = "all" | "new" | "active" | "inactive" | "reported" | "muted" | "suspended" | "bots";
-export type MemberSort = "new" | "active" | "name";
+export type MemberFilter = "all" | "new" | "active" | "inactive" | "reported" | "muted" | "suspended" | "bots" | "admins";
+export type MemberSort = "new" | "active" | "name" | "activity" | "friends" | "reports";
 
 export interface Member {
   id: string;
   name: string;
   username: string | null;
+  email: string | null;
   avatarUrl: string | null;
   joinedAt: string;
   lastActive: string | null;
   friends: number;
   pushDevices: number;
   reports: number;
+  actions30d: number;
   mutedUntil: string | null;
   suspendedUntil: string | null;
+  admin: boolean;
   bot: boolean;
   test: boolean;
 }
@@ -80,14 +150,27 @@ export interface MemberPage {
   total: number;
 }
 
+export interface AdminTouch {
+  action: string;
+  detail: Record<string, unknown>;
+  createdAt: string;
+  adminName: string;
+}
+
 /** One member in counts: who they are, how much they did, never what they wrote. */
 export interface MemberDetail {
   id: string;
   name: string;
+  displayName: string;
   username: string | null;
+  bio: string | null;
+  email: string | null;
+  lastSignInAt: string | null;
   avatarUrl: string | null;
   joinedAt: string;
   timeZone: string | null;
+  admin: boolean;
+  cryptoAdmin: boolean;
   bot: boolean;
   test: boolean;
   suspendedUntil: string | null;
@@ -97,10 +180,36 @@ export interface MemberDetail {
   activeDays: string[];
   friends: number;
   groups: number;
+  actions30d: number;
   last30: { moments: number; messages: number; posts: number; practiceMinutes: number; wishes: number };
   devices: { service: string; since: string }[];
   reports: { kind: ReportKind; reason: string; status: ReportState; createdAt: string; excerpt: string | null }[];
   features: string[];
+  history: AdminTouch[];
+}
+
+/** What an admin can do to an account from /admin (public.admin_account_action, 0124). */
+export type AccountAction =
+  | { action: "account.suspend"; hours: 0 | 1 | 24 | 168 | 720 }
+  | { action: "account.unsuspend" }
+  | { action: "account.sign_out" }
+  | { action: "profile.update"; displayName: string; username: string; bio: string }
+  | { action: "profile.clear_avatar" }
+  | { action: "feature.grant" | "feature.revoke"; feature: "app_admin" | "couple_expenses" }
+  | { action: "content.purge_public"; days: number }
+  | { action: "notify.send"; title: string; body: string }
+  | { action: "push.reset" };
+
+/** The arguments the server takes for an action. */
+export function actionArgs(request: AccountAction): Record<string, unknown> {
+  switch (request.action) {
+    case "account.suspend": return { hours: request.hours };
+    case "profile.update": return { display_name: request.displayName, username: request.username, bio: request.bio };
+    case "feature.grant": case "feature.revoke": return { feature: request.feature };
+    case "content.purge_public": return { days: request.days };
+    case "notify.send": return { title: request.title, body: request.body };
+    default: return {};
+  }
 }
 
 export type PublicKind = "message" | "wish";
@@ -220,11 +329,16 @@ export interface AdminAction {
 
 export interface AdminRepository {
   health(): Promise<Health>;
-  trends(): Promise<Trends>;
+  dashboard(days: Period): Promise<Dashboard>;
+  analytics(days: Period): Promise<Analytics>;
+  cohorts(weeks: number): Promise<Cohorts>;
   reports(state?: ReportState): Promise<Report[]>;
   resolve(kind: ReportKind, id: string, action: "remove" | "dismiss", muteMinutes: number): Promise<void>;
   members(query: string, filter: MemberFilter, sort: MemberSort, limit: number): Promise<MemberPage>;
   member(id: string): Promise<MemberDetail>;
+  act(userId: string, request: AccountAction, reason: string): Promise<Record<string, unknown>>;
+  /** Deletes the account for good (the Edge Function admin-delete-account). */
+  deleteAccount(userId: string, confirm: string, reason: string): Promise<void>;
   recent(kind: PublicKind, before?: string): Promise<PublicItem[]>;
   remove(kind: PublicKind, id: string, reason: string): Promise<void>;
   mutes(): Promise<Mute[]>;
@@ -243,8 +357,13 @@ export interface AdminRepository {
   actions(): Promise<AdminAction[]>;
 }
 
+// ── Pure helpers for the pages: tested in admin.test.ts ─────────────────────────────────────────────────
+
 /** "12%": a share of the members, rounded; a dash with nobody to count. */
 export const share = (part: number, whole: number) => whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
+
+/** A part of a whole as a number from 0 to 100, or null without a whole. */
+export const percent = (part: number, whole: number): number | null => whole > 0 ? (part / whole) * 100 : null;
 
 /** "51,1 MB". */
 export function bytes(value: number, locale: string): string {
@@ -264,6 +383,55 @@ export function daysSince(day: string | null, today: Date): number | null {
   return Math.round((now - then) / 86_400_000);
 }
 
+/**
+ * How a number moved against the period before. A count moves by a share of itself ("+12%"), a rate by points
+ * ("+5"): `points` says which. Nothing to compare with gives no direction.
+ */
+export function change(current: number | null, previous: number | null, points = false): { value: number | null; direction: "up" | "down" | "flat" } {
+  if (current === null || previous === null || !Number.isFinite(current) || !Number.isFinite(previous)) return { value: null, direction: "flat" };
+  const value = points ? current - previous : previous === 0 ? null : ((current - previous) / previous) * 100;
+  if (value === null) return { value: null, direction: current > 0 ? "up" : "flat" };
+  const rounded = Math.round(value * 10) / 10;
+  return { value: rounded, direction: Math.abs(rounded) < 0.5 ? "flat" : rounded > 0 ? "up" : "down" };
+}
+
+/** Round steps from 0 that cover `max`: 0, 5, 10, 15… with about `count` of them. */
+export function ticks(max: number, count = 4): number[] {
+  if (!(max > 0)) return [0, 1];
+  const rough = max / count;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map(factor => factor * magnitude).find(candidate => candidate >= rough) ?? 10 * magnitude;
+  const top = Math.ceil(max / step) * step;
+  const steps: number[] = [];
+  for (let value = 0; value <= top + step / 2; value += step) steps.push(Math.round(value * 1000) / 1000);
+  return steps;
+}
+
+/** The average of the last `size` days for each day, over the days known so far; null where none is known. */
+export function movingAverage(values: (number | null)[], size = 7): (number | null)[] {
+  return values.map((_, index) => {
+    const window = values.slice(Math.max(0, index - size + 1), index + 1).filter((value): value is number => value !== null);
+    return window.length ? Math.round((window.reduce((sum, value) => sum + value, 0) / window.length) * 10) / 10 : null;
+  });
+}
+
+/** Which of `steps` shades a value: 0 for nothing, the darkest for the most. */
+export function shadeOf(value: number | null, max: number, steps: number): number | null {
+  if (value === null) return null;
+  if (value <= 0 || max <= 0) return 0;
+  return Math.min(steps - 1, 1 + Math.floor((value / max) * (steps - 1 - 0.0001)));
+}
+
+/** Rows as CSV: quoted where needed, numbers as they are, empty for nothing. */
+export function toCsv(rows: readonly (readonly (string | number | null | undefined)[])[]): string {
+  const cell = (value: string | number | null | undefined) => {
+    if (value === null || value === undefined) return "";
+    const text = String(value);
+    return /[",\n\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return rows.map(row => row.map(cell).join(",")).join("\r\n");
+}
+
 /** The pages of the admin area, in the order of its tabs. */
-export const adminTabs = ["", "members", "content", "push", "challenge", "system", "log"] as const;
+export const adminTabs = ["", "analytics", "members", "moderation", "push", "challenge", "system", "log"] as const;
 export type AdminTab = typeof adminTabs[number];

@@ -1,186 +1,112 @@
 import { useQuery } from "@tanstack/react-query";
-import { BellRing, Bot, ExternalLink, Flag, MessageCircle, MicOff, Search, ShieldAlert, Smartphone, Users } from "lucide-react";
+import { Bot, Download, Flag, KeyRound, LogOut, MessageCircle, MicOff, Search, ShieldAlert, ShieldCheck, UserRound } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useFeatures } from "../../../../kernel/features";
-import { locale, t } from "../../../../kernel/i18n";
+import { t } from "../../../../kernel/i18n";
 import { Avatar } from "../../../../kernel/ui/Avatar";
 import { Button } from "../../../../kernel/ui/Button";
-import { Card } from "../../../../kernel/ui/Card";
 import { Chip } from "../../../../kernel/ui/Chip";
-import { DialogPanel } from "../../../../kernel/ui/DialogPanel";
-import { daysSince, type Member, type MemberDetail, type MemberFilter, type MemberSort } from "../../domain/Admin";
-import { adminKey, ConfirmButton, dayLabel, Empty, Failed, Loading, number, serviceName, Stat, useAct, useAdmin, when } from "../parts";
+import { MoreMenu } from "../../../../kernel/ui/MoreMenu";
+import type { Member, MemberFilter, MemberSort } from "../../domain/Admin";
+import { adminKey, dayLabel, Failed, Loading, seen, useAdmin } from "../parts";
+import { formatNumber } from "../ui/charts";
+import { DataTable } from "../ui/DataTable";
+import { Badge, downloadCsv, Empty, Panel } from "../ui/kit";
+import { ActionDialog, type Pending } from "./accountActions";
 
 const filters: [MemberFilter, string][] = [
-  ["all", t("Tất cả")], ["new", t("Mới 7 ngày")], ["active", t("Hoạt động 7 ngày")], ["inactive", t("Vắng 30 ngày")],
-  ["reported", t("Bị báo cáo")], ["muted", t("Đang tắt tiếng")], ["suspended", t("Đang khóa")], ["bots", t("Bot và thử")],
+  ["all", t("Tất cả")], ["new", t("Mới 7 ngày")], ["active", t("Hoạt động 7 ngày")], ["inactive", t("Vắng 30 ngày")], ["reported", t("Bị báo cáo")],
+  ["muted", t("Đang tắt tiếng")], ["suspended", t("Đang khóa")], ["admins", t("Quản trị viên")], ["bots", t("Bot và thử")],
 ];
-const sorts: [MemberSort, string][] = [["new", t("Mới tham gia")], ["active", t("Mở app gần đây")], ["name", t("Tên A–Z")]];
 const page = 50;
-const muteFor: [minutes: number, label: string][] = [[60, t("Tắt tiếng 1 giờ")], [1440, t("Tắt tiếng 24 giờ")], [10080, t("Tắt tiếng 7 ngày")]];
 
-/** "mở app hôm nay", "mở app 3 ngày trước", or "chưa mở app" for someone never seen. */
-function lastSeen(day: string | null, today = new Date()): string {
-  const days = daysSince(day, today);
-  if (days === null) return t("chưa mở app");
-  return t("mở app {0}", days <= 0 ? t("hôm nay") : days === 1 ? t("hôm qua") : t("{0} ngày trước", days));
+function Status({ member }: { member: Member }) {
+  return <span className="flex flex-wrap justify-end gap-1 md:justify-start">
+    {member.admin && <Badge tone="info"><ShieldCheck size={12} aria-hidden="true" />{t("Admin")}</Badge>}
+    {member.suspendedUntil && <Badge tone="danger"><ShieldAlert size={12} aria-hidden="true" />{t("Đang khóa")}</Badge>}
+    {member.mutedUntil && <Badge tone="warn"><MicOff size={12} aria-hidden="true" />{t("Tắt tiếng")}</Badge>}
+    {member.bot && <Badge><Bot size={12} aria-hidden="true" />{t("Bot")}</Badge>}
+    {member.test && <Badge>{t("Tài khoản thử")}</Badge>}
+    {!member.admin && !member.suspendedUntil && !member.mutedUntil && !member.bot && !member.test && <span className="text-[var(--a-muted)]">—</span>}
+  </span>;
 }
 
-/** Everyone with an account: found by name or @username, filtered, each one opened in counts. */
+/** Everyone with an account, in columns to compare: found, filtered, sorted, opened, and acted on from their row. */
 export default function Members() {
   const admin = useAdmin();
-  const [params, setParams] = useSearchParams();
+  const [, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MemberFilter>("all");
   const [sort, setSort] = useState<MemberSort>("new");
   const [limit, setLimit] = useState(page);
+  const [pending, setPending] = useState<{ member: Member; action: Pending } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const typed = useDeferredValue(query.trim());
   const list = useQuery({
     queryKey: [...adminKey, "members", typed, filter, sort, limit], queryFn: () => admin.members(typed, filter, sort, limit),
     placeholderData: previous => previous,
   });
-  const selected = params.get("user");
-  const open = (id: string | null) => setParams(current => {
-    const next = new URLSearchParams(current);
-    if (id) next.set("user", id); else next.delete("user");
-    return next;
-  });
+  const open = (id: string) => setParams(current => { const next = new URLSearchParams(current); next.set("user", id); return next; });
+  async function exportAll() {
+    setExporting(true);
+    try {
+      const all = await admin.members(typed, filter, sort, 500);
+      downloadCsv("thanh-vien", [
+        [t("Tên"), "@username", "Email", t("Tham gia"), t("Mở app lần cuối"), t("Bạn bè"), t("Thiết bị"), t("Hoạt động 30 ngày"), t("Báo cáo"), t("Admin"), t("Đang khóa"), t("Tắt tiếng"), t("Bot"), t("Thử")],
+        ...all.members.map(member => [member.name, member.username, member.email, member.joinedAt.slice(0, 10), member.lastActive, member.friends, member.pushDevices,
+          member.actions30d, member.reports, member.admin ? 1 : 0, member.suspendedUntil ? 1 : 0, member.mutedUntil ? 1 : 0, member.bot ? 1 : 0, member.test ? 1 : 0]),
+      ]);
+    } finally { setExporting(false); }
+  }
 
-  return <div className="space-y-4">
-    <Card>
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-        <label className="grid gap-1 text-sm font-semibold">{t("Tìm theo tên hoặc @username")}
+  return <div className="admin-grid">
+    <Panel title={t("Thành viên")} hint={list.data ? t("{0} thành viên khớp", formatNumber(list.data.total)) : undefined}
+      actions={<button type="button" className="admin-icon-button" onClick={() => void exportAll()} disabled={exporting} aria-label={t("Tải CSV: {0}", t("Thành viên"))}>
+        <Download size={16} aria-hidden="true" /><span className="hidden sm:inline">CSV</span></button>}>
+      <div className="admin-toolbar">
+        <label className="grid min-w-[16rem] flex-1 gap-1 text-sm font-semibold">{t("Tìm theo tên, @username hoặc email")}
           <span className="relative">
-            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--a-muted)]" />
             <input type="search" className="field !pl-9" value={query} onChange={event => { setQuery(event.target.value); setLimit(page); }} />
           </span>
         </label>
-        <label className="grid gap-1 text-sm font-semibold">{t("Sắp xếp")}
-          <select className="field" value={sort} onChange={event => setSort(event.target.value as MemberSort)}>
-            {sorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
       </div>
-      <div role="group" aria-label={t("Lọc thành viên")} className="mt-3 flex gap-2 overflow-x-auto pb-1">
+      <div role="group" aria-label={t("Lọc thành viên")} className="admin-chips mt-3">
         {filters.map(([value, label]) => <Chip key={value} pressed={filter === value} onClick={() => { setFilter(value); setLimit(page); }}>{label}</Chip>)}
       </div>
-    </Card>
-
-    {list.isError ? <Failed error={list.error} /> : !list.data ? <Loading className="h-64" /> : <section aria-label={t("Danh sách thành viên")} className="space-y-2">
-      <p aria-live="polite" className="text-sm font-semibold text-[var(--muted)]">{t("{0} người", list.data.total)}</p>
-      {list.data.members.length === 0 ? <Empty>{t("Không có ai khớp.")}</Empty> : <ul className="grid gap-2">
-        {list.data.members.map(member => <li key={member.id}><MemberRow member={member} onOpen={() => open(member.id)} /></li>)}
-      </ul>}
-      {list.data.members.length < list.data.total && <Button variant="ghost" disabled={list.isFetching} onClick={() => setLimit(limit + page)}>{t("Xem thêm")}</Button>}
-    </section>}
-
-    {selected && <MemberDialog id={selected} onClose={() => open(null)} />}
+      <div className="mt-3">
+        {list.isError ? <Failed error={list.error} /> : !list.data ? <Loading className="h-64" /> : list.data.members.length === 0 ? <Empty>{t("Không có ai khớp.")}</Empty>
+          : <DataTable label={t("Danh sách thành viên")} rows={list.data.members} rowKey={member => member.id} sort={sort} onSort={value => { setSort(value as MemberSort); setLimit(page); }}
+            onOpen={member => open(member.id)} openLabel={member => t("Mở {0}", member.name || member.username || "")}
+            columns={[
+              { key: "member", label: t("Thành viên"), sort: "name", cell: member => <>
+                <span aria-hidden="true"><Avatar name={member.name || "?"} src={member.avatarUrl} className="size-9 bg-[var(--a-ink)] text-xs font-black text-[var(--a-panel)]" /></span>
+                <span className="min-w-0"><b className="block truncate">{member.name || t("(chưa có tên)")}</b>
+                  {member.username && <span className="block truncate text-xs text-[var(--a-muted)]">@{member.username}</span>}</span>
+              </> },
+              { key: "email", label: "Email", wide: true, cell: member => <span className="text-[var(--a-muted)]">{member.email ?? "—"}</span> },
+              { key: "joined", label: t("Tham gia"), sort: "new", cell: member => dayLabel(member.joinedAt) },
+              { key: "seen", label: t("Mở app"), sort: "active", cell: member => seen(member.lastActive) },
+              { key: "friends", label: t("Bạn bè"), sort: "friends", align: "end", cell: member => formatNumber(member.friends) },
+              { key: "devices", label: t("Thiết bị"), align: "end", wide: true, cell: member => formatNumber(member.pushDevices) },
+              { key: "actions", label: t("Hoạt động 30 ngày"), sort: "activity", align: "end", cell: member => <b>{formatNumber(member.actions30d)}</b> },
+              { key: "reports", label: t("Báo cáo"), sort: "reports", align: "end", cell: member => member.reports
+                ? <span className="inline-flex items-center gap-1 font-bold text-[var(--danger)]"><Flag size={13} aria-hidden="true" />{member.reports}</span> : "0" },
+              { key: "status", label: t("Trạng thái"), cell: member => <Status member={member} /> },
+            ]}
+            menu={member => <MoreMenu label={t("Thao tác với {0}", member.name || member.username || "")}>
+              <button type="button" onClick={() => open(member.id)}><UserRound size={16} aria-hidden="true" />{t("Xem chi tiết")}</button>
+              <Link to={`/chat/with/${member.id}`}><MessageCircle size={16} aria-hidden="true" />{t("Nhắn tin")}</Link>
+              <button type="button" onClick={() => setPending({ member, action: { kind: member.mutedUntil ? "unmute" : "mute" } })}>
+                <MicOff size={16} aria-hidden="true" />{member.mutedUntil ? t("Bỏ tắt tiếng") : t("Tắt tiếng ở Kênh chung")}</button>
+              {!member.admin && <button type="button" onClick={() => setPending({ member, action: { kind: "sign_out" } })}><LogOut size={16} aria-hidden="true" />{t("Đăng xuất mọi thiết bị")}</button>}
+              {!member.admin && <button type="button" className="text-[var(--danger)]" onClick={() => setPending({ member, action: { kind: member.suspendedUntil ? "unsuspend" : "suspend" } })}>
+                <KeyRound size={16} aria-hidden="true" />{member.suspendedUntil ? t("Mở khóa") : t("Khóa tài khoản")}</button>}
+            </MoreMenu>} />}
+        {list.data && list.data.members.length < list.data.total
+          && <Button variant="ghost" className="mt-3" disabled={list.isFetching} onClick={() => setLimit(limit + page)}>{t("Xem thêm")}</Button>}
+      </div>
+    </Panel>
+    {pending && <ActionDialog target={{ id: pending.member.id, name: pending.member.name, username: pending.member.username }} pending={pending.action} onClose={() => setPending(null)} />}
   </div>;
-}
-
-function MemberRow({ member, onOpen }: { member: Member; onOpen(): void }) {
-  return <button type="button" onClick={onOpen} className="admin-row pressable w-full text-left hover:bg-[var(--surface)]">
-    <span aria-hidden="true" className="shrink-0"><Avatar name={member.name || "?"} src={member.avatarUrl} className="size-11 bg-[var(--ink)] text-sm font-black text-[var(--paper)]" /></span>
-    <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <b className="break-words">{member.name || t("(chưa có tên)")}</b>
-        {member.username && <span className="text-sm text-[var(--muted)]">@{member.username}</span>}
-        {member.bot && <span className="admin-badge"><Bot size={12} aria-hidden="true" />{t("Bot")}</span>}
-        {member.test && <span className="admin-badge">{t("Tài khoản thử")}</span>}
-        {member.mutedUntil && <span className="admin-badge" data-tone="warn"><MicOff size={12} aria-hidden="true" />{t("Tắt tiếng")}</span>}
-        {member.suspendedUntil && <span className="admin-badge" data-tone="danger"><ShieldAlert size={12} aria-hidden="true" />{t("Đang khóa")}</span>}
-        {member.reports > 0 && <span className="admin-badge" data-tone="danger"><Flag size={12} aria-hidden="true" />{t("{0} báo cáo", member.reports)}</span>}
-      </span>
-      <span className="mt-1 block text-sm text-[var(--muted)]">
-        {t("Tham gia {0} · {1} · {2} bạn · {3} thiết bị", dayLabel(member.joinedAt), lastSeen(member.lastActive), member.friends, member.pushDevices)}
-      </span>
-    </span>
-  </button>;
-}
-
-function MemberDialog({ id, onClose }: { id: string; onClose(): void }) {
-  const admin = useAdmin();
-  const features = useFeatures();
-  const { run, busy, notice } = useAct();
-  const detail = useQuery({ queryKey: [...adminKey, "member", id], queryFn: () => admin.member(id) });
-  const person = detail.data;
-  const mute = (minutes: number, reason: string) => run(async () => {
-    await admin.mute(id, minutes, reason);
-    return minutes === 0 ? t("Đã bỏ tắt tiếng.") : t("Đã tắt tiếng ở Kênh chung.");
-  });
-
-  return <DialogPanel open onOpenChange={value => { if (!value) onClose(); }} title={person?.name || t("Thành viên")}
-    description={person ? [person.username ? `@${person.username}` : "", t("Tham gia {0}", dayLabel(person.joinedAt)), person.timeZone ?? ""].filter(Boolean).join(" · ") : t("Đang tải…")}>
-    {detail.isError ? <Failed error={detail.error} /> : !person ? <Loading className="h-48" /> : <div className="space-y-4">
-      {notice}
-      <div className="flex flex-wrap gap-2">
-        {person.bot && <span className="admin-badge"><Bot size={12} aria-hidden="true" />{t("Bot")}</span>}
-        {person.test && <span className="admin-badge">{t("Tài khoản thử")}</span>}
-        {person.suspendedUntil && <span className="admin-badge" data-tone="danger"><ShieldAlert size={12} aria-hidden="true" />{t("Đang khóa tới {0}", when(person.suspendedUntil))}</span>}
-        {person.mutedUntil && <span className="admin-badge" data-tone="warn"><MicOff size={12} aria-hidden="true" />{t("Tắt tiếng tới {0}", when(person.mutedUntil))}{person.muteReason ? ` · ${person.muteReason}` : ""}</span>}
-        {person.features.map(feature => <span key={feature} className="admin-badge">{feature}</span>)}
-      </div>
-
-      <ActiveDays person={person} />
-
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label={t("Khoảnh khắc, 30 ngày")} value={number(person.last30.moments)} />
-        <Stat label={t("Tin nhắn, 30 ngày")} value={number(person.last30.messages)} />
-        <Stat label={t("Bài viết, 30 ngày")} value={number(person.last30.posts)} />
-        <Stat label={t("Phút thiền, 30 ngày")} value={number(person.last30.practiceMinutes)} />
-        <Stat label={t("Điều ước, 30 ngày")} value={number(person.last30.wishes)} />
-        <Stat label={t("Bạn bè")} value={number(person.friends)} />
-        <Stat label={t("Nhóm")} value={number(person.groups)} />
-        <Stat label={t("Thiết bị nhận thông báo")} value={number(person.devices.length)} />
-      </div>
-
-      {person.devices.length > 0 && <section aria-labelledby="member-devices">
-        <h3 id="member-devices" className="mb-2 flex items-center gap-2 text-sm font-bold"><Smartphone size={16} aria-hidden="true" />{t("Thiết bị")}</h3>
-        <ul className="grid gap-1 text-sm">{person.devices.map((device, index) => <li key={index} className="flex justify-between gap-3 rounded-xl bg-[var(--soft)] px-3 py-2">
-          <span>{serviceName(device.service)}</span><span className="text-[var(--muted)]">{t("từ {0}", dayLabel(device.since))}</span>
-        </li>)}</ul>
-      </section>}
-
-      {person.reports.length > 0 && <section aria-labelledby="member-reports">
-        <h3 id="member-reports" className="mb-2 flex items-center gap-2 text-sm font-bold"><Flag size={16} aria-hidden="true" />{t("Bị báo cáo")}</h3>
-        <ul className="grid gap-1 text-sm">{person.reports.map((report, index) => <li key={index} className="rounded-xl bg-[var(--soft)] px-3 py-2">
-          <span className="block text-xs font-semibold text-[var(--muted)]">{when(report.createdAt)} · {report.status === "open" ? t("đang chờ") : report.status === "removed" ? t("đã gỡ") : t("đã bỏ qua")}</span>
-          {report.excerpt && <span className="block break-words">“{report.excerpt}”</span>}
-        </li>)}</ul>
-      </section>}
-
-      <section aria-labelledby="member-actions" className="space-y-2">
-        <h3 id="member-actions" className="text-sm font-bold">{t("Thao tác")}</h3>
-        <div className="flex flex-wrap gap-2">
-          {person.mutedUntil
-            ? <Button variant="secondary" disabled={busy} onClick={() => mute(0, "")}><BellRing size={16} aria-hidden="true" />{t("Bỏ tắt tiếng")}</Button>
-            : <>
-              {muteFor.map(([minutes, label]) =>
-                <ConfirmButton key={minutes} label={label} busy={busy} reason icon={<MicOff size={16} aria-hidden="true" />}
-                  title={t("Tắt tiếng {0}?", person.name)} description={t("Người này vẫn đọc được Kênh chung nhưng không gửi được tin cho tới khi hết hạn.")}
-                  confirm={label} onConfirm={reason => mute(minutes, reason)} />)}
-            </>}
-          <Link to={`/chat/with/${person.id}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-semibold hover:bg-[var(--soft)]"><MessageCircle size={16} aria-hidden="true" />{t("Nhắn tin")}</Link>
-          {features.has("crypto_admin") && <Link to={`/crypto/accounts?user=${person.id}`} className="pressable inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[var(--border)] px-4 text-sm font-semibold hover:bg-[var(--soft)]"><ExternalLink size={16} aria-hidden="true" />{t("Quản lý trong console")}</Link>}
-        </div>
-        <p className="text-xs text-[var(--muted)]">{t("Khóa tài khoản, đăng xuất từ xa và sửa hồ sơ làm trong console CryptoTrust, nơi mỗi thay đổi có lý do và được ghi vào chuỗi kiểm toán.")}</p>
-      </section>
-    </div>}
-  </DialogPanel>;
-}
-
-/** The last thirty days, one square a day, filled on the days the app was opened. */
-function ActiveDays({ person }: { person: MemberDetail }) {
-  const on = new Set(person.activeDays.map(day => day.slice(0, 10)));
-  const today = new Date();
-  const days = Array.from({ length: 30 }, (_, index) => {
-    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29 + index);
-    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-  });
-  const count = days.filter(day => on.has(day)).length;
-  return <section aria-labelledby="member-days">
-    <h3 id="member-days" className="mb-2 flex items-center gap-2 text-sm font-bold"><Users size={16} aria-hidden="true" />{t("Mở app {0} trên 30 ngày qua", count)}</h3>
-    <div className="admin-days" aria-hidden="true">{days.map(day => <i key={day} data-on={on.has(day) || undefined} title={new Date(`${day}T00:00:00`).toLocaleDateString(locale)} />)}</div>
-  </section>;
 }

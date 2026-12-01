@@ -24,7 +24,7 @@ function privacy(): Section[] {
     ] },
     { title: t("Dùng để làm gì"), text: [
       t("Để ứng dụng chạy: cho bạn bè thấy những gì bạn chọn chia sẻ, gửi tin nhắn và thông báo bạn đã bật, giữ chuỗi ngày và thời gian thiền. Để giữ an toàn: xử lý báo cáo, chặn spam. Để sửa lỗi và biết ứng dụng được dùng ra sao: số liệu gộp."),
-      t("Quản trị viên thấy thông tin tài khoản và số đếm của từng người (ngày tham gia, lần mở ứng dụng gần nhất, số ảnh, tin nhắn, bài viết, phút thiền) để hỗ trợ và giữ an toàn. Họ không thấy tin nhắn riêng, khoảnh khắc hay bài viết chỉ chia sẻ với bạn bè, trừ phần bị báo cáo. Ở Kênh chung và Cây Điều Ước, họ đọc như mọi người; điều ước ẩn danh chỉ ẩn tên với người khác, quản trị viên vẫn thấy người viết khi xử lý vi phạm."),
+      t("Quản trị viên thấy thông tin tài khoản (email, tên, @username) và số đếm của từng người (ngày tham gia, lần mở ứng dụng gần nhất, số ảnh, tin nhắn, bài viết, phút thiền) để hỗ trợ và giữ an toàn. Họ không thấy tin nhắn riêng, khoảnh khắc hay bài viết chỉ chia sẻ với bạn bè, trừ phần bị báo cáo. Ở Kênh chung và Cây Điều Ước, họ đọc như mọi người; điều ước ẩn danh chỉ ẩn tên với người khác, quản trị viên vẫn thấy người viết khi xử lý vi phạm."),
       t("Thỉnh thoảng quản trị viên gửi một “Thông báo từ Gnouht” tới mọi người. Bạn tắt thông báo đẩy của loại này được trong Cài đặt."),
       t("Chúng tôi không bán dữ liệu, không dùng dữ liệu để quảng cáo, và không đưa cho ai ngoài các nhà cung cấp hạ tầng dưới đây."),
     ] },
@@ -65,7 +65,7 @@ function terms(): Section[] {
       t("Không mạo danh người khác, không đăng thông tin riêng hay ảnh của người khác khi họ chưa đồng ý."),
     ] },
     { title: t("Báo cáo và xử lý"), text: [
-      t("Thấy nội dung không ổn, hãy chạm Báo cáo trên tin nhắn ở Kênh chung, trên điều ước hoặc trên bài viết. Quản trị viên có thể gỡ nội dung, tạm khóa gửi tin ở Kênh chung, hoặc tạm khóa tài khoản vi phạm."),
+      t("Thấy nội dung không ổn, hãy chạm Báo cáo trên tin nhắn ở Kênh chung, trên điều ước hoặc trên bài viết. Quản trị viên có thể gỡ nội dung, tạm khóa gửi tin ở Kênh chung, sửa tên hoặc @username vi phạm, gửi lời nhắc, khóa tài khoản, hoặc xóa tài khoản vi phạm nghiêm trọng. Mỗi việc như vậy đều được ghi lại kèm lý do."),
     ] },
     { title: t("Nội dung của bạn"), text: [t("Những gì bạn đăng vẫn là của bạn. Bạn cho phép ứng dụng lưu và hiện chúng cho những người bạn chọn, và chỉ để làm điều đó.")] },
     { title: t("Trách nhiệm"), text: [t("Ứng dụng được cung cấp như hiện có, không cam kết luôn chạy liên tục hay không có lỗi. Mỗi người chịu trách nhiệm về những gì mình đăng.")] },
