@@ -242,7 +242,7 @@ test("navigation on a phone: Mode first, a photo button in the middle, Thiền r
   for (const name of ["Thói quen", "Ghi chú"]) await expect(page.locator(".page-slot").getByRole("link", { name })).toHaveCount(0);
 });
 
-test("pins: anyone pins a post to the top of their own feed; an admin pins one for everyone and takes down someone's post", async ({ page }) => {
+test("pins: consumer feed runs in pure User mode — an admin pins for themselves only and sees no inline global pin or foreign post takedown", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   const server = await feedServer(page, [post("p1", kha, "Kha", "Họp lớp tối nay lúc 7 giờ", 30), post("p2", kha, "Kha", "Quảng cáo bán hàng", 10)]);
@@ -268,14 +268,9 @@ test("pins: anyone pins a post to the top of their own feed; an admin pins one f
   // It stands once, at the top, not again further down.
   await expect(page.getByRole("article").filter({ hasText: "Họp lớp tối nay" })).toHaveCount(1);
 
+  // Admin powers moved to /admin/moderation: consumer User mode shows no global pin or foreign delete.
   await pinned.getByLabel("Thao tác với bài viết").click();
-  await pinned.getByRole("button", { name: "Ghim cho mọi người" }).click();
-  await expect(pinned.getByText("Ghim chung")).toBeVisible();
-
-  const advert = page.getByRole("article").filter({ hasText: "Quảng cáo bán hàng" });
-  await advert.getByLabel("Thao tác với bài viết").click();
-  await advert.getByRole("button", { name: "Gỡ bài viết" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Gỡ bài viết" }).click();
-  await expect.poll(() => server.calls.filter(call => call.name === "delete_feed_post").map(call => call.body.p_id)).toEqual(["p2"]);
-  await expect(page.getByRole("article").filter({ hasText: "Quảng cáo bán hàng" })).toHaveCount(0);
+  await expect(pinned.getByRole("button", { name: "Ghim cho mọi người" })).toHaveCount(0);
+  await expect(pinned.getByRole("button", { name: "Gỡ bài viết" })).toHaveCount(0);
+  await expect(pinned.getByRole("button", { name: "Bỏ ghim của tôi" })).toBeVisible();
 });

@@ -11,12 +11,14 @@ const ORIGIN = "https://gateway.test";
 const SUPABASE = "https://supabase.test";
 const ADMIN = { id: "11111111-1111-4111-8111-111111111111", token: "supabase-admin" };
 const NORMAL = { id: "22222222-2222-4222-8222-222222222222", token: "supabase-normal" };
+const APP_ADMIN = { id: "33333333-3333-4333-8333-333333333333", token: "supabase-app-admin" };
 
 let env;
 let exec;
 let logged;
 let rpcCalls;
 let dbCalls;
+let fnCalls;
 let store;
 
 async function newKey() {
@@ -44,7 +46,7 @@ async function mint(key, account = ADMIN) {
   return send("/crypto/api/token", { method: "POST", headers: { Authorization: `Bearer ${account.token}`, DPoP: await proofFor(key, "POST", url) } });
 }
 
-async function asAdmin(key, token, path, { method = "GET", body, proof, scheme = "DPoP", address } = {}) {
+async function asAdmin(key, token, path, { method = "GET", body, proof, scheme = "DPoP", address, account = ADMIN } = {}) {
   return send(path, {
     method,
     body,
@@ -52,7 +54,7 @@ async function asAdmin(key, token, path, { method = "GET", body, proof, scheme =
     headers: {
       Authorization: `${scheme} ${token}`,
       ...(proof === null ? {} : { DPoP: proof ?? await proofFor(key, method, `${ORIGIN}${path}`, token) }),
-      "X-Supabase-Token": ADMIN.token,
+      "X-Supabase-Token": account.token,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
   });
@@ -72,6 +74,7 @@ beforeEach(async () => {
   logged = [];
   rpcCalls = [];
   dbCalls = [];
+  fnCalls = [];
   // A small stand-in for the evidence store: detections by fingerprint, chained events and batches.
   store = { detections: new Map(), events: [], sealedUntil: 0, batches: new Map(), marks: [], registered: [], sessionEnded: false };
   const hashOf = text => createHash("sha256").update(text).digest("hex");
@@ -112,11 +115,26 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     const token = new Headers(init.headers).get("authorization")?.replace("Bearer ", "");
-    const account = [ADMIN, NORMAL].find(item => item.token === token);
+    const account = [ADMIN, NORMAL, APP_ADMIN].find(item => item.token === token);
     const answer = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
     if (url.pathname === "/auth/v1/user") return account ? answer({ id: account.id, role: "authenticated" }) : answer({}, 401);
+    if (url.pathname === "/functions/v1/admin-delete-account") {
+      fnCalls.push({ path: url.pathname, body: init.body ? JSON.parse(init.body) : {}, headers: new Headers(init.headers) });
+      return answer({ ok: true });
+    }
     if (url.pathname.startsWith("/rest/v1/rpc/")) dbCalls.push({ name: url.pathname.split("/").at(-1), args: init.body ? JSON.parse(init.body) : {}, headers: new Headers(init.headers) });
     if (url.pathname === "/rest/v1/rpc/my_admin_roles") return answer(account === ADMIN ? [{ role: "crypto_admin", scope: "*" }] : []);
+    if (url.pathname === "/rest/v1/rpc/my_gateway_roles") {
+      if (account === ADMIN) return answer([{ role: "crypto_admin", scope: "*" }]);
+      if (account === APP_ADMIN) return answer([{ role: "app_admin", scope: "app_admin" }]);
+      return answer([]);
+    }
+    if (url.pathname === "/rest/v1/rpc/admin_health") return answer({ users: 42, admins_count: 1 });
+    if (url.pathname === "/rest/v1/rpc/admin_account_action") {
+      const body = JSON.parse(init.body ?? "{}");
+      if (body.p_args?.username === "taken") return answer({ code: "23505", message: "username already taken" }, 409);
+      return answer({ ok: true, action: body.p_action });
+    }
     if (url.pathname === "/rest/v1/rpc/crypto_log_event") {
       logged.push(JSON.parse(init.body));
       return answer(logged.length);
@@ -434,20 +452,26 @@ test("a key in its overlap can be retired at once, the signing key cannot", asyn
   expect(events.body.items.find(item => item.event_type === "key_retired").route).toBe("/crypto/api/keys/{kid}/retire");
 });
 
-test("with a gateway secret, every database call carries a fresh attestation and the gateway's request id", async () => {
+test("with a gateway secret, every database call carries a fresh v2 session-bound attestation and the gateway's request id", async () => {
   env.CRYPTO_DB_GATEWAY_SECRET = "gateway-secret-for-tests-0123456789abcdef";
   const key = await newKey();
-  const { token } = (await mint(key)).body;
+  const minted = (await mint(key)).body;
+  const { token, session_id: sessionId } = minted;
   const answer = await asAdmin(key, token, "/crypto/api/overview");
   expect(answer.status).toBe(200);
 
+  // Pre-session mint call carries v1 attestation bound to verified ADMIN.id.
+  const reg = dbCalls.find(item => item.name === "crypto_register_session");
+  expect(reg.headers.get("x-crypto-gateway")).toMatch(/^v1\.\d+\.[0-9a-f]{64}$/);
+
+  // Authenticated session call carries v2 attestation bound to verified ADMIN.id, function and sessionId.
   const call = dbCalls.find(item => item.name === "crypto_overview");
   const header = call.headers.get("x-crypto-gateway");
-  expect(header).toMatch(/^v1\.\d+\.[0-9a-f]{64}$/);
-  const [, seconds, mac] = header.split(".");
+  expect(header).toMatch(/^v2\.\d+\.[0-9a-f-]{36}\.[0-9a-f]{64}$/);
+  const [, seconds, sid, mac] = header.split(".");
+  expect(sid).toBe(sessionId);
   expect(Math.abs(Number(seconds) - Date.now() / 1000)).toBeLessThan(5);
-  // The test's Supabase token is not a JWT, so the account part is "-", as the database would compute it.
-  expect(mac).toBe(createHmac("sha256", env.CRYPTO_DB_GATEWAY_SECRET).update(`v1.${seconds}.-.crypto_overview`).digest("hex"));
+  expect(mac).toBe(createHmac("sha256", env.CRYPTO_DB_GATEWAY_SECRET).update(`v2.${seconds}.${ADMIN.id}.crypto_overview.${sessionId}`).digest("hex"));
   expect(call.headers.get("x-crypto-request-id")).toBe(answer.headers.get("x-request-id"));
 
   delete env.CRYPTO_DB_GATEWAY_SECRET;
@@ -462,4 +486,82 @@ test("a database refusal for an ended session carries the reason session_ended",
   const refused = await asAdmin(key, token, "/crypto/api/overview");
   expect([refused.status, refused.body.error, refused.body.reason]).toEqual([403, "not_authorized", "session_ended"]);
   expect(refused.trace.at(-1)).toMatchObject({ step: "backend", result: "fail", reason: "not_authorized:session_ended" });
+});
+
+test("app_admin plane: full 6-stage PEP, v2 HMAC attestation, strict plane isolation, allow-list, domain errors, and delete-account proxy", async () => {
+  env.CRYPTO_DB_GATEWAY_SECRET = "gateway-secret-for-tests-0123456789abcdef";
+  const appKey = await newKey();
+  const cryptoKey = await newKey();
+
+  // 1. app_admin-only principal mints a scoped DPoP token
+  const minted = await mint(appKey, APP_ADMIN);
+  expect(minted.status).toBe(200);
+  expect(minted.body).toMatchObject({ token_type: "DPoP", scope: "app_admin", roles: ["app_admin"] });
+  const { token: appToken, session_id: appSid } = minted.body;
+
+  // 2. Allowed /admin read walks all 6 PEP stages and carries v2 attestation
+  const health = await asAdmin(appKey, appToken, "/crypto/api/app-admin/rpc/admin_health", { method: "POST", body: "{}", account: APP_ADMIN });
+  expect(health.status).toBe(200);
+  expect(health.body).toEqual({ users: 42, admins_count: 1 });
+  expect(health.trace.map(s => `${s.step}:${s.result}`)).toEqual(["guard:pass", "token:pass", "proof:pass", "quota:pass", "policy:pass", "backend:pass"]);
+  const healthDb = dbCalls.find(item => item.name === "admin_health");
+  const [, sec, sid, mac] = healthDb.headers.get("x-crypto-gateway").split(".");
+  expect(sid).toBe(appSid);
+  expect(mac).toBe(createHmac("sha256", env.CRYPTO_DB_GATEWAY_SECRET).update(`v2.${sec}.${APP_ADMIN.id}.admin_health.${appSid}`).digest("hex"));
+
+  // 3. Strict plane isolation: app_admin CANNOT read /crypto SOC; crypto_admin-only CANNOT call /app-admin
+  const appToCrypto = await asAdmin(appKey, appToken, "/crypto/api/overview", { account: APP_ADMIN });
+  expect([appToCrypto.status, appToCrypto.body.error]).toEqual([403, "policy_denied"]);
+
+  const cryptoMinted = (await mint(cryptoKey, ADMIN)).body;
+  const cryptoToApp = await asAdmin(cryptoKey, cryptoMinted.token, "/crypto/api/app-admin/rpc/admin_health", { method: "POST", body: "{}", account: ADMIN });
+  expect([cryptoToApp.status, cryptoToApp.body.error, cryptoToApp.body.reason]).toEqual([403, "policy_denied", "role_not_granted"]);
+
+  // 4. Unknown RPC is refused at 404 before token/proof; unknown parameter key is refused at 400
+  const unknownRpc = await asAdmin(appKey, appToken, "/crypto/api/app-admin/rpc/drop_everything", { method: "POST", body: "{}", account: APP_ADMIN });
+  expect([unknownRpc.status, unknownRpc.body.error]).toEqual([404, "crypto_route_not_found"]);
+  const badArg = await asAdmin(appKey, appToken, "/crypto/api/app-admin/rpc/admin_health", { method: "POST", body: JSON.stringify({ injected: 1 }), account: APP_ADMIN });
+  expect([badArg.status, badArg.body.error]).toEqual([400, "rpc_arg_unknown"]);
+
+  // 5. Domain validation errors from Postgres pass through with clean message (not 502)
+  const conflict = await asAdmin(appKey, appToken, "/crypto/api/app-admin/rpc/admin_account_action", {
+    method: "POST",
+    body: JSON.stringify({ p_user: NORMAL.id, p_action: "profile.update", p_args: { username: "taken" }, p_reason: "test conflict" }),
+    account: APP_ADMIN,
+  });
+  expect([conflict.status, conflict.body.error, conflict.body.message]).toEqual([409, "database_rejected", "username already taken"]);
+
+  // 6. delete-account proxy forwards v2 attestation signed for admin_prepare_account_deletion
+  const del = await asAdmin(appKey, appToken, "/crypto/api/app-admin/delete-account", {
+    method: "POST",
+    body: JSON.stringify({ user: NORMAL.id, confirm: "normal_user", reason: "audit test deletion" }),
+    account: APP_ADMIN,
+  });
+  expect([del.status, del.body.ok]).toEqual([200, true]);
+  expect(fnCalls).toHaveLength(1);
+  const delHeader = fnCalls[0].headers.get("x-crypto-gateway");
+  const [, dSec, dSid, dMac] = delHeader.split(".");
+  expect(dSid).toBe(appSid);
+  expect(dMac).toBe(createHmac("sha256", env.CRYPTO_DB_GATEWAY_SECRET).update(`v2.${dSec}.${APP_ADMIN.id}.admin_prepare_account_deletion.${appSid}`).digest("hex"));
+  expect(fnCalls[0].headers.get("x-crypto-request-id")).toBe(del.headers.get("x-request-id"));
+
+  // 7. A-07 audit hardening: invalid event_type and NaN telemetry query bounds are rejected
+  const badLog = await asAdmin(cryptoKey, cryptoMinted.token, "/crypto/api/log", { method: "POST", body: JSON.stringify({ event_type: "BAD EVENT!!" }), account: ADMIN });
+  expect([badLog.status, badLog.body.error]).toEqual([400, "event_type_invalid"]);
+  const badQuery = await asAdmin(cryptoKey, cryptoMinted.token, "/crypto/api/edge-telemetry?from=NaN", { account: ADMIN });
+  expect([badQuery.status, badQuery.body.error]).toEqual([400, "invalid_query_parameter"]);
+
+  // 8. Migration 0128: tournament admin RPCs flow through app-admin gateway with v2 attestation; legacy/consumer side channels stay 404
+  const tCoins = await asAdmin(appKey, appToken, "/crypto/api/app-admin/rpc/admin_adjust_tournament_coins", {
+    method: "POST",
+    body: JSON.stringify({ p_user: NORMAL.id, p_delta: 50, p_note: "reward" }),
+    account: APP_ADMIN,
+  });
+  expect(tCoins.status).toBe(200);
+  const tCoinsDb = dbCalls.find(item => item.name === "admin_adjust_tournament_coins");
+  expect(tCoinsDb?.headers.get("x-crypto-gateway")).toMatch(/^v2\./);
+  for (const forbidden of ["list_admin_feedback", "mark_admin_feedback_read", "void_meditation_session", "delete_feed_post", "pin_feed_post"]) {
+    const refused = await asAdmin(appKey, appToken, `/crypto/api/app-admin/rpc/${forbidden}`, { method: "POST", body: "{}", account: APP_ADMIN });
+    expect([refused.status, refused.body.error]).toEqual([404, "crypto_route_not_found"]);
+  }
 });

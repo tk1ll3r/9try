@@ -1,7 +1,6 @@
 import { CornerUpLeft, Heart, SendHorizontal, Trash2, X } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { errorMessage } from "../../../kernel/errors";
-import { useFeatures } from "../../../kernel/features";
 import { locale, t } from "../../../kernel/i18n";
 import { useUserId } from "../../../kernel/session";
 import { useAutoGrow } from "../../../kernel/useAutoGrow";
@@ -47,8 +46,6 @@ const CommentRow = memo(function CommentRow({ comment, avatarSrc, now, canDelete
 /** The comments under a post, oldest first with each answer under the comment it answers, and the box to write one. */
 export function Comments({ post, face, autoFocus = false }: { post: Post; face(userId: string): string | null; autoFocus?: boolean }) {
   const me = useUserId();
-  // An app admin takes down any comment under a post they can see.
-  const admin = useFeatures().has("app_admin");
   const { list, add, heart, remove, sending, error } = useComments(post.id, true);
   const [text, setText] = useState("");
   const [replying, setReplying] = useState<PostComment | null>(null);
@@ -93,7 +90,7 @@ export function Comments({ post, face, autoFocus = false }: { post: Post; face(u
     {list.data?.length === 0 && <p className="pb-1 text-sm text-[var(--muted)]">{t("Chưa có bình luận. Viết lời đầu tiên.")}</p>}
     <ul className="space-y-2">
       {comments.map(comment => <CommentRow key={comment.id} comment={comment} avatarSrc={face(comment.authorId)} now={now}
-        canDelete={!comment.pending && (comment.authorId === me || post.mine || admin)} onHeart={onHeart} onReply={onReply} onDelete={onDelete} />)}
+        canDelete={!comment.pending && (comment.authorId === me || post.mine)} onHeart={onHeart} onReply={onReply} onDelete={onDelete} />)}
     </ul>
     {error && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
     {replying && <p className="mt-3 flex items-center gap-2 rounded-2xl bg-[var(--soft)] px-3 py-2 text-sm">

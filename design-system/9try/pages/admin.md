@@ -1,46 +1,37 @@
-# The admin pages (`/admin`) — a light, quiet dashboard
+# The admin pages (`/admin`) — Unified Adaptive Executive Slate Glass Command Center
 
-Overrides `../MASTER.md` for `/admin` only (chosen by the owner on 2026-12-01: "bảng điều khiển sáng, gọn"). The app's
-light or dark theme still applies; the pages trade the app's blush surfaces and stickers for neutral panels, so that
-numbers read for a long time. Rose is kept for data and for the few things that need the eye.
+Overrides `../MASTER.md` for `/admin/*` only (`layout: "standalone"`, scoped by `[data-surface="admin"]`). Designed with `ui-ux-pro-max` (`Executive Dashboard` + `Glassmorphism` + `Bento Grid`, `Variance 6 · Motion 4 · Density 8`) so operational metrics, unified account/content governance, and live controls read clearly at a glance in both Light and Dark themes.
 
-Implementation: `src/modules/admin/presentation/admin.css`, scoped by `[data-surface="admin"]` (the page and the member
-drawer), and the components in `src/modules/admin/presentation/ui/`.
+**Single Authority for Administration:** Every admin execution power (account governance, security role grants, social graph management, feed global pinning/removal, public channel announcements & moderation, feedback inbox, runtime controls) lives inside `/admin/*`. Consumer screens run in pure User mode; admins switch between `User` and `Admin` via the unified `RoleSwitch` control (`src/kernel/ui/RoleSwitch.tsx`).
+
+Implementation: `src/modules/admin/presentation/admin.css`, `AdminPage.tsx` (standalone workspace with collapsible sidebar + `Ctrl+K` Command Palette + 60s auto-refresh toggle), and `src/modules/admin/presentation/sections/`.
 
 ## Tokens
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--a-panel` | `#FFFFFF` | `#1D1519` | panels, tables, KPI cards |
-| `--a-plane` | `#F7F4F6` | `#150F12` | the member drawer's ground |
-| `--a-line` | `#EBE5E8` | `#3A2D34` | hairlines, empty day cells |
-| `--a-soft` | `#F6F2F4` | `#261C21` | wells, table header, hover |
-| `--a-ink` / `--a-muted` | `#23161D` / `#6B5761` | `#F6EEF2` / `#C0AAB5` | text |
-| `--chart-1` | `#D62872` | `#E85A9C` | the main series, bars, sparklines |
-| `--chart-2` | `#257DE0` | `#338CED` | the second series (the raw daily line under its average) |
-| `--seq-0…6` | `#F6F1F3` → `#8F1A4C` | `#2A1F25` → `#F59CC4` | magnitude: heatmap, cohort cells |
+| `--a-plane` | `#F1F5F9` | `#0B1120` | workspace canvas & drawer background |
+| `--a-panel` | `#FFFFFF` | `#131C31` | bento panels, KPI cards, tables, modals |
+| `--a-line` | `#E2E8F0` | `#23304A` | crisp hairlines, table dividers |
+| `--a-soft` | `#F8FAFC` | `#1A253D` | wells, table header, stat tiles, hover |
+| `--a-ink` / `--a-muted` | `#0F172A` / `#475569` | `#F8FAFC` / `#94A3B8` | primary & secondary text (`>= 6.5:1`) |
+| `--chart-1` | `#E11D48` | `#FB7185` | primary brand series (DAU, Moments, Rose) |
+| `--chart-2` | `#2563EB` | `#60A5FA` | secondary data series (Chat, Blue) |
+| `--chart-3` | `#059669` | `#34D399` | positive / Meditation / Emerald |
+| `--chart-4` | `#D97706` | `#FBBF24` | warning / Feed / Amber |
+| `--chart-5` | `#7C3AED` | `#A78BFA` | tertiary / Channel & Wishes / Violet |
+| `--seq-0…6` | `#F1F5F9` → `#9F1239` | `#1A253D` → `#FDA4AF` | magnitude: 7×24 heatmap & weekly cohorts |
 
-Validated with the dataviz skill's `validate_palette.js`: the chart pair passes every categorical check on both
-surfaces (`#FFFCFD`, `#21141C`); both sequential ramps grow steadily in OKLab lightness, and each step's text colour
-(dark on steps 0–4 in light and 5–6 in dark, light otherwise) keeps 5:1 at least.
+## Typography & Layout
 
-## Layout
+- **Fonts:** `Be Vietnam Pro` for Vietnamese UI copy and headings; `Fira Code` (lazy-loaded with `/admin`) for tabular KPI numbers, percentages, cron schedules, table numerics, and audit IDs.
+- **Standalone Shell (`layout: "standalone"`):** Collapsible 248px left sidebar grouped into 3 operational zones (*Giám sát · Cộng đồng · Vận hành*) with live counter badges; sticky frosted-glass Command Top Bar (up to `1560px` content width) with `Ctrl+K` Command Palette, period selector (`7/30/90 ngày`), 60s auto-refresh toggle, `CryptoTrust` SOC shortcut (for `crypto_admin`), `ThemeSwitch`, and unified `RoleSwitch` (`User | Admin`). Mobile (`< 1024px`) uses a clean slide-out drawer with zero consumer bottom-nav overlap.
+- **Bento Hierarchy:** Smart Insights alert banner → Live Operational Posture strip (Public Chat status, slow mode, active banner, admin roster counts) → 4 Hero KPI cards → 4 Compact Target Strip metrics → 12-column Bento grid (`span-4` to `span-12`).
 
-- As wide as 1440px; a 12-column grid of panels (`span-4…8` from 1024px, full width below).
-- Header: title, "Cập nhật lúc …", the period (7/30/90 days, kept in `?days=`) on the dashboard and the analysis, Reload.
-- Tabs underlined and sticky, with a count where something waits (reports, device errors).
-- Feedback of an action is a toast at the foot (above the phone's bar); a member opens in a drawer from the right
-  (the whole screen on a phone), from any tab (`?user=`).
+## Unified Operations & DataViz
 
-## Components
-
-- **Panel** — title, a line on how it is counted, its buttons (CSV, …), its content. 18px corners, 1px hairline.
-- **KPI card** — label, the number (900 weight, tabular), the move against the previous period as an arrow and words
-  (green when it is good, red when it is not, never colour alone; "không đổi" when flat), a sparkline, a note.
-- **Charts** — hand-drawn SVG: one axis, recessive grid, 2px lines (3px for the emphasised series), bars with 4px rounded
-  tops, a dashed average; a crosshair and tooltip on hover; a legend and direct labels for two series, none for one;
-  every chart has a table with the same numbers for screen readers.
-- **Tables** — sortable headers where the server sorts, a ⋯ menu per row, the first cell opens the row; on a phone each
-  row becomes a stacked block with labelled values.
-- **Actions** — every account action asks first in a dialog with a reason (3–300 characters) kept in both logs;
-  destructive ones are red; deleting an account needs the @username typed back.
+- **5-Tab `MemberDrawer`:** *Hoạt động · Nội dung · Bạn bè · Quyền & Thao tác · Lịch sử* — full auth metadata (`Copy ID`, active sessions, providers), Feed posts (global Pin/Unpin + Delete), Comments/Moments deletion, Friends/Requests/Blocks/Groups + inline `FriendPicker`, Security Roles (`crypto_admin` / `security_auditor`, gated by `crypto_admin`), custom feature grant/revoke, and Before → After audit diffs.
+- **Unified `/admin/moderation`:** Reports queue + **Bảng tin (Feed)** global Pin/Unpin & removal + **Kênh chung** message pinning/removal + official **Public Channel Announcement Composer** (with optional immediate pin) + Wishes moderation.
+- **URL-Synced Filters & `Ctrl+K`:** `/admin/members?filter=admins|suspended|muted|new` syncs with the URL and is reachable directly from `Ctrl+K` quick actions.
+- **Charts:** Hand-drawn responsive SVG (zero chart library): `AreaLineChart`, `StackedContentChart`, `FunnelChart`, `DonutChart`, `QuotaBullet`, `Heatmap`, and `CohortTable`. Every chart ships with an `sr-only` data table and keyboard/hover readouts.
+- **Bulk & Destructive Actions:** Multi-select checkbox column + floating bottom Bulk Action Bar (`notify.send`, `mute.set`, CSV export); every destructive or state-changing action requires a dialog with written reason (3–300 chars) audited in both `admin_actions` and CryptoTrust's hash chain.

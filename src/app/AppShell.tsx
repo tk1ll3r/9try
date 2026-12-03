@@ -6,6 +6,7 @@ import { preloadRoute, warmHandlers, type NavContribution } from "../kernel/modu
 import { directory, primaryScreens } from "../kernel/navigation";
 import { useNavigation, useRegistry } from "../kernel/session";
 import { ErrorBoundary } from "../kernel/ui/ErrorBoundary";
+import { RoleSwitch, useAdminRoleAccess } from "../kernel/ui/RoleSwitch";
 import { AccountMenu } from "../modules/identity/presentation/AccountMenu";
 import { t } from "../kernel/i18n";
 
@@ -255,10 +256,9 @@ export function AppShell() {
   const family = section ? [section, ...navigation.filter(item => item !== section && parentOf(item) === section)] : [];
   const primary = primaryScreens(navigation);
   const bell = navigation.find(item => item.tab === "inbox" && !parentOf(item));
-  // CryptoTrust is a separate admin workspace, so make its switch visible in the app header
-  // instead of hiding it among personal account screens.
-  const cryptoAdmin = navigation.find(item => item.to === "/crypto");
-  const mine = navigation.filter(item => item.tab === "me" && item.to !== "/crypto");
+  const { isAdmin } = useAdminRoleAccess();
+  // Admin workspaces (/admin, /crypto) are reached through the unified RoleSwitch, never mixed into personal account screens.
+  const mine = navigation.filter(item => item.tab === "me" && item.to !== "/crypto" && item.to !== "/admin");
   // The sidebar: the screens of the bottom bar, then the others that stand on their own, then the Menu.
   const others = directory(navigation).flatMap(part => part.items).filter(item => !parentOf(item) && item.primary === undefined && item.tab !== "inbox" && item.tab !== "me");
   const side = [...primary.filter(item => item.tab !== "menu"), ...others, ...primary.filter(item => item.tab === "menu")];
@@ -366,12 +366,12 @@ export function AppShell() {
 
       <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 overflow-y-auto border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_88%,transparent)] p-5 backdrop-blur-md lg:block">
         <Brand />
-        {cryptoAdmin && <Link to={cryptoAdmin.to} state={{ returnTo: pathname }} {...warmHandlers(routes, cryptoAdmin.to)}
-          aria-label={t("Chuyển sang CryptoTrust")}
-          className="mt-5 flex min-h-16 items-center gap-3 rounded-[var(--r-md)] border border-[var(--ops-line)] bg-[var(--ops-bg)] px-3 py-2.5 text-[var(--ops-ink)] shadow-[var(--e1)] transition-colors hover:bg-[var(--ops-card)]">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ops-ok)] text-[var(--ops-bg)]"><cryptoAdmin.icon size={19} aria-hidden="true" /></span>
-          <span className="min-w-0"><b className="block truncate text-sm">{t("Chuyển sang CryptoTrust")}</b><small className="block text-xs text-[var(--ops-muted)]">{t("Không gian quản trị · Topic 09")}</small></span>
-        </Link>}
+        {isAdmin && (
+          <div className="mt-5 space-y-1.5 rounded-2xl border border-[var(--border)] bg-[var(--soft)]/60 p-2.5">
+            <p className="px-1 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t("Vai trò")}</p>
+            <RoleSwitch active="user" surface="app" layout="full" />
+          </div>
+        )}
         <button type="button" onClick={() => setSearching(true)} className="pressable mt-6 flex min-h-11 w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--soft)] px-3 text-sm text-[var(--muted)]">
           <Search size={17} aria-hidden="true" /> {t("Tìm kiếm")} <kbd className="ml-auto hidden text-xs pointer-fine:inline">Ctrl K</kbd>
         </button>
@@ -394,15 +394,11 @@ export function AppShell() {
         <div className={`shell-top mb-4 flex flex-wrap items-center gap-x-2 gap-y-3 ${inChatRoom ? "hidden lg:flex" : ""}`}>
           <button type="button" onClick={() => setSearching(true)} aria-label={t("Tìm kiếm")} className="pressable order-1 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm text-[var(--muted)] shadow-[var(--e1)] lg:hidden"><Search size={17} className="shrink-0" aria-hidden /> <span className="truncate">{t("Tìm kiếm")}</span></button>
           <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3 lg:ml-auto">
-            {cryptoAdmin && (
-              <Link to={cryptoAdmin.to} state={{ returnTo: pathname }} {...warmHandlers(routes, cryptoAdmin.to)}
-                aria-label={t("Chuyển sang CryptoTrust")} title={t("Không gian quản trị · Topic 09")}
-                aria-current={pathname.startsWith("/crypto") ? "page" : undefined}
-                className={`pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border px-0 text-sm font-semibold shadow-[var(--e1)] transition sm:px-3.5 ${pathname.startsWith("/crypto") ? "border-[var(--ops-ok)] bg-[var(--ops-bg)] text-[var(--ops-ink)]" : "border-[var(--ops-line)] bg-[var(--ops-bg)] text-[var(--ops-ink)] hover:bg-[var(--ops-card)]"}`}>
-                <cryptoAdmin.icon size={18} aria-hidden="true" />
-                {/* On a phone the shield alone, so the search field keeps its width. */}
-                <span className="hidden text-left leading-tight sm:block"><b className="block">CryptoTrust · Admin</b><small className="block text-xs font-medium opacity-75">Topic 09 workspace</small></span>
-              </Link>
+            {isAdmin && (
+              <>
+                <RoleSwitch active="user" surface="app" layout="inline" className="hidden sm:inline-flex lg:hidden" />
+                <RoleSwitch active="user" surface="app" layout="compact" className="sm:hidden" />
+              </>
             )}
             {bell && (
               <Link to={bell.to} {...warmHandlers(routes, bell.to)} aria-label={bell.label} aria-current={section?.tab === "inbox" ? "page" : undefined}
@@ -410,7 +406,7 @@ export function AppShell() {
                 <span className="relative"><bell.icon size={20} aria-hidden="true" />{bell.badge && <bell.badge />}</span>
               </Link>
             )}
-            <AccountMenu items={mine} cryptoWorkspace={cryptoAdmin} active={section?.tab === "me"} />
+            <AccountMenu items={mine} active={section?.tab === "me"} />
           </div>
           <div className="order-3 w-full empty:hidden">{modules.map(({ id, indicator: Indicator }) => Indicator && <Indicator key={id} />)}</div>
           {/* Child screens stay grouped under their parent page. */}

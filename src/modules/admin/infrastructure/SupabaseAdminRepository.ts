@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   actionArgs,
-  type AccountAction, type AdminAction, type AdminRepository, type Analytics, type Audience, type Broadcast, type ClientError, type Cohorts, type CronJob,
-  type Dashboard, type DashboardDay, type ErrorState, type Figures, type Health, type Member, type MemberDetail, type MemberFilter, type MemberPage,
-  type MemberSort, type Mute, type Period, type PublicItem, type PublicKind, type PushCounts, type PushStats, type Report, type ReportKind, type ReportState,
-  type Season, type SystemInfo,
+  type AccountAction, type AdminAction, type AdminFeedPost, type AdminGroup, type AdminPin, type AdminRepository, type Analytics, type Audience, type BannerTone,
+  type Broadcast, type BulkActionRequest, type ClientError, type Cohorts, type CronJob, type Dashboard, type DashboardDay, type ErrorState,
+  type FeedbackItem, type FeedbackState, type Figures, type GroupFilter, type Health, type Member, type MemberDetail, type MemberFilter,
+  type MemberPage, type MemberSort, type Mute, type Period, type PinKind, type PublicChatMode, type PublicItem, type PublicKind, type PushCounts,
+  type PushStats, type Report, type ReportKind, type ReportState, type RuntimeConfig, type Season, type SlowSeconds, type SystemInfo,
 } from "../domain/Admin";
 
 const number = (value: unknown) => Number(value ?? 0) || 0;
@@ -17,14 +18,33 @@ const figures = (row: any): Figures => ({
 });
 const counts = (row: any): PushCounts => ({ delivered: number(row?.delivered), failed: number(row?.failed), canceled: number(row?.canceled), waiting: number(row?.waiting) });
 const services = (row: unknown): [string, number][] => Object.entries((row ?? {}) as Record<string, unknown>).map(([name, count]) => [name, number(count)]);
+const mapConfig = (row: any): RuntimeConfig => ({
+  bannerEnabled: !!row?.banner_enabled,
+  bannerTone: (row?.banner_tone === "warn" || row?.banner_tone === "promo" ? row.banner_tone : "info") as BannerTone,
+  bannerTitle: String(row?.banner_title ?? ""),
+  bannerBody: String(row?.banner_body ?? ""),
+  bannerPath: String(row?.banner_path ?? ""),
+  publicChatMode: (row?.public_chat_mode === "username_only" || row?.public_chat_mode === "locked" ? row.public_chat_mode : "open") as PublicChatMode,
+  publicChatSlowSeconds: ([0, 10, 30, 60].includes(Number(row?.public_chat_slow_seconds)) ? Number(row?.public_chat_slow_seconds) : 0) as SlowSeconds,
+  publicWelcomeEnabled: row?.public_welcome_enabled !== false,
+  updatedAt: text(row?.updated_at),
+  updatedByName: text(row?.updated_by_name),
+});
 
 export class SupabaseAdminRepository implements AdminRepository {
+  private gatewayClient: Promise<import("./AdminGatewayClient").AdminGatewayClient> | null = null;
+
   constructor(private readonly db: SupabaseClient) {}
 
+  private gateway() {
+    this.gatewayClient ??= import("./AdminGatewayClient").then(m => new m.AdminGatewayClient(this.db));
+    return this.gatewayClient;
+  }
+
+  /** All 35 privileged app_admin RPCs flow through the CryptoTrust DPoP gateway. */
   private async call<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-    const { data, error } = await this.db.rpc(name, args);
-    if (error) throw error;
-    return data as T;
+    const client = await this.gateway();
+    return client.rpc<T>(name, args);
   }
 
   async health(): Promise<Health> {
@@ -37,6 +57,15 @@ export class SupabaseAdminRepository implements AdminRepository {
       withUsername: n("with_username"), withAvatar: n("with_avatar"), withName: n("with_name"),
       openReports: n("open_reports"), unreadFeedback: n("unread_feedback"), errors24h: n("errors_24h"), errorKinds24h: n("error_kinds_24h"),
       databaseBytes: n("database_bytes"), mediaFiles: n("media_files"), mediaToday: n("media_today"),
+      adminsCount: row?.admins_count != null ? n("admins_count") : undefined,
+      cryptoAdminsCount: row?.crypto_admins_count != null ? n("crypto_admins_count") : undefined,
+      runtime: row?.runtime ? {
+        bannerEnabled: !!row.runtime.banner_enabled,
+        bannerTone: (row.runtime.banner_tone === "warn" || row.runtime.banner_tone === "promo" ? row.runtime.banner_tone : "info") as BannerTone,
+        publicChatMode: (row.runtime.public_chat_mode === "username_only" || row.runtime.public_chat_mode === "locked" ? row.runtime.public_chat_mode : "open") as PublicChatMode,
+        publicChatSlowSeconds: ([0, 10, 30, 60].includes(Number(row.runtime.public_chat_slow_seconds)) ? Number(row.runtime.public_chat_slow_seconds) : 0) as SlowSeconds,
+        publicWelcomeEnabled: row.runtime.public_welcome_enabled !== false,
+      } : undefined,
     };
   }
 
@@ -115,14 +144,41 @@ export class SupabaseAdminRepository implements AdminRepository {
     const last30 = row?.last30 ?? {};
     return {
       id: String(row.id), name: row.name ?? "", displayName: row.display_name ?? "", username: row.username ?? null, bio: row.bio ?? null, email: row.email ?? null,
-      lastSignInAt: row.last_sign_in_at ?? null, avatarUrl: row.avatar_url ?? null, joinedAt: row.joined_at, timeZone: row.time_zone ?? null,
+      lastSignInAt: row.last_sign_in_at ?? null,
+      authSessions: number(row.auth_sessions),
+      authProviders: Array.isArray(row.auth_providers) ? row.auth_providers.map(String) : [],
+      avatarUrl: row.avatar_url ?? null, joinedAt: row.joined_at, timeZone: row.time_zone ?? null,
       admin: !!row.admin, cryptoAdmin: !!row.crypto_admin, bot: !!row.bot, test: !!row.test, suspendedUntil: row.suspended_until ?? null,
       mutedUntil: row.muted_until ?? null, muteReason: row.mute_reason ?? null, lastActive: text(row.last_active), activeDays: (row.active_days ?? []).map(String),
       friends: number(row.friends), groups: number(row.groups), actions30d: number(row.actions_30d),
       last30: { moments: number(last30.moments), messages: number(last30.messages), posts: number(last30.posts), practiceMinutes: number(last30.practice_minutes), wishes: number(last30.wishes) },
       devices: (row.devices ?? []).map((item: any) => ({ service: String(item.service), since: String(item.since) })),
       reports: (row.reports ?? []).map((item: any) => ({ kind: item.kind, reason: item.reason, status: item.status, createdAt: item.created_at, excerpt: item.excerpt ?? null })),
+      roles: (row.roles ?? []).map((item: any) => ({ role: String(item.role), scope: String(item.scope ?? "*"), grantedAt: String(item.granted_at), revokedAt: text(item.revoked_at), grantedBy: text(item.granted_by) })),
       features: (row.features ?? []).map(String),
+      friendsList: (row.friends_list ?? []).map((item: any) => ({
+        id: String(item.id), name: String(item.name ?? ""), username: text(item.username), avatarUrl: text(item.avatar_url),
+        status: String(item.status ?? "accepted"), direction: item.direction === "sent" ? "sent" : "received",
+        since: String(item.since ?? ""), relationship: text(item.relationship),
+      })),
+      blocksList: (row.blocks_list ?? []).map((item: any) => ({
+        id: String(item.id), name: String(item.name ?? ""), username: text(item.username),
+        direction: item.direction === "blocks" ? "blocks" : "blocked_by", createdAt: String(item.created_at ?? ""),
+      })),
+      groupsList: (row.groups_list ?? []).map((item: any) => ({
+        id: String(item.id), name: String(item.name ?? ""), role: String(item.role ?? "member"), joinedAt: String(item.joined_at ?? ""), archived: !!item.archived,
+      })),
+      posts: (row.posts ?? []).map((item: any) => ({
+        id: String(item.id), body: String(item.body ?? ""), hasPhoto: !!item.has_photo, music: text(item.music), createdAt: String(item.created_at ?? ""),
+        reactions: number(item.reactions), comments: number(item.comments), pinnedEveryone: !!item.pinned_everyone,
+      })),
+      comments: (row.comments ?? []).map((item: any) => ({
+        id: String(item.id), postId: String(item.post_id ?? ""), body: String(item.body ?? ""), createdAt: String(item.created_at ?? ""), postAuthor: text(item.post_author),
+      })),
+      moments: (row.moments ?? []).map((item: any) => ({
+        id: String(item.id), caption: String(item.caption ?? ""), audience: String(item.audience ?? "friends"), createdAt: String(item.created_at ?? ""),
+        expiresAt: String(item.expires_at ?? ""), live: !!item.live,
+      })),
       history: (row.history ?? []).map((item: any) => ({ action: String(item.action), detail: (item.detail ?? {}) as Record<string, unknown>, createdAt: item.created_at, adminName: String(item.admin_name ?? "") })),
     };
   }
@@ -131,14 +187,15 @@ export class SupabaseAdminRepository implements AdminRepository {
     return await this.call<Record<string, unknown>>("admin_account_action", { p_user: userId, p_action: request.action, p_args: actionArgs(request), p_reason: reason });
   }
 
+  async bulkAct(userIds: string[], request: BulkActionRequest, reason: string): Promise<number> {
+    const args = request.action === "notify.send" ? { title: request.title, body: request.body } : { minutes: request.minutes };
+    const row = await this.call<Record<string, unknown>>("admin_bulk_action", { p_users: userIds, p_action: request.action, p_args: args, p_reason: reason });
+    return number(row?.affected);
+  }
+
   async deleteAccount(userId: string, confirm: string, reason: string): Promise<void> {
-    const { data, error } = await this.db.functions.invoke("admin-delete-account", { body: { user: userId, confirm, reason } });
-    if (error) {
-      // The error only says that the function refused; the reason is in the function's answer.
-      const why = await (error as { context?: Response }).context?.json?.().then(body => body?.error, () => undefined);
-      throw new Error(typeof why === "string" ? why : error.message);
-    }
-    if (data?.error) throw new Error(data.error);
+    const client = await this.gateway();
+    await client.deleteAccount(userId, confirm, reason);
   }
 
   async recent(kind: PublicKind, before?: string): Promise<PublicItem[]> {
@@ -149,8 +206,26 @@ export class SupabaseAdminRepository implements AdminRepository {
     }));
   }
 
-  async remove(kind: PublicKind, id: string, reason: string): Promise<void> {
+  async recentFeedPosts(before?: string): Promise<AdminFeedPost[]> {
+    const rows = await this.call<any[]>("admin_recent_feed_posts", { p_before: before ?? null, p_limit: 30 });
+    return (rows ?? []).map(row => ({
+      id: String(row.id), authorId: String(row.author_id), authorName: String(row.author_name ?? ""), authorAvatar: text(row.author_avatar),
+      body: String(row.body ?? ""), hasPhoto: !!row.has_photo, musicTitle: text(row.music_title),
+      reactions: number(row.reactions), comments: number(row.comments), reports: number(row.reports), pinnedEveryone: !!row.pinned_everyone,
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async remove(kind: ReportKind, id: string, reason: string): Promise<void> {
     await this.call("admin_remove_content", { p_kind: kind, p_id: id, p_reason: reason });
+  }
+
+  async pinContent(kind: PinKind, id: string, pinned: boolean, reason: string): Promise<void> {
+    await this.call("admin_pin_content", { p_kind: kind, p_id: id, p_pinned: pinned, p_reason: reason });
+  }
+
+  async postPublicMessage(body: string, pin: boolean, reason: string): Promise<string> {
+    return String(await this.call<string>("admin_post_public_message", { p_body: body, p_pin: pin, p_reason: reason }));
   }
 
   async mutes(): Promise<Mute[]> {
@@ -163,6 +238,69 @@ export class SupabaseAdminRepository implements AdminRepository {
 
   async mute(userId: string, minutes: number, reason: string): Promise<void> {
     await this.call("mute_public_chat_user", { p_user_id: userId, p_minutes: minutes, p_reason: reason || null });
+  }
+
+  async feedback(state: FeedbackState): Promise<FeedbackItem[]> {
+    const rows = await this.call<any[]>("admin_list_feedback", { p_state: state, p_limit: 80 });
+    return (rows ?? []).map(row => ({
+      id: String(row.id), senderId: String(row.sender_id), senderName: String(row.sender_name ?? ""), senderUsername: text(row.sender_username),
+      senderAvatar: text(row.sender_avatar), message: String(row.message ?? ""), createdAt: String(row.created_at), readAt: text(row.read_at),
+    }));
+  }
+
+  async markFeedback(ids: string[], read: boolean): Promise<number> {
+    return number(await this.call<number>("admin_mark_feedback", { p_ids: ids, p_read: read }));
+  }
+
+  async replyFeedback(id: string, reply: string): Promise<void> {
+    await this.call("admin_reply_feedback", { p_feedback_id: id, p_reply: reply });
+  }
+
+  async groups(query: string, filter: GroupFilter): Promise<AdminGroup[]> {
+    const rows = await this.call<any[]>("admin_list_groups", { p_query: query, p_filter: filter, p_limit: 100 });
+    return (rows ?? []).map(row => ({
+      id: String(row.id), name: String(row.name ?? ""), description: text(row.description), avatarUrl: text(row.avatar_url),
+      ownerId: String(row.owner_id), ownerName: String(row.owner_name ?? ""), memberCount: number(row.member_count),
+      messageCount: number(row.message_count), momentCount: number(row.moment_count), activeDays: number(row.active_days),
+      badgeTier: String(row.badge_tier ?? "none"), archivedAt: text(row.archived_at), createdAt: String(row.created_at),
+    }));
+  }
+
+  async archiveGroup(id: string, archive: boolean, reason: string): Promise<void> {
+    await this.call("admin_archive_group", { p_group_id: id, p_archive: archive, p_reason: reason });
+  }
+
+  async pins(): Promise<AdminPin[]> {
+    const rows = await this.call<any[]>("admin_list_pins");
+    return (rows ?? []).map(row => ({
+      kind: row.kind as PinKind, id: String(row.id), conversationId: text(row.conversation_id),
+      authorId: String(row.author_id), authorName: String(row.author_name ?? ""), excerpt: String(row.excerpt ?? ""),
+      pinnedByName: text(row.pinned_by_name), pinnedAt: String(row.pinned_at),
+    }));
+  }
+
+  async unpin(kind: PinKind, id: string, reason: string): Promise<void> {
+    await this.call("admin_unpin_content", { p_kind: kind, p_id: id, p_reason: reason });
+  }
+
+  /** Read-only global banner & public-chat posture: stays direct so normal users on Home never load the gateway client. */
+  async runtimeConfig(): Promise<RuntimeConfig> {
+    const { data, error } = await this.db.rpc("get_app_runtime_config");
+    if (error) throw error;
+    return mapConfig(data);
+  }
+
+  async updateRuntimeConfig(patch: Partial<Omit<RuntimeConfig, "updatedAt" | "updatedByName">>, reason: string): Promise<RuntimeConfig> {
+    const body: Record<string, unknown> = {};
+    if (patch.bannerEnabled !== undefined) body.banner_enabled = patch.bannerEnabled;
+    if (patch.bannerTone !== undefined) body.banner_tone = patch.bannerTone;
+    if (patch.bannerTitle !== undefined) body.banner_title = patch.bannerTitle;
+    if (patch.bannerBody !== undefined) body.banner_body = patch.bannerBody;
+    if (patch.bannerPath !== undefined) body.banner_path = patch.bannerPath;
+    if (patch.publicChatMode !== undefined) body.public_chat_mode = patch.publicChatMode;
+    if (patch.publicChatSlowSeconds !== undefined) body.public_chat_slow_seconds = patch.publicChatSlowSeconds;
+    if (patch.publicWelcomeEnabled !== undefined) body.public_welcome_enabled = patch.publicWelcomeEnabled;
+    return mapConfig(await this.call<Record<string, any>>("admin_update_runtime_config", { p_patch: body, p_reason: reason }));
   }
 
   async push(): Promise<PushStats> {

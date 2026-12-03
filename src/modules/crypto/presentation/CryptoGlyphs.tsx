@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { t } from "../../../kernel/i18n";
 
 // High-precision dual-tone Cyber & Cryptographic SVG Vector Emblems & Interactive Schematics
-// Designed for the CryptoTrust Gateway Modular Cyber Lab IDE.
+// Designed for the CryptoTrust SOC Console.
 
 export function SectionGlyph({
   id,
@@ -189,9 +191,10 @@ export function SectionGlyph({
           </>
         );
 
+      case "verify":
       case "workflow":
       case "report":
-        // 10-stage academic blueprint circuit & LaTeX Sigma/integral glyph (#38BDF8 + #A855F7)
+        // Architecture & verification blueprint glyph (#38BDF8 + #A855F7)
         return (
           <>
             <rect x="3" y="2.8" width="18" height="18.4" rx="2.8" stroke="#38BDF8" strokeWidth="1.6" fill="rgba(168, 85, 247, 0.08)" />
@@ -291,19 +294,21 @@ const PEP_STAGES = [
     id: "guard",
     aliases: ["guard", "rate", "strike", "1"],
     num: "01",
-    title: "1. Guard",
-    cost: "0 µs crypto",
+    title: "1. Edge Guard",
+    cost: "0 µs",
     spec: "DO Strike Memory",
     glyph: "guard",
+    to: "/crypto/requests?tab=ddos",
   },
   {
     id: "token",
     aliases: ["token", "jwt", "jws", "kid", "2"],
     num: "02",
-    title: "2. Token",
+    title: "2. Token JWS",
     cost: "~56 µs",
-    spec: "RFC 8725 kid-alg",
+    spec: "RFC 8725 kid→alg",
     glyph: "keys",
+    to: "/crypto/requests?preset=token.alg_hs256",
   },
   {
     id: "proof",
@@ -311,8 +316,9 @@ const PEP_STAGES = [
     num: "03",
     title: "3. DPoP Proof",
     cost: "~67 µs",
-    spec: "RFC 9449 cnf.jkt + jti",
+    spec: "RFC 9449 jkt + jti",
     glyph: "access",
+    to: "/crypto/requests?preset=proof.replay",
   },
   {
     id: "quota",
@@ -320,8 +326,9 @@ const PEP_STAGES = [
     num: "04",
     title: "4. Quota",
     cost: "~12 µs",
-    spec: "Principal Budget",
+    spec: t("Hạn mức định danh"),
     glyph: "telemetry",
+    to: "/crypto/detections?tab=guard",
   },
   {
     id: "policy",
@@ -329,17 +336,19 @@ const PEP_STAGES = [
     num: "05",
     title: "5. Policy",
     cost: "~1 µs",
-    spec: "Fail-Closed PDP",
+    spec: "Fail-Closed ReBAC",
     glyph: "shield",
+    to: "/crypto/requests?preset=policy.bola_rebac",
   },
   {
     id: "backend",
     aliases: ["backend", "hmac", "rls", "pass", "ok", "6"],
     num: "06",
-    title: "6. Backend",
+    title: "6. Backend DB",
     cost: "~9 µs",
-    spec: "X-Crypto-Gateway HMAC + RLS",
+    spec: "HMAC-SHA256 + RLS",
     glyph: "evidence",
+    to: "/crypto/keys?tab=sessions",
   },
 ] as const;
 
@@ -353,14 +362,17 @@ function matchStageIndex(step: string | null | undefined): number {
 
 /**
  * Interactive 6-Stage Cost-Ordered PEP Blueprint Schematic.
- * Highlights `activeStep` (emerald/cyan glow) and `failedStep` (rose alert border + "REFUSED HERE" badge).
+ * Highlights `activeStep` (emerald glow) and `failedStep` (rose alert border + "CHẶN TẠI ĐÂY" badge).
+ * When `interactiveLinks` is enabled, each stage links directly to its live test or operational view.
  */
 export function PepPipelineSchematic({
   activeStep,
   failedStep,
+  interactiveLinks = false,
 }: {
   activeStep?: string | null;
   failedStep?: string | null;
+  interactiveLinks?: boolean;
 }) {
   const failedIdx = matchStageIndex(failedStep);
   const activeIdx = matchStageIndex(activeStep);
@@ -368,24 +380,24 @@ export function PepPipelineSchematic({
   return (
     <div
       role="region"
-      aria-label="6-Stage Cost-Ordered PEP Cryptographic Pipeline"
-      className="ops-schematic rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 shadow-[3px_3px_0_var(--edge)]"
+      aria-label={t("Đường ống kiểm soát 6 tầng PEP xếp theo chi phí mật mã")}
+      className="ops-schematic rounded-[10px] border border-slate-700/80 p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-lg border-2 border-sky-400/60 bg-sky-500/15 px-2.5 py-0.5 font-mono text-xs font-black uppercase tracking-wider text-sky-300">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center rounded-[5px] border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-sky-300">
             PEP-06 · COST-ORDERED PIPELINE
           </span>
-          <span className="text-xs font-bold text-[var(--muted)]">
-            Zero-Crypto Guard Admission → RFC 8725 JWS → RFC 9449 DPoP → Fail-Closed PDP → HMAC Attestation
+          <span className="text-xs font-medium text-slate-300">
+            {t("Lọc 0 µs trước chữ ký → RFC 8725 JWS → RFC 9449 DPoP → Fail-Closed ReBAC → DB HMAC")}
           </span>
         </div>
         <span className="font-mono text-xs font-bold text-emerald-300">
-          Total P1 median overhead: ~145 µs
+          {t("Tổng độ trễ trung vị: ~145 µs")}
         </span>
       </div>
 
-      <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {PEP_STAGES.map((stage, idx) => {
           const isFailed = failedIdx === idx;
           const isSkippedAfterFail = failedIdx !== -1 && idx > failedIdx;
@@ -393,51 +405,65 @@ export function PepPipelineSchematic({
           const isActive = !isFailed && (activeIdx === idx || (activeIdx > idx && failedIdx === -1));
 
           const cardTone = isFailed
-            ? "border-rose-400 bg-rose-500/15 text-rose-100 shadow-[3px_3px_0_rgba(251,113,133,0.45)]"
+            ? "border-rose-400 bg-rose-500/15 text-rose-100"
             : isActive || isPassedBeforeFail
-              ? "border-emerald-400/80 bg-emerald-500/12 text-emerald-100 shadow-[2px_2px_0_rgba(74,222,128,0.35)]"
+              ? "border-emerald-400/80 bg-emerald-500/12 text-emerald-100"
               : isSkippedAfterFail
-                ? "border-dashed border-[var(--border)] bg-[var(--paper)]/50 text-[var(--muted)] opacity-75"
-                : "border-[var(--border)] bg-[var(--soft)]/80 text-[var(--ink)] shadow-[2px_2px_0_var(--edge)]";
+                ? "border-dashed border-slate-700 bg-slate-900/40 text-slate-400 opacity-75"
+                : "border-slate-700/90 bg-slate-900/75 text-slate-100 hover:border-sky-400/70";
 
-          return (
-            <li
-              key={stage.id}
-              data-stage={stage.id}
-              data-state={isFailed ? "failed" : isActive || isPassedBeforeFail ? "active" : "idle"}
-              className={`relative flex flex-col justify-between rounded-xl border-2 p-3 transition-[transform,box-shadow,background-color,border-color] ${cardTone}`}
-            >
+          const inner = (
+            <>
               <div>
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black tracking-wider text-sky-300">
-                    <SectionGlyph id={stage.glyph} size={16} />
-                    <span>STAGE {stage.num}</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold tracking-wider text-sky-300">
+                    <SectionGlyph id={stage.glyph} size={15} />
+                    <span>{t("TẦNG {0}", stage.num)}</span>
                   </span>
                   {isFailed ? (
-                    <span className="rounded-md border border-rose-400 bg-rose-950 px-1.5 py-0.5 font-mono text-xs font-black uppercase text-rose-200">
-                      REFUSED HERE
+                    <span className="rounded border border-rose-400 bg-rose-950 px-1.5 py-0.5 font-mono text-xs font-bold uppercase text-rose-200">
+                      {t("CHẶN")}
                     </span>
                   ) : isActive || isPassedBeforeFail ? (
-                    <span className="rounded-md border border-emerald-400/70 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-xs font-bold uppercase text-emerald-200">
-                      VERIFIED
+                    <span className="rounded border border-emerald-400/70 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-xs font-bold uppercase text-emerald-200">
+                      {t("ĐẠT")}
                     </span>
                   ) : (
-                    <span className="font-mono text-xs font-bold text-[var(--muted)]">{stage.cost}</span>
+                    <span className="font-mono text-xs font-semibold text-slate-300">{stage.cost}</span>
                   )}
                 </div>
 
-                <p className="mt-1.5 text-sm font-black tracking-tight text-[var(--ink)]">{stage.title}</p>
-                <p className="mt-0.5 font-mono text-xs font-semibold text-sky-300">{stage.cost}</p>
+                <p className="mt-1.5 text-sm font-extrabold tracking-tight text-white">{stage.title}</p>
+                {(isFailed || isActive || isPassedBeforeFail) && (
+                  <p className="mt-0.5 font-mono text-xs font-semibold text-sky-300">{stage.cost}</p>
+                )}
               </div>
 
-              <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--border)]/60 pt-1.5">
-                <span className="text-xs font-medium text-[var(--muted)]">{stage.spec}</span>
+              <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-700/70 pt-1.5">
+                <span className="text-xs font-medium text-slate-300">{stage.spec}</span>
                 {idx < PEP_STAGES.length - 1 && (
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-sky-400">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-sky-400">
                     <path d="M3 8H12.5M9.5 4.5L13 8L9.5 11.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}
               </div>
+            </>
+          );
+
+          return (
+            <li key={stage.id} data-stage={stage.id} data-state={isFailed ? "failed" : isActive || isPassedBeforeFail ? "active" : "idle"} className="min-w-0">
+              {interactiveLinks ? (
+                <Link
+                  to={stage.to}
+                  className={`flex h-full min-h-11 flex-col justify-between rounded-[8px] border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${cardTone}`}
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <div className={`flex h-full flex-col justify-between rounded-[8px] border p-3 transition-colors ${cardTone}`}>
+                  {inner}
+                </div>
+              )}
             </li>
           );
         })}
@@ -463,30 +489,30 @@ export function MerkleChainSchematic({
   const steps = [
     {
       num: "01",
-      title: "1. Event Append",
+      title: t("1. Ghi nối chuỗi băm"),
       formula: "h_i = SHA-256(h_{i-1} || payload)",
-      stat: `Head #${headEventId ?? "—"}`,
+      stat: `#${headEventId ?? "—"}`,
       glyph: "telemetry",
     },
     {
       num: "02",
-      title: "2. RFC 6962 Merkle Tree",
-      formula: "0x00 Leaf / 0x01 Node domain sep",
-      stat: `${pendingEvents ?? 0} pending`,
+      title: t("2. Cây Merkle RFC 6962"),
+      formula: "0x00 Leaf · 0x01 Node",
+      stat: t("{0} chờ ký", pendingEvents ?? 0),
       glyph: "audit",
     },
     {
       num: "03",
-      title: "3. Gateway Audit Key JWS",
-      formula: "typ: crypto-audit-batch+jwt",
-      stat: `${sealedBatches ?? 0} sealed batches`,
+      title: t("3. Ký lô bằng khóa Audit"),
+      formula: "crypto-audit-batch+jwt",
+      stat: t("{0} lô đã ký", sealedBatches ?? 0),
       glyph: "keys",
     },
     {
       num: "04",
-      title: "4. Offline Verification",
+      title: t("4. Kiểm chứng độc lập"),
       formula: ".well-known/audit-keys.json",
-      stat: chainOk ? "INTACT" : "TAMPERED",
+      stat: chainOk ? t("TOÀN VẸN") : t("BỊ SỬA ĐỔI"),
       glyph: "evidence",
     },
   ];
@@ -494,43 +520,43 @@ export function MerkleChainSchematic({
   return (
     <div
       role="region"
-      aria-label="RFC 6962 Merkle Tree and Hash-Chain Ledger Schematic"
-      className="ops-schematic rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 shadow-[3px_3px_0_var(--edge)]"
+      aria-label={t("Sơ đồ chuỗi băm SHA-256 và cây Merkle RFC 6962")}
+      className="ops-schematic rounded-[10px] border border-slate-700/80 p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-lg border-2 border-purple-400/60 bg-purple-500/15 px-2.5 py-0.5 font-mono text-xs font-black uppercase tracking-wider text-purple-300">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center rounded-[5px] border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-purple-300">
             RFC 6962 · MERKLE AUDIT LEDGER
           </span>
-          <span className="text-xs font-bold text-[var(--muted)]">
-            2.25 µs/event amortization · 7/7 log-tampering attack detection
+          <span className="text-xs font-medium text-slate-300">
+            {t("Chi phí xác minh ~2,25 µs/sự kiện · phát hiện 7/7 kiểu sửa xóa log DB")}
           </span>
         </div>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-0.5 font-mono text-xs font-black uppercase ${
+          className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-0.5 font-mono text-xs font-bold uppercase ${
             chainOk
-              ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+              ? "border-emerald-400/70 bg-emerald-500/15 text-emerald-300"
               : "border-rose-400 bg-rose-500/15 text-rose-300"
           }`}
         >
-          <span>Chain Status: {chainOk ? "INTACT" : "TAMPERED"}</span>
+          <span>{chainOk ? t("Chuỗi: TOÀN VẸN") : t("Chuỗi: PHÁT HIỆN SỬA ĐỔI")}</span>
         </span>
       </div>
 
-      <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map((step, idx) => (
           <li
             key={step.num}
-            className="flex flex-col justify-between rounded-xl border-2 border-[var(--border)] bg-[var(--soft)]/80 p-3 shadow-[2px_2px_0_var(--edge)]"
+            className="flex flex-col justify-between rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-3"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-purple-300">
-                  <SectionGlyph id={step.glyph} size={16} />
-                  <span>STAGE {step.num}</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-purple-300">
+                  <SectionGlyph id={step.glyph} size={15} />
+                  <span>{t("BƯỚC {0}", step.num)}</span>
                 </span>
                 <span
-                  className={`rounded-md border px-2 py-0.5 font-mono text-xs font-bold ${
+                  className={`rounded border px-2 py-0.5 font-mono text-xs font-bold ${
                     idx === 3 && !chainOk
                       ? "border-rose-400 bg-rose-500/20 text-rose-200"
                       : "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
@@ -539,12 +565,12 @@ export function MerkleChainSchematic({
                   {step.stat}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm font-black text-[var(--ink)]">{step.title}</p>
+              <p className="mt-1.5 text-sm font-extrabold text-white">{step.title}</p>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--border)]/60 pt-1.5">
+            <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-700/70 pt-1.5">
               <span className="font-mono text-xs text-sky-300">{step.formula}</span>
               {idx < steps.length - 1 && (
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-purple-400">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-purple-400">
                   <path d="M3 8H12.5M9.5 4.5L13 8L9.5 11.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}
@@ -573,25 +599,25 @@ export function KeyLifecycleSchematic({
   const stages = [
     {
       num: "01",
-      title: `1. Active Signing (${activeAlg ?? "ES256/EdDSA"} · ${activeKid ?? "configured"})`,
-      detail: "Signs newly minted tokens; strict kid → alg binding (RFC 8725)",
+      title: t("1. Khóa ký chính ({0})", activeAlg ?? "EdDSA/ES256"),
+      detail: t("Ký token mới phát hành; khóa cứng kid → alg chống hạ cấp thuật toán (RFC 8725)."),
       badge: "SIGN + VERIFY",
       tone: "border-emerald-400/70 bg-emerald-500/15 text-emerald-300",
       glyph: "keys",
     },
     {
       num: "02",
-      title: `2. Rotation Overlap (${overlapCount} in verify-only · ${Math.round(overlapSeconds / 60)}m window)`,
-      detail: "Previous key verifies existing tokens until TTL expiration (0% valid drop)",
+      title: t("2. Cửa sổ chuyển tiếp ({0} khóa · {1} phút)", overlapCount, Math.round(overlapSeconds / 60)),
+      detail: t("Khóa cũ tiếp tục xác minh token đang lưu hành tới hết TTL (0% gián đoạn phiên thật)."),
       badge: "VERIFY-ONLY",
       tone: "border-amber-400/70 bg-amber-500/15 text-amber-300",
       glyph: "access",
     },
     {
       num: "03",
-      title: "3. Retirement & JWKS Withdrawal (/crypto/api/.well-known/jwks.json)",
-      detail: "Emergency compromise drill retires immediately and purges public JWK",
-      badge: "REFUSED",
+      title: t("3. Thu hồi & Rút khỏi JWKS"),
+      detail: t("Khi diễn tập hoặc nghi lộ khóa, thu hồi tức thời và gỡ khóa công khai khỏi JWKS."),
+      badge: "RETIRED",
       tone: "border-sky-400/70 bg-sky-500/15 text-sky-300",
       glyph: "shield",
     },
@@ -600,45 +626,45 @@ export function KeyLifecycleSchematic({
   return (
     <div
       role="region"
-      aria-label="Asymmetric Signing Key Lifecycle Schematic"
-      className="ops-schematic rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 shadow-[3px_3px_0_var(--edge)]"
+      aria-label={t("Sơ đồ vòng đời khóa ký bất đối xứng")}
+      className="ops-schematic rounded-[10px] border border-slate-700/80 p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-lg border-2 border-emerald-400/60 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-black uppercase tracking-wider text-emerald-300">
-            RFC 8725 · ASYMMETRIC KEY LIFECYCLE
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center rounded-[5px] border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-emerald-300">
+            RFC 8725 · KEY LIFECYCLE
           </span>
-          <span className="text-xs font-bold text-[var(--muted)]">
-            Ed25519 (EdDSA) & ECDSA P-256 (ES256) zero-downtime key rotation
+          <span className="text-xs font-medium text-slate-300">
+            {t("Xoay khóa Ed25519 (EdDSA) & ECDSA P-256 (ES256) không gián đoạn")}
           </span>
         </div>
         <span className="font-mono text-xs font-bold text-sky-300">
-          Active: {activeAlg ?? "ES256/EdDSA"} · {activeKid ?? "configured"}
+          {activeAlg ?? "EdDSA/ES256"} · {activeKid ?? "configured"}
         </span>
       </div>
 
-      <ol className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-2 lg:grid-cols-3">
         {stages.map((stage, idx) => (
           <li
             key={stage.num}
-            className="flex flex-col justify-between rounded-xl border-2 border-[var(--border)] bg-[var(--soft)]/80 p-3 shadow-[2px_2px_0_var(--edge)]"
+            className="flex flex-col justify-between rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-3"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-sky-300">
-                  <SectionGlyph id={stage.glyph} size={16} />
-                  <span>PHASE {stage.num}</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-sky-300">
+                  <SectionGlyph id={stage.glyph} size={15} />
+                  <span>{t("PHA {0}", stage.num)}</span>
                 </span>
-                <span className={`rounded-md border px-2 py-0.5 font-mono text-xs font-bold ${stage.tone}`}>
+                <span className={`rounded border px-2 py-0.5 font-mono text-xs font-bold ${stage.tone}`}>
                   {stage.badge}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm font-black text-[var(--ink)]">{stage.title}</p>
+              <p className="mt-1.5 text-sm font-extrabold text-white">{stage.title}</p>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--border)]/60 pt-1.5">
-              <span className="text-xs text-[var(--muted)]">{stage.detail}</span>
+            <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-700/70 pt-1.5">
+              <span className="text-xs text-slate-300">{stage.detail}</span>
               {idx < stages.length - 1 && (
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-emerald-400">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-emerald-400">
                   <path d="M3 8H12.5M9.5 4.5L13 8L9.5 11.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}

@@ -15,7 +15,7 @@ interface ChecklistItem {
   document?: string;
 }
 
-/** Section 22 of the Topic 09 brief. */
+/** Security architecture verification checklist. */
 export const checklist: ChecklistItem[] = [
   { text: "System architecture, trust boundaries and data flows F0–F6", document: "docs/evidence/crypto-architecture.md" },
   { text: "Authentication, authorization and object/property access control are kept apart", requirements: ["T9-SR-06"], experiments: ["E8"] },
@@ -111,7 +111,7 @@ export async function buildBundle(api: CryptoConsoleApi, say: (progress: string)
   entries.push({
     name: "checklist.md",
     text: [
-      "# Topic 09 final checklist",
+      "# CryptoTrust security verification checklist",
       "",
       `Generated ${new Date().toISOString()} from ${window.location.origin}.`,
       "`[x]` supported by a passed requirement or run · `[~]` partly · `[ ]` no evidence recorded yet · `[doc]` a document, not a measurement.",
@@ -136,7 +136,7 @@ export async function buildBundle(api: CryptoConsoleApi, say: (progress: string)
       "| `runs/….benchmarks.csv` | Percentiles per algorithm or profile, when the run measured time |",
       "| `runs/….checks.csv` | Expected against observed, per test |",
       "| `traceability.csv` | Threat → requirement → mechanism → test → status |",
-      "| `checklist.md` | The brief's final checklist and what supports each line |",
+      "| `checklist.md` | Security verification checklist and supporting evidence |",
       "| `audit/batches.json` | Signed batches of the security log and the public audit keys that verify them |",
       "| `environment.json` | Keys, limits and the experiments without a run |",
       "",
@@ -146,7 +146,7 @@ export async function buildBundle(api: CryptoConsoleApi, say: (progress: string)
       "",
       "## Experiments without a recorded run",
       "",
-      ...(missing.length ? missing.map(item => `- **${item.id}** ${item.title} — ${item.where === "lab" ? `run in the lab: \`${item.command}\`` : `run in the console${item.section ? ` (${item.section.label})` : ""}`}`) : ["- none"]),
+      ...(missing.length ? missing.map(item => `- **${item.id}** ${item.title} — ${item.where === "lab" ? "run in the isolated local lab" : `run in the console${item.section ? ` (${item.section.label})` : ""}`}`) : ["- none"]),
       "",
     ].join("\n"),
   });
@@ -196,7 +196,7 @@ export async function sha256Hex(input: Uint8Array | ArrayBuffer | string): Promi
   return hex(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
 }
 
-/** Produces a crisp, report-ready Markdown snippet for NT219 reports and documentation. */
+/** Produces a crisp, report-ready Markdown snippet for security audit citations and documentation. */
 export function formatEvidenceCitation(
   item: Pick<EvidenceItem, "kind" | "title" | "path" | "checksum"> & {
     created_at?: string;

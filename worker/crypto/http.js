@@ -104,16 +104,24 @@ function subjectOf(token) {
 }
 
 /**
- * Proof for the database that this call comes through the gateway (migration 0090): an HMAC over
- * the time, the account and the function, good for sixty seconds. Without the secret, nothing is sent.
+ * Proof for the database that this call comes through the gateway (migrations 0090 & 0127):
+ *   - v2 (when sessionId is present): HMAC over time, account, function and session id (good for 60 s).
+ *   - v1 (pre-session mint calls): HMAC over time, account and function (good for 60 s).
+ * Without the secret, nothing is sent.
  */
-export async function attestation(env, token, name, seconds = Math.floor(Date.now() / 1000)) {
+export async function attestation(env, token, name, seconds = Math.floor(Date.now() / 1000), { sessionId = null, subject = null } = {}) {
   const secret = env.CRYPTO_DB_GATEWAY_SECRET;
   if (!secret) return null;
   if (macKey?.secret !== secret) {
     macKey = { secret, key: await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) };
   }
-  const mac = await crypto.subtle.sign("HMAC", macKey.key, encoder.encode(`v1.${seconds}.${subjectOf(token)}.${name}`));
+  const sub = subject ?? subjectOf(token);
+  if (sessionId) {
+    const sid = String(sessionId).toLowerCase();
+    const mac = await crypto.subtle.sign("HMAC", macKey.key, encoder.encode(`v2.${seconds}.${sub}.${name}.${sid}`));
+    return `v2.${seconds}.${sid}.${hex(mac)}`;
+  }
+  const mac = await crypto.subtle.sign("HMAC", macKey.key, encoder.encode(`v1.${seconds}.${sub}.${name}`));
   return `v1.${seconds}.${hex(mac)}`;
 }
 
@@ -126,11 +134,13 @@ function refusalReason(message) {
   return "role_missing";
 }
 
+const DOMAIN_PG_CODES = new Set(["P0001", "P0002", "22023", "23505", "23514"]);
+
 /**
  * A Supabase RPC called as the signed-in person, so row-level security stays the authority. The
  * gateway's request id travels along, and every chained event the call writes carries it.
  */
-export async function rpc(env, token, name, args, { requestId = null } = {}) {
+export async function rpc(env, token, name, args, { requestId = null, sessionId = null, subject = null } = {}) {
   const headers = {
     apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "",
     Authorization: `Bearer ${token}`,
@@ -138,7 +148,7 @@ export async function rpc(env, token, name, args, { requestId = null } = {}) {
     Accept: "application/json",
   };
   if (requestId) headers["X-Crypto-Request-Id"] = requestId;
-  const attested = await attestation(env, token, name);
+  const attested = await attestation(env, token, name, undefined, { sessionId, subject });
   if (attested) headers["X-Crypto-Gateway"] = attested;
 
   let response;
@@ -154,8 +164,12 @@ export async function rpc(env, token, name, args, { requestId = null } = {}) {
   if (!response.ok) {
     const message = String(data?.message ?? data?.error_description ?? "database request failed");
     if (response.status === 401) throw new HttpError(401, "supabase_token_invalid");
-    if (response.status === 403 || /not authorized|session expired|not authenticated|permission denied/i.test(message)) {
+    if (response.status === 403 || /not authorized|not allowed|session expired|not authenticated|permission denied/i.test(message)) {
       throw new HttpError(403, "not_authorized", message, { reason: refusalReason(message) });
+    }
+    const pgCode = String(data?.code ?? "");
+    if ([400, 404, 409].includes(response.status) && DOMAIN_PG_CODES.has(pgCode)) {
+      throw new HttpError(response.status, "database_rejected", message, { rpc: name, pg_code: pgCode });
     }
     throw new HttpError(502, "database_error", "The database rejected the request.", { rpc: name, status: response.status, message });
   }
@@ -164,5 +178,9 @@ export async function rpc(env, token, name, args, { requestId = null } = {}) {
 
 /** A database call made by a route handler: the caller's token, session and request id. */
 export function callDb(call, name, args = {}) {
-  return rpc(call.env, call.supabaseToken, name, { p_session_id: call.sessionId, ...args }, { requestId: call.event.request_id });
+  return rpc(call.env, call.supabaseToken, name, { p_session_id: call.sessionId, ...args }, {
+    requestId: call.event.request_id,
+    sessionId: call.sessionId,
+    subject: call.subject,
+  });
 }

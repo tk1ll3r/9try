@@ -4,9 +4,9 @@ import { t } from "../../../../kernel/i18n";
 import { Avatar } from "../../../../kernel/ui/Avatar";
 import { features, percent, type Feature, type Period } from "../../domain/Admin";
 import { adminKey, dayLabel, Empty, Failed, Loading, useAdmin } from "../parts";
-import { CohortTable, formatNumber, HBars, Heatmap } from "../ui/charts";
+import { CohortTable, formatNumber, FunnelChart, HBars, Heatmap } from "../ui/charts";
 import { DataTable } from "../ui/DataTable";
-import { CsvButton, Panel } from "../ui/kit";
+import { Badge, CsvButton, Panel } from "../ui/kit";
 
 const featureNames: Record<Feature, string> = {
   mode: t("Bật mode"), moments: t("Khoảnh khắc"), chat: t("Nhắn riêng và nhóm"), channel: t("Kênh chung"), feed: t("Đăng bài Bảng tin"),
@@ -20,14 +20,15 @@ const categoryNames: Record<string, string> = {
 };
 const share = (part: number, whole: number) => { const value = percent(part, whole); return value === null ? "—" : `${Math.round(value)}%`; };
 
-/** The second tab: how newcomers get going and stay, what people use and when, how connected they are, who leads. */
+/** Deep product analytics: Funnel with drop-off highlight, weekly cohorts, feature adoption, 7×24 peak heatmap, top members & invites. */
 export default function Analytics({ days }: { days: Period }) {
   const admin = useAdmin();
   const [, setParams] = useSearchParams();
   const analysis = useQuery({ queryKey: [...adminKey, "analytics", days], queryFn: () => admin.analytics(days), placeholderData: previous => previous });
   const cohorts = useQuery({ queryKey: [...adminKey, "cohorts"], queryFn: () => admin.cohorts(8) });
-  if (analysis.isError) return <div className="mt-4"><Failed error={analysis.error} /></div>;
-  if (!analysis.data) return <Loading className="mt-4 h-96" />;
+  if (analysis.isError) return <Failed error={analysis.error} />;
+  if (!analysis.data) return <Loading className="h-96" />;
+
   const data = analysis.data;
   const funnel = data.funnel;
   const steps: [keyof typeof funnel, string][] = [
@@ -39,10 +40,10 @@ export default function Analytics({ days }: { days: Period }) {
   const open = (id: string) => setParams(current => { const next = new URLSearchParams(current); next.set("user", id); return next; });
 
   return <div className="admin-grid">
-    <Panel className="span-6" title={t("Phễu kích hoạt")} hint={t("{0} người đăng ký trong {1} ngày qua: mỗi bước còn bao nhiêu người", funnel.joined, days)}
+    <Panel className="span-6" title={t("Phễu kích hoạt")} hint={t("{0} người đăng ký trong {1} ngày qua · tự động đánh dấu bước rớt mạnh nhất", funnel.joined, days)}
       actions={<CsvButton name={`pheu-${days}-ngay`} what={t("Phễu kích hoạt")} rows={() => [[t("Bước"), t("Số người"), t("Tỷ lệ")], ...steps.map(([key, label]) => [label, funnel[key], share(funnel[key], funnel.joined)])]} />}>
       {funnel.joined === 0 ? <Empty>{t("Chưa có ai đăng ký trong kỳ này.")}</Empty>
-        : <HBars label={t("Phễu kích hoạt")} max={funnel.joined} rows={steps.map(([key, label]) => ({ key, label, value: funnel[key], note: share(funnel[key], funnel.joined) }))} />}
+        : <FunnelChart label={t("Phễu kích hoạt")} steps={steps.map(([key, label]) => ({ key, label, value: funnel[key] }))} />}
     </Panel>
 
     <Panel className="span-6" title={t("Giữ chân theo tuần tham gia")}
@@ -83,13 +84,26 @@ export default function Analytics({ days }: { days: Period }) {
         ]} />}
     </Panel>
 
-    <Panel className="span-8" title={t("Thành viên tích cực nhất")} hint={t("Ảnh, tin nhắn, bài, bình luận, cảm xúc, điều ước, sự kiện và ván bài trong kỳ; chỉ là số đếm.")}
+    <Panel className="span-8" title={t("Thành viên tích cực nhất")} hint={t("Ảnh, tin nhắn, bài, bình luận, cảm xúc, điều ước, sự kiện và ván bài trong kỳ; bấm dòng để mở hồ sơ.")}
       actions={<CsvButton name={`tich-cuc-${days}-ngay`} what={t("Thành viên tích cực nhất")}
         rows={() => [[t("Thành viên"), "@username", t("Hành động"), t("Khoảnh khắc"), t("Tin nhắn"), t("Bài viết"), t("Phút thiền")], ...data.top.map(row => [row.name, row.username, row.actions, row.moments, row.messages, row.posts, row.minutes])]} />}>
       {data.top.length === 0 ? <Empty>{t("Chưa có ai hoạt động trong kỳ.")}</Empty>
         : <DataTable label={t("Thành viên tích cực nhất")} rows={data.top} rowKey={row => row.id} onOpen={row => open(row.id)} openLabel={row => t("Mở {0}", row.name)} columns={[
-          { key: "name", label: t("Thành viên"), cell: row => <><span aria-hidden="true"><Avatar name={row.name || "?"} src={row.avatarUrl} className="size-8 bg-[var(--a-ink)] text-xs font-black text-[var(--a-panel)]" /></span>
-            <span className="min-w-0"><b className="block truncate">{row.name}</b>{row.username && <span className="block text-xs text-[var(--a-muted)]">@{row.username}</span>}</span></> },
+          { key: "name", label: t("Thành viên"), cell: row => {
+            const rank = data.top.indexOf(row) + 1;
+            return <>
+              <span aria-hidden="true" className="relative">
+                <Avatar name={row.name || "?"} src={row.avatarUrl} className="size-8 bg-[var(--a-ink)] text-xs font-black text-[var(--a-panel)]" />
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <b className="truncate">{row.name}</b>
+                  {rank <= 3 && <Badge tone={rank === 1 ? "warn" : "info"}>#{rank}</Badge>}
+                </span>
+                {row.username && <span className="block text-xs text-[var(--a-muted)]">@{row.username}</span>}
+              </span>
+            </>;
+          } },
           { key: "actions", label: t("Hành động"), align: "end", cell: row => <b>{formatNumber(row.actions)}</b> },
           { key: "moments", label: t("Khoảnh khắc"), align: "end", wide: true, cell: row => formatNumber(row.moments) },
           { key: "messages", label: t("Tin nhắn"), align: "end", wide: true, cell: row => formatNumber(row.messages) },
@@ -105,8 +119,8 @@ export default function Analytics({ days }: { days: Period }) {
         <div className="admin-stat"><p className="admin-kpi-label">{t("Người mới qua link")}</p><p className="admin-stat-value">{formatNumber(data.invites.newcomers)}</p></div>
       </div>
       {data.invites.inviters.length > 0 && <ol className="mt-3 grid gap-1 text-sm">{data.invites.inviters.map(inviter =>
-        <li key={inviter.id}><button type="button" onClick={() => open(inviter.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2 hover:bg-[var(--a-soft)]">
-          <span className="truncate font-semibold">{inviter.name}</span><span className="tabular-nums text-[var(--a-muted)]">{t("{0} lượt", inviter.n)}</span>
+        <li key={inviter.id}><button type="button" onClick={() => open(inviter.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2.5 hover:bg-[var(--a-hover)]">
+          <span className="truncate font-semibold">{inviter.name}</span><span className="font-mono text-xs text-[var(--a-muted)]">{t("{0} lượt", inviter.n)}</span>
         </button></li>)}</ol>}
     </Panel>
   </div>;

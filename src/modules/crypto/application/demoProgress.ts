@@ -1,22 +1,49 @@
-// The path of a live demonstration and which of its steps were done in this browser.
-//
-// Sections mark a step when its action really happened (a valid request passed, a misuse was
-// refused as expected, a batch verified…). Progress is a convenience for the presenter, kept in
-// this browser only; it is never evidence, and the page works the same without storage.
+import { t } from "../../../kernel/i18n";
+
+// Live 6-step cryptographic showcase progress stored per browser.
+// Keeps compatibility with legacy step keys ("detect", "bundle") if triggered elsewhere.
 
 export const DEMO_STEPS = [
-  { id: "valid", to: "/crypto/requests", title: "Send a valid request", body: "Watch the six steps of the gateway pass one by one." },
-  { id: "misuse", to: "/crypto/requests", title: "Misuse it", body: "Replay a proof, use another key, forge the algorithm: each is refused at a named step." },
-  { id: "bola", to: "/crypto/requests", title: "Ask for someone else's object", body: "Roles only, then attributes, then relationships, against the backend's own check." },
-  { id: "flood", to: "/crypto/shield", title: "Flood the sandbox", body: "The guard refuses the flood before any signature is checked, then blocks the caller." },
-  { id: "detect", to: "/crypto/detections", title: "Detect and respond", body: "The sweep turns the refusals into detections; block the caller or close with a note." },
-  { id: "rotate", to: "/crypto/keys", title: "Rotate the signing key", body: "A new key and algorithm sign; the previous key verifies during the overlap, or is retired now." },
-  { id: "accounts", to: "/crypto/accounts", title: "Administer an account", body: "Change a role or suspend a test account with a reason; find it in the chained log." },
-  { id: "seal", to: "/crypto/audit", title: "Seal and verify the log", body: "Sign a batch of the chain, verify it, and see a changed event break it." },
-  { id: "bundle", to: "/crypto/experiments", title: "Collect the evidence", body: "Run the experiments and download the data, the traceability matrix and the checklist." },
+  {
+    id: "valid",
+    to: "/crypto/requests?preset=valid",
+    title: t("1. Request DPoP hợp lệ"),
+    body: t("Gửi yêu cầu gắn khóa P-256 và quan sát cả 6 tầng PEP xác minh xanh."),
+  },
+  {
+    id: "misuse",
+    to: "/crypto/requests?preset=proof.replay",
+    title: t("2. Giả mạo & Replay DPoP"),
+    body: t("Phát lại proof, đổi khóa ký hoặc hạ cấp thuật toán — bị chặn ngay với mã 401."),
+  },
+  {
+    id: "bola",
+    to: "/crypto/requests?preset=policy.bola_rebac",
+    title: t("3. Chặn đọc trộm BOLA"),
+    body: t("So sánh RBAC, ABAC và ReBAC: yêu cầu vượt quyền đối tượng bị chặn 403."),
+  },
+  {
+    id: "flood",
+    to: "/crypto/requests?tab=ddos",
+    title: t("4. Chặn tràn DDoS (0 µs)"),
+    body: t("Edge Guard chặn lưu lượng tràn và tự khóa nguồn trước bước kiểm tra chữ ký."),
+  },
+  {
+    id: "rotate",
+    to: "/crypto/keys",
+    title: t("5. Xoay khóa Ed25519 / ES256"),
+    body: t("Đổi khóa ký không gián đoạn với cửa sổ 360 giây hoặc diễn tập thu hồi ngay."),
+  },
+  {
+    id: "seal",
+    to: "/crypto/audit",
+    title: t("6. Niêm phong & Xác minh Merkle"),
+    body: t("Ký gốc Merkle RFC 6962 bằng khóa Audit ngoài DB và xác minh 4 điểm toàn vẹn."),
+  },
 ] as const;
 
-export type DemoStep = typeof DEMO_STEPS[number]["id"];
+export type CoreDemoStep = (typeof DEMO_STEPS)[number]["id"];
+export type DemoStep = CoreDemoStep | "detect" | "bundle";
 export type DemoProgress = Partial<Record<DemoStep, number>>;
 
 const KEY = "crypto.demo.v1";
@@ -31,11 +58,15 @@ function storage(): Storage | null {
   }
 }
 
+const VALID_IDS = new Set<string>([...DEMO_STEPS.map(s => s.id), "detect", "bundle"]);
+
 export function loadProgress(): DemoProgress {
   if (current) return current;
   try {
     const parsed = JSON.parse(storage()?.getItem(KEY) ?? "{}") as Record<string, unknown>;
-    current = Object.fromEntries(Object.entries(parsed).filter(([id, at]) => DEMO_STEPS.some(step => step.id === id) && typeof at === "number")) as DemoProgress;
+    current = Object.fromEntries(
+      Object.entries(parsed).filter(([id, at]) => VALID_IDS.has(id) && typeof at === "number"),
+    ) as DemoProgress;
   } catch {
     current = {};
   }
@@ -63,7 +94,7 @@ export function subscribeDemo(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-/** The first step not yet done, for "next" in the overview. */
+/** The first core showcase step not yet completed, for the guided bar in Overview. */
 export function nextStep(progress: DemoProgress) {
   return DEMO_STEPS.find(step => !progress[step.id]) ?? null;
 }

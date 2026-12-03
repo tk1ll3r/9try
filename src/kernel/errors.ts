@@ -114,6 +114,13 @@ const known: [code: string, text: string][] = [
   ["challenge overlaps", t("Đã có một mùa thử thách trong những ngày này.")],
   ["invalid challenge", t("Ngày bắt đầu phải từ hôm nay tới 60 ngày nữa.")],
   ["public chat muted", t("Bạn đang bị tạm khóa gửi tin ở Kênh chung. Bạn vẫn nhắn riêng và nhắn nhóm được.")],
+  ["public chat locked", t("Kênh chung đang tạm khóa gửi tin để bảo trì. Bạn vẫn nhắn riêng và nhắn nhóm bình thường.")],
+  ["username required for public chat", t("Hãy đặt @username trong Hồ sơ trước khi nhắn ở Kênh chung.")],
+  ["public chat slow mode", t("Kênh chung đang bật chế độ chậm. Chờ vài giây rồi gửi tin tiếp nhé.")],
+  ["invalid runtime config", t("Cấu hình vận hành chưa hợp lệ. Kiểm tra lại tiêu đề, đường dẫn và chế độ.")],
+  ["invalid bulk action", t("Thao tác hàng loạt này không được hỗ trợ.")],
+  ["too many targets", t("Chỉ chọn tối đa 100 tài khoản mỗi lần thao tác hàng loạt.")],
+  ["no targets selected", t("Hãy chọn ít nhất một thành viên trước khi thực hiện.")],
   ["report limit reached", t("Bạn đã gửi nhiều báo cáo hôm nay. Hãy thử lại vào ngày mai.")],
   ["report target not found", t("Nội dung này không còn để báo cáo.")],
   // The admin's pages (0123).
@@ -147,6 +154,22 @@ const known: [code: string, text: string][] = [
   ["not allowed to pin", t("Bạn không ghim được tin nhắn ở đây.")],
   ["too many pins", t("Mỗi cuộc trò chuyện ghim được tối đa 10 tin.")],
   ["too many feed pins", t("Bạn đã ghim đủ số bài: tối đa 5 bài cho mình, 3 bài cho mọi người. Bỏ ghim một bài trước.")],
+  // Unified /admin powers (0126).
+  ["crypto_admin role required", t("Chỉ tài khoản có vai trò crypto_admin mới đổi được vai trò bảo mật.")],
+  ["other account not found", t("Không tìm thấy tài khoản bạn cần kết nối.")],
+  ["one of the two accounts blocks the other; remove the block first", t("Một trong hai tài khoản đang chặn nhau. Hãy gỡ chặn trước khi thêm bạn.")],
+  ["public channel not found", t("Không tìm thấy Kênh chung để đăng thông báo.")],
+  ["unknown security role", t("Vai trò bảo mật này không hợp lệ.")],
+  ["cannot remove your own crypto_admin role", t("Bạn không tự thu vai trò crypto_admin của chính mình được.")],
+  ["the last crypto_admin cannot be removed", t("Đây là crypto_admin cuối cùng; hãy cấp cho người khác trước.")],
+  // CryptoTrust gateway protection on /admin (0127).
+  ["cannot delete account with audit history", t("Tài khoản này đã có dấu vết trong nhật ký kiểm toán nên không thể xóa cứng; hãy dùng khóa tài khoản để giữ nguyên chuỗi băm.")],
+  ["gateway attestation missing", t("Yêu cầu quản trị phải đi qua cổng CryptoTrust được xác thực.")],
+  ["session expired", t("Phiên quản trị bảo mật đã hết hạn hoặc bị thu hồi. Hãy tải lại hoặc đăng nhập lại.")],
+  ["policy_denied", t("Tài khoản không có quyền thực hiện lệnh quản trị này qua cổng CryptoTrust.")],
+  ["admin_role_required", t("Tài khoản này không có quyền quản trị trên cổng CryptoTrust.")],
+  ["This address is blocked", t("Địa chỉ tạm thời bị khóa bởi lớp bảo vệ cổng CryptoTrust. Hãy thử lại sau ít phút.")],
+  ["Too many requests. Try again shortly.", t("Bạn gửi quá nhiều lệnh quản trị trong thời gian ngắn. Hãy chờ vài giây rồi thử lại.")],
   // What the Supabase client says when a server function cannot be called, or refuses without a reason.
   // A function that is not deployed looks like a lost connection to a browser: its preflight request fails.
   ["Failed to send a request to the Edge Function", t("Chưa gọi được máy chủ cho việc này. Kiểm tra mạng rồi thử lại. Nếu vẫn không được, tính năng này chưa được bật trên máy chủ.")],

@@ -9,7 +9,7 @@ values
  ('00000000-0000-4000-8000-000000008702','00000000-0000-0000-0000-000000000000','authenticated','authenticated','runs-user@example.invalid');
 insert into public.admin_roles(user_id, role, scope) values ('00000000-0000-4000-8000-000000008701', 'crypto_admin', '*');
 
-select is((select count(*) from public.crypto_requirements where id like 'T9-SR-%'),16::bigint,'the requirements of the brief, account administration and operations are seeded');
+select is((select count(*) from public.crypto_requirements where id like 'T9-SR-%'),17::bigint,'the requirements of the brief, account administration and operations are seeded');
 select is(has_function_privilege('authenticated','public.crypto_import_run(jsonb)','EXECUTE'),false,'a signed-in user cannot import a lab run');
 select is(has_function_privilege('service_role','public.crypto_import_run(jsonb)','EXECUTE'),true,'a lab script may import a run');
 select is(has_function_privilege('anon','public.crypto_record_run(uuid, jsonb)','EXECUTE'),false,'anonymous callers cannot record a run');

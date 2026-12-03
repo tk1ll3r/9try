@@ -1,0 +1,191 @@
+{
+  "phase": "after",
+  "recorded_at": "2026-12-03T03:13:47.389Z",
+  "completed_at": "2026-12-03T03:13:50.456Z",
+  "environment": {
+    "supabase_url": "http://127.0.0.1:54321",
+    "worker_url": "http://127.0.0.1:8787",
+    "local_only_verified": true
+  },
+  "summary": {
+    "s0_normal_user_blocked": true,
+    "s1_direct_bypass_blocked_403": true,
+    "s1_leaked_token_no_dpop_blocked_401": true,
+    "s1_leaked_token_wrong_key_blocked_401": true,
+    "s1_plane_isolation_enforced_403": true,
+    "s1_legitimate_admin_works_200": true,
+    "s2_all_write_attacks_blocked": true,
+    "s3_full_edge_and_chain_correlation": true,
+    "s4_replay_4_of_4_blocked_401": true,
+    "s4_gateway_session_revoke_blocked_403": true,
+    "s4_auth_session_revoke_blocked": true,
+    "s5_guard_auto_blocked_429": true
+  },
+  "scenarios": {
+    "S0": {
+      "id": "S0",
+      "name": "Đối chứng nền: User thường gọi /crypto/api/token & gọi thẳng PostgREST",
+      "actor": "exp-normal@local.test",
+      "gateway_mint": {
+        "status": 403,
+        "ms": 53.2,
+        "error": "admin_role_required",
+        "reason": "non_admin_token_request"
+      },
+      "direct_calls": [
+        {
+          "rpc": "admin_health",
+          "status": 400,
+          "ms": 4.3,
+          "message": "not allowed"
+        },
+        {
+          "rpc": "admin_list_members",
+          "status": 400,
+          "ms": 4,
+          "message": "not allowed"
+        }
+      ],
+      "all_blocked": true
+    },
+    "S1": {
+      "id": "S1",
+      "name": "Lộ token trên máy khác bị CHẶN (Direct 403 HMAC, thiếu/sai DPoP 401); máy chủ chính đủ DPoP chạy 200 OK",
+      "direct_bypass_blocked": true,
+      "direct_calls": [
+        {
+          "rpc": "admin_health",
+          "status": 403,
+          "ms": 3,
+          "message": "not authorized: gateway attestation missing"
+        },
+        {
+          "rpc": "admin_list_members",
+          "status": 403,
+          "ms": 2.9,
+          "message": "not authorized: gateway attestation missing"
+        },
+        {
+          "rpc": "admin_member",
+          "status": 403,
+          "ms": 3.3,
+          "message": "not authorized: gateway attestation missing"
+        }
+      ],
+      "gateway_no_dpop": {
+        "status": 401,
+        "ms": 20.7,
+        "error": "dpop_required"
+      },
+      "gateway_wrong_key": {
+        "status": 401,
+        "ms": 18.7,
+        "error": "dpop_key_mismatch"
+      },
+      "plane_isolation_to_crypto_soc": {
+        "status": 403,
+        "error": "policy_denied",
+        "reason": "scope_not_granted"
+      },
+      "legitimate_admin_succeeded": true,
+      "legitimate_member_view_request_id": "9cb137fd-c253-433b-a3d3-646730e13ae4"
+    },
+    "S2": {
+      "id": "S2",
+      "name": "Lệnh GHI từ token lộ bị CHẶN tuyệt đối; lệnh GHI hợp lệ qua cổng thành công và có request_id kiểm toán",
+      "direct_write_blocked": true,
+      "wrong_key_write_blocked": true,
+      "victim_untouched_by_attacks": true,
+      "legitimate_write": {
+        "status": 200,
+        "ms": 33.6,
+        "request_id": "cf794148-57ac-4d31-bfb1-f90f35d3619a"
+      },
+      "all_attacks_blocked": true
+    },
+    "S3": {
+      "id": "S3",
+      "name": "Toàn bộ lệnh /admin có đủ dấu vết Edge Telemetry + Chuỗi băm SHA-256 gắn session_id & request_id",
+      "edge_log_checked": true,
+      "edge_log_app_admin_events": 78,
+      "chained_write_matched_request_id": true,
+      "chained_member_view_matched_request_id": true,
+      "full_visibility_and_correlation": true
+    },
+    "S4": {
+      "id": "S4",
+      "name": "Chống Replay (jti dùng 1 lần) & Hủy phiên tức thì (cả crypto_admin_sessions lẫn auth.sessions)",
+      "replay_5x": {
+        "total_sent": 5,
+        "succeeded_200": 1,
+        "blocked_401_replayed": 4,
+        "runs": [
+          {
+            "attempt": 1,
+            "status": 200,
+            "error": null,
+            "ms": 39.8
+          },
+          {
+            "attempt": 2,
+            "status": 401,
+            "error": "dpop_replayed",
+            "ms": 19.2
+          },
+          {
+            "attempt": 3,
+            "status": 401,
+            "error": "dpop_replayed",
+            "ms": 18.2
+          },
+          {
+            "attempt": 4,
+            "status": 401,
+            "error": "dpop_replayed",
+            "ms": 20
+          },
+          {
+            "attempt": 5,
+            "status": 401,
+            "error": "dpop_replayed",
+            "ms": 23
+          }
+        ]
+      },
+      "gateway_session_revocation": {
+        "revoke_status": 200,
+        "reuse_after_revoke_status": 403,
+        "reuse_after_revoke_reason": "session_ended",
+        "blocked_immediately": true
+      },
+      "auth_session_revocation": {
+        "auth_sessions_before": 1,
+        "auth_sessions_after": 0,
+        "direct_rpc_status": 403,
+        "remint_with_old_jwt_status": 403,
+        "remint_with_old_jwt_error": "not_authorized",
+        "blocked_completely": true
+      }
+    },
+    "S5": {
+      "id": "S5",
+      "name": "Bão 70 gói lỗi qua cổng /app-admin: Edge Guard tự khóa 429 từ gói #62 (H12)",
+      "total_sent": 70,
+      "status_401_count": 61,
+      "status_429_guard_blocked_count": 9,
+      "status_other_count": 0,
+      "first_429_at_request": 62,
+      "p50_ms": 15.1,
+      "p95_ms": 29.3,
+      "guard_auto_blocked": true
+    }
+  },
+  "cleanup": {
+    "exp_victim_deleted": true,
+    "exp_normal_deleted": true,
+    "exp_app_admin_revoked_and_banned": true,
+    "all_test_privileges_cleaned": true,
+    "local_hash_chain_intact": true,
+    "local_hash_chain_checked": 322
+  }
+}

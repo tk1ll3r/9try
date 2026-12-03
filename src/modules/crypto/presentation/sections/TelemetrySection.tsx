@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, FilePlus2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { t } from "../../../../kernel/i18n";
 import { Button } from "../../../../kernel/ui/Button";
 import { formatEvidenceCitation, sha256Hex } from "../../application/evidence";
+import { rawControlId } from "../../domain/architecture";
 import type { SecurityEvent } from "../../domain/CryptoGateway";
 import { explain } from "../../domain/reasons";
 import { toCsv } from "../../domain/Run";
@@ -12,7 +14,7 @@ import { CopyButton, download, inputClass, Reason } from "../parts";
 import { Badge, Card, Cell, InlineSkeleton, Loading, Metric, Mono, QueryError, Range, Row, Table, Tabs, When, days, errorText, key, number, percent, short, toneFor } from "../ui";
 import type { SectionProps } from ".";
 
-type Tab = "gateway" | "chain" | "lab";
+type Tab = "gateway" | "chain" | "siem";
 
 function useBounds(range: Range) {
   return useMemo(() => {
@@ -43,7 +45,7 @@ function eventsToCsv(items: readonly SecurityEvent[]): string {
   );
 }
 
-/** The gateway's own log (Durable Object at the edge): every decision, refusals explained. */
+/** Edge Gateway decision log (Durable Object): every allow/deny decision with latency & refusal reasoning. */
 function GatewayTab({ api, range, requestId, setRequestId }: SectionProps & { range: Range; requestId: string; setRequestId: (value: string) => void }) {
   const client = useQueryClient();
   const bounds = useBounds(range);
@@ -76,7 +78,7 @@ function GatewayTab({ api, range, requestId, setRequestId }: SectionProps & { ra
         decision: decision || "all",
         request_id: requestId || null,
         rows: rows.length,
-        requirements: ["T9-SR-09", "T9-SR-10"],
+        requirements: [rawControlId("SR-09"), rawControlId("SR-10")],
       };
       const res = await api.recordEvidence({
         kind: "export",
@@ -104,37 +106,37 @@ function GatewayTab({ api, range, requestId, setRequestId }: SectionProps & { ra
     },
   });
 
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     {stats.isPending ? <Loading /> : stats.error ? <QueryError error={stats.error} retry={() => void stats.refetch()} /> : <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Metric label="Requests" value={number(stats.data.summary.total, 0)} hint={`last ${range}`} />
-        <Metric label="Allowed" value={number(stats.data.summary.allow, 0)} />
-        <Metric label="Refused" value={number(stats.data.summary.deny, 0)} hint="a flood counts once, when it starts" />
-        <Metric label="p50 at the edge" value={`${number(stats.data.summary.p50_ms, 1)} ms`} />
-        <Metric label="p95 at the edge" value={`${number(stats.data.summary.p95_ms, 1)} ms`} hint={`p99 ${number(stats.data.summary.p99_ms, 1)} ms`} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Metric label={t("Tổng yêu cầu")} value={number(stats.data.summary.total, 0)} hint={range} />
+        <Metric label={t("Cho phép (Allow)")} value={number(stats.data.summary.allow, 0)} />
+        <Metric label={t("Từ chối (Deny)")} value={number(stats.data.summary.deny, 0)} hint={t("đợt tràn tính 1 lần khi bắt đầu")} />
+        <Metric label="p50 Edge" value={`${number(stats.data.summary.p50_ms, 1)} ms`} />
+        <Metric label="p95 Edge" value={`${number(stats.data.summary.p95_ms, 1)} ms`} hint={`p99 ${number(stats.data.summary.p99_ms, 1)} ms`} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Why requests were refused">
-          {!stats.data.by_reason?.length ? <p className="text-sm text-[var(--muted)]">No refusal in this range.</p> : <ul className="space-y-2">
+        <Card title={t("Phân tích lý do từ chối")}>
+          {!stats.data.by_reason?.length ? <p className="text-sm text-[var(--ops-muted)]">{t("Không có yêu cầu nào bị từ chối trong khoảng thời gian này.")}</p> : <ul className="space-y-2.5">
             {stats.data.by_reason.map(item => {
               const meaning = explain(item.reason);
               const share = stats.data.summary.deny ? item.total / stats.data.summary.deny : 0;
               return <li key={item.reason} className="text-xs">
                 <div className="flex items-baseline justify-between gap-3"><Mono>{item.reason}</Mono><b className="tabular-nums">{item.total}</b></div>
-                <div className="mt-1 h-2 overflow-hidden rounded-[2px] border border-[var(--border)] bg-[var(--soft)]">
-                  <div className="h-full w-full origin-left rounded-[2px] bg-rose-400 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, share))})` }} />
+                <div className="mt-1 h-2 overflow-hidden rounded-[3px] border border-[var(--ops-line)] bg-[var(--ops-soft)]">
+                  <div className="h-full w-full origin-left rounded-[2px] bg-[var(--ops-danger)] transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, share))})` }} />
                 </div>
-                {meaning && <p className="mt-1 leading-4 text-[var(--muted)]">{meaning.text} <span>· {meaning.step}{meaning.basis ? ` · ${meaning.basis}` : ""}</span></p>}
+                {meaning && <p className="mt-1 leading-4 text-[var(--ops-muted)]">{meaning.text} <span>· {meaning.step}{meaning.basis ? ` · ${meaning.basis}` : ""}</span></p>}
               </li>;
             })}
           </ul>}
         </Card>
-        <Card title="By route"><BarList label="Requests" items={stats.data.by_route.map(route => ({ label: route.route, value: route.total }))} /></Card>
+        <Card title={t("Lưu lượng theo đường dẫn")}><BarList label={t("Yêu cầu")} items={stats.data.by_route.map(route => ({ label: route.route, value: route.total }))} /></Card>
       </div>
     </>}
 
     <Card
-      title={requestId ? "One request" : "Decisions"}
+      title={requestId ? t("Truy vết một yêu cầu") : t("Chi tiết quyết định Gateway")}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -142,102 +144,102 @@ function GatewayTab({ api, range, requestId, setRequestId }: SectionProps & { ra
             disabled={!rows.length}
             onClick={() => download(`gateway-decisions-${range}.csv`, eventsToCsv(rows), "text/csv;charset=utf-8")}
           >
-            <Download size={14} /> Export CSV
+            <Download size={14} aria-hidden="true" /> {t("Xuất CSV")}
           </Button>
           <Button
             variant="secondary"
             disabled={!rows.length || logSnapshot.isPending}
             onClick={() => logSnapshot.mutate()}
           >
-            <FilePlus2 size={14} /> {logSnapshot.isPending ? "Logging…" : "Log snapshot"}
+            <FilePlus2 size={14} aria-hidden="true" /> {logSnapshot.isPending ? t("Đang ghi…") : t("Lưu bằng chứng SHA-256")}
           </Button>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm font-semibold">
-            <input type="checkbox" className="size-4 accent-emerald-600" checked={live} onChange={event => setLive(event.target.checked)} /> Live
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-2 text-xs font-bold">
+            <input type="checkbox" className="size-4 accent-[var(--ops-ok)]" checked={live} onChange={event => setLive(event.target.checked)} /> {t("Trực tiếp")}
           </label>
         </div>
       }
     >
       {logSnapshot.error && (
-        <p role="alert" className="mb-3 text-xs font-bold text-rose-400">
+        <p role="alert" className="mb-3 text-xs font-bold text-[var(--ops-danger)]">
           {errorText(logSnapshot.error)}
         </p>
       )}
       {logSnapshot.data && (
         <div
           role="status"
-          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-emerald-400/80 bg-emerald-500/10 p-3 text-xs"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] p-3 text-xs"
         >
-          <span className="flex flex-wrap items-center gap-1.5 font-semibold text-emerald-200">
-            <CheckCircle2 size={15} aria-hidden /> Snapshot recorded as chained event #{logSnapshot.data.eventId} · SHA-256 <Mono>{short(logSnapshot.data.item.checksum, 18)}</Mono>
+          <span className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--ops-ok)]">
+            <CheckCircle2 size={15} aria-hidden="true" /> {t("Đã neo ảnh chụp vào chuỗi Audit (#{0})", logSnapshot.data.eventId)} · SHA-256 <Mono>{short(logSnapshot.data.item.checksum, 18)}</Mono>
           </span>
-          <CopyButton value={formatEvidenceCitation(logSnapshot.data.item)} label="Copy citation" />
+          <CopyButton value={formatEvidenceCitation(logSnapshot.data.item)} label={t("Chép trích dẫn")} />
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--muted)] sm:flex-initial">Plane
+        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--ops-muted)] sm:flex-initial">{t("Mặt phẳng")}
           <select className={`${inputClass} sm:min-w-32`} value={plane} onChange={event => setPlane(event.target.value)}>
-            <option value="">All planes</option><option value="admin">admin</option><option value="sandbox">sandbox</option><option value="mint">mint</option><option value="public">public</option><option value="unknown">unknown route</option>
+            <option value="">{t("Tất cả")}</option><option value="admin">admin</option><option value="sandbox">sandbox</option><option value="mint">mint</option><option value="public">public</option><option value="unknown">{t("đường dẫn lạ")}</option>
           </select>
         </label>
-        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--muted)] sm:flex-initial">Decision
+        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--ops-muted)] sm:flex-initial">{t("Quyết định")}
           <select className={`${inputClass} sm:min-w-32`} value={decision} onChange={event => setDecision(event.target.value)}>
-            <option value="">All</option><option value="allow">allow</option><option value="deny">deny</option>
+            <option value="">{t("Tất cả")}</option><option value="allow">allow</option><option value="deny">deny</option>
           </select>
         </label>
         <form className="flex w-full min-w-0 flex-wrap items-end gap-2 sm:w-auto" onSubmit={event => { event.preventDefault(); setRequestId(draft.trim()); }}>
-          <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--muted)] sm:flex-initial">Request id
-            <input className={`${inputClass} sm:min-w-56`} value={draft} onChange={event => setDraft(event.target.value)} maxLength={128} placeholder="From Request Studio or a detection" />
+          <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--ops-muted)] sm:flex-initial">{t("Mã yêu cầu (Request ID)")}
+            <input className={`${inputClass} sm:min-w-56`} value={draft} onChange={event => setDraft(event.target.value)} maxLength={128} placeholder={t("Dán request_id từ cảnh báo hoặc PEP…")} />
           </label>
-          <Button type="submit" variant="secondary">Find</Button>
-          {requestId && <Button variant="ghost" onClick={() => { setDraft(""); setRequestId(""); }}>Clear</Button>}
+          <Button type="submit" variant="secondary">{t("Tìm")}</Button>
+          {requestId && <Button variant="ghost" onClick={() => { setDraft(""); setRequestId(""); }}>{t("Xóa lọc")}</Button>}
         </form>
       </div>
-      {events.isPending ? <InlineSkeleton lines={4} label="Reading the edge log…" /> : events.error ? <p role="alert" className="text-sm text-rose-300">{errorText(events.error)}</p> : <Table columns={["When", "Decision", "Request", "Step", "Reason", "Request id", "ms"]} empty={!events.data.items.length} emptyText={requestId ? "No event with this request id. A refusal inside a flood is logged once, when the flood starts." : "No event matches."} scroll>
+      {events.isPending ? <InlineSkeleton lines={4} label={t("Đang đọc nhật ký Edge…")} /> : events.error ? <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(events.error)}</p> : <Table columns={[t("Thời điểm"), t("Quyết định"), t("Yêu cầu"), t("Tầng"), t("Lý do"), "Request ID", "ms"]} empty={!events.data.items.length} emptyText={requestId ? t("Không tìm thấy sự kiện mang mã yêu cầu này.") : t("Chưa có sự kiện nào khớp bộ lọc.")} scroll>
         {events.data.items.map(item => <Row key={`${item.id}-${item.request_id}`}>
           <Cell><When value={item.event_time} /></Cell>
           <Cell><Badge tone={item.status === 429 ? "violet" : toneFor(item.decision)}>{item.status ?? "—"} {item.decision}</Badge></Cell>
-          <Cell><Mono>{item.method} {item.route ?? "—"}</Mono><div className="text-[var(--muted)]">{item.plane} · {item.event_type.replace(/_/g, " ")}</div></Cell>
+          <Cell><Mono>{item.method} {item.route ?? "—"}</Mono><div className="text-[var(--ops-muted)]">{item.plane} · {item.event_type.replace(/_/g, " ")}</div></Cell>
           <Cell>{item.stage ?? (item.decision === "allow" ? "backend" : "—")}</Cell>
-          <Cell className="max-w-[22rem]">{item.decision === "deny" ? <Reason code={item.reason} compact /> : <span className="text-[var(--muted)]">—</span>}</Cell>
-          <Cell>{item.request_id ? <span className="inline-flex items-center"><Mono>{short(item.request_id, 12)}</Mono><CopyButton value={item.request_id} label="Copy" /></span> : "—"}</Cell>
+          <Cell className="max-w-[22rem]">{item.decision === "deny" ? <Reason code={item.reason} compact /> : <span className="text-[var(--ops-muted)]">—</span>}</Cell>
+          <Cell>{item.request_id ? <span className="inline-flex items-center"><Mono>{short(item.request_id, 12)}</Mono><CopyButton value={item.request_id} label={t("Chép")} /></span> : "—"}</Cell>
           <Cell>{item.latency_ms == null ? "—" : number(item.latency_ms, 0)}</Cell>
         </Row>)}
       </Table>}
-      <p className="mt-3 text-xs leading-4 text-[var(--muted)]">Identifiers and decisions only: no token, proof, body or raw address is stored (T9-SR-10). Kept 7 days, at most 5000 rows.</p>
+      <p className="mt-3 text-xs leading-5 text-[var(--ops-muted)]">{t("Chỉ lưu định danh băm và quyết định: tuyệt đối không lưu token thô, proof, nội dung hay địa chỉ IP gốc (SR-10). Lưu 7 ngày, tối đa 5.000 dòng.")}</p>
     </Card>
   </div>;
 }
 
-/** The database's chained security events: the evidence, not an operational counter. */
+/** Database hash-chained security events. */
 function ChainTab({ api, range }: SectionProps & { range: Range }) {
   const bounds = useBounds(range);
   const db = useQuery({ queryKey: key("telemetry", range), queryFn: () => api.telemetry(bounds.from, bounds.to) });
   if (db.isPending) return <Loading />;
   if (db.error) return <QueryError error={db.error} retry={() => void db.refetch()} />;
   const data = db.data;
-  return <div className="space-y-5">
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-      <Metric label="Chained events" value={number(data.summary.total, 0)} hint={`last ${range}`} />
+  return <div className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <Metric label={t("Sự kiện chuỗi Audit")} value={number(data.summary.total, 0)} hint={range} />
       <Metric label="Allow" value={data.summary.allow} />
       <Metric label="Deny" value={data.summary.deny} />
-      <Metric label="Info" value={data.summary.info} hint="admin actions and records" />
-      <Metric label="Errors" value={percent(data.summary.error_rate)} />
+      <Metric label="Info" value={data.summary.info} hint={t("thao tác quản trị & niêm phong")} />
+      <Metric label={t("Tỷ lệ lỗi")} value={percent(data.summary.error_rate)} />
     </div>
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Allow and deny per day"><ActivityChart items={data.by_day} /></Card>
-      <Card title="By route"><BarList label="Events" items={data.by_route.map(route => ({ label: route.route, value: route.total }))} /></Card>
+      <Card title={t("Allow và Deny theo ngày")}><ActivityChart items={data.by_day} /></Card>
+      <Card title={t("Phân bổ theo tuyến")}><BarList label={t("Sự kiện")} items={data.by_route.map(route => ({ label: route.route, value: route.total }))} /></Card>
     </div>
     <Card
-      title="Recent chained events"
+      title={t("Sự kiện chuỗi Audit gần nhất")}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-[var(--muted)]">{data.recent.length} shown</span>
+          <span className="text-xs text-[var(--ops-muted)]">{t("{0} dòng", data.recent.length)}</span>
           <Button
             variant="secondary"
             disabled={!data.recent.length}
             onClick={() => download(`chained-events-${range}.csv`, eventsToCsv(data.recent), "text/csv;charset=utf-8")}
           >
-            <Download size={14} /> Export CSV
+            <Download size={14} aria-hidden="true" /> {t("Xuất CSV")}
           </Button>
         </div>
       }
@@ -247,8 +249,8 @@ function ChainTab({ api, range }: SectionProps & { range: Range }) {
   </div>;
 }
 
-/** The lab's OpenSearch, through the gateway; separate from the product's logs. */
-function LabTab({ api, range }: SectionProps & { range: Range }) {
+/** External OpenSearch SIEM stream when connected on an isolated deployment. */
+function SiemTab({ api, range }: SectionProps & { range: Range }) {
   const bounds = useBounds(range);
   const [source, setSource] = useState("");
   const [decision, setDecision] = useState("");
@@ -260,41 +262,49 @@ function LabTab({ api, range }: SectionProps & { range: Range }) {
     enabled: summary.isSuccess,
   });
   if (summary.isPending) return <Loading />;
-  if (summary.error) return <Card><p className="text-sm text-[var(--muted)]">The lab SIEM is not running here. It runs on the lab machine only (<Mono>labs/topic09</Mono>); no zero is inferred from its absence.</p></Card>;
-  return <div className="space-y-5">
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-      <Metric label="Lab events" value={number(summary.data.total, 0)} />
+  if (summary.error) {
+    return (
+      <Card>
+        <p className="text-sm text-[var(--ops-muted)]">
+          {t("Cụm SIEM mở rộng (OpenSearch) chưa kết nối trên môi trường cloud; dữ liệu quyết định Edge Gateway và chuỗi Audit phía trên vẫn đang hoạt động trực tiếp.")}
+        </p>
+      </Card>
+    );
+  }
+  return <div className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <Metric label={t("Sự kiện SIEM")} value={number(summary.data.total, 0)} />
       <Metric label="Allow" value={summary.data.allow} />
       <Metric label="Deny" value={summary.data.deny} />
       <Metric label="p95" value={summary.data.p95_ms === null ? "—" : `${number(summary.data.p95_ms, 1)} ms`} />
       <Metric label="p99" value={summary.data.p99_ms === null ? "—" : `${number(summary.data.p99_ms, 1)} ms`} />
     </div>
-    <Card title="Lab events" action={<span className="text-xs text-[var(--muted)]">{summary.data.by_source.map(item => `${item.source} ${item.total}`).join(" · ")}</span>}>
+    <Card title={t("Nhật ký cụm SIEM")} action={<span className="text-xs text-[var(--ops-muted)]">{summary.data.by_source.map(item => `${item.source} ${item.total}`).join(" · ")}</span>}>
       <div className="mb-4 flex flex-wrap gap-3">
-        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--muted)] sm:flex-initial">Source
+        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--ops-muted)] sm:flex-initial">{t("Nguồn")}
           <select className={`${inputClass} sm:min-w-36`} value={source} onChange={event => { setSource(event.target.value); setCursors([undefined]); }}>
-            <option value="">All sources</option>{summary.data.by_source.map(item => <option key={item.source} value={item.source}>{item.source}</option>)}
+            <option value="">{t("Tất cả nguồn")}</option>{summary.data.by_source.map(item => <option key={item.source} value={item.source}>{item.source}</option>)}
           </select>
         </label>
-        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--muted)] sm:flex-initial">Decision
+        <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--ops-muted)] sm:flex-initial">{t("Quyết định")}
           <select className={`${inputClass} sm:min-w-36`} value={decision} onChange={event => { setDecision(event.target.value); setCursors([undefined]); }}>
-            <option value="">All</option><option value="allow">allow</option><option value="deny">deny</option><option value="info">info</option>
+            <option value="">{t("Tất cả")}</option><option value="allow">allow</option><option value="deny">deny</option><option value="info">info</option>
           </select>
         </label>
       </div>
-      {events.isPending ? <InlineSkeleton lines={4} label="Loading lab events…" /> : events.error ? <p role="alert" className="text-sm text-rose-300">{errorText(events.error)}</p> : events.data ? <>
-        <Table columns={["When", "Source", "Event", "Request", "Decision", "Route", "Latency"]} empty={!events.data.items.length} scroll>
+      {events.isPending ? <InlineSkeleton lines={4} label={t("Đang tải sự kiện SIEM…")} /> : events.error ? <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(events.error)}</p> : events.data ? <>
+        <Table columns={[t("Thời điểm"), t("Nguồn"), t("Sự kiện"), "Request", t("Quyết định"), t("Tuyến"), t("Độ trễ")]} empty={!events.data.items.length} scroll>
           {events.data.items.map(event => <Row key={event.event_id}>
-            <Cell><When value={event.event_time} /></Cell><Cell><Badge tone="violet">{event.source}</Badge></Cell><Cell><b>{event.event_type}</b><div className="text-[var(--muted)]">{event.policy_id ?? event.authn_method ?? "—"}</div></Cell>
+            <Cell><When value={event.event_time} /></Cell><Cell><Badge tone="violet">{event.source}</Badge></Cell><Cell><b>{event.event_type}</b><div className="text-[var(--ops-muted)]">{event.policy_id ?? event.authn_method ?? "—"}</div></Cell>
             <Cell><Mono>{short(event.request_id, 14)}</Mono></Cell><Cell><Badge tone={toneFor(event.decision ?? "info")}>{event.decision ?? "info"}</Badge></Cell>
             <Cell><Mono>{event.route_template ?? "—"}</Mono></Cell><Cell>{event.latency_ms == null ? "—" : `${number(event.latency_ms, 1)} ms`}</Cell>
           </Row>)}
         </Table>
-        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-[var(--muted)]">
-          <span>{events.data.total} matching · page {cursors.length}</span>
+        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-[var(--ops-muted)]">
+          <span>{t("{0} khớp · trang {1}", events.data.total, cursors.length)}</span>
           <div className="flex gap-2">
-            <Button variant="ghost" disabled={cursors.length <= 1} onClick={() => setCursors(current => current.slice(0, -1))}>Previous</Button>
-            <Button variant="secondary" disabled={!events.data.next_cursor} onClick={() => events.data?.next_cursor && setCursors(current => [...current, events.data!.next_cursor!])}>Next</Button>
+            <Button variant="ghost" disabled={cursors.length <= 1} onClick={() => setCursors(current => current.slice(0, -1))}>{t("Trước")}</Button>
+            <Button variant="secondary" disabled={!events.data.next_cursor} onClick={() => events.data?.next_cursor && setCursors(current => [...current, events.data!.next_cursor!])}>{t("Sau")}</Button>
           </div>
         </div>
       </> : null}
@@ -309,17 +319,17 @@ export default function TelemetrySection({ api }: SectionProps) {
   const requestId = params.get("request") ?? "";
   const setRequestId = (value: string) => setParams(value ? { request: value } : {}, { replace: true });
 
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Tabs label="Telemetry source" value={tab} onChange={setTab} tabs={[
-        { id: "gateway", label: "Gateway decisions" },
-        { id: "chain", label: "Evidence chain" },
-        { id: "lab", label: "Lab SIEM" },
+      <Tabs label={t("Nguồn dữ liệu lưu lượng")} value={tab} onChange={setTab} tabs={[
+        { id: "gateway", label: t("Quyết định Gateway") },
+        { id: "chain", label: t("Chuỗi Audit DB") },
+        { id: "siem", label: t("SIEM mở rộng") },
       ]} />
-      <Tabs label="Time range" value={range} onChange={setRange} tabs={[{ id: "24h", label: "24 h" }, { id: "7d", label: "7 days" }, { id: "30d", label: "30 days" }]} />
+      <Tabs label={t("Khoảng thời gian")} value={range} onChange={setRange} tabs={[{ id: "24h", label: t("24 giờ") }, { id: "7d", label: t("7 ngày") }, { id: "30d", label: t("30 ngày") }]} />
     </div>
     {tab === "gateway" && <GatewayTab api={api} range={range} requestId={requestId} setRequestId={setRequestId} />}
     {tab === "chain" && <ChainTab api={api} range={range} />}
-    {tab === "lab" && <LabTab api={api} range={range} />}
+    {tab === "siem" && <SiemTab api={api} range={range} />}
   </div>;
 }

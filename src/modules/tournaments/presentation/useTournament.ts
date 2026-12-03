@@ -32,6 +32,11 @@ export function useGame() {
   return useQuery({ queryKey: [...tournamentKey, "game"], queryFn: () => tournament.gameState(), staleTime: 60_000, refetchInterval: missedEventMs });
 }
 
+export function useAdminGame(enabled: boolean) {
+  const tournament = useModule(tournamentsModule);
+  return useQuery({ queryKey: [...tournamentKey, "admin", "game"], queryFn: () => tournament.adminGameState(), enabled, staleTime: 60_000, refetchInterval: missedEventMs });
+}
+
 export function useCoinBoard() {
   const tournament = useModule(tournamentsModule);
   return useQuery({ queryKey: [...tournamentKey, "board"], queryFn: () => tournament.coinBoard(), staleTime: 60_000, refetchInterval: missedEventMs });

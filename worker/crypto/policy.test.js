@@ -40,3 +40,20 @@ test("only the owner may change an object, and only with the operator role", () 
   expect(write("carol", ["operator"]).reason).toBe("not_owner");
   expect(write("alice", ["reader"]).reason).toBe("role_not_granted");
 });
+
+test("app_admin and crypto_admin planes stay strictly isolated", () => {
+  // app_admin-only principal can operate on app_admin plane but NEVER on crypto SOC admin plane
+  expect(decide({ plane: "app_admin", action: "app_admin.read", scope: "app_admin", roles: ["app_admin"], subject: "a" }).allow).toBe(true);
+  expect(decide({ plane: "app_admin", action: "app_admin.write", scope: "app_admin", roles: ["app_admin"], subject: "a" }).allow).toBe(true);
+  expect(decide({ plane: "app_admin", action: "app_admin.delete_account", scope: "app_admin", roles: ["app_admin"], subject: "a" }).allow).toBe(true);
+  expect(decide({ plane: "admin", action: "admin.read", scope: "app_admin", roles: ["app_admin"], subject: "a" })).toMatchObject({ allow: false, reason: "scope_not_granted" });
+  expect(decide({ plane: "admin", action: "admin.read", scope: "crypto", roles: ["app_admin"], subject: "a" })).toMatchObject({ allow: false, reason: "role_not_granted" });
+
+  // crypto_admin-only principal CANNOT operate on app_admin plane
+  expect(decide({ plane: "app_admin", action: "app_admin.read", scope: "crypto", roles: ["crypto_admin"], subject: "c" })).toMatchObject({ allow: false, reason: "role_not_granted" });
+  expect(decide({ plane: "app_admin", action: "app_admin.write", scope: "crypto", roles: ["crypto_admin"], subject: "c" })).toMatchObject({ allow: false, reason: "role_not_granted" });
+
+  // Dual-role principal (both app_admin and crypto_admin) can operate on both planes
+  expect(decide({ plane: "app_admin", action: "app_admin.write", scope: "crypto", roles: ["app_admin", "crypto_admin"], subject: "s" }).allow).toBe(true);
+  expect(decide({ plane: "admin", action: "admin.operate", scope: "crypto", roles: ["app_admin", "crypto_admin"], subject: "s" }).allow).toBe(true);
+});

@@ -549,12 +549,12 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
       {showControls && (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span id={titleId} className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[var(--ink)]">
-              <Activity size={14} className="text-[var(--cyan)]" aria-hidden />
+            <span id={titleId} className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-100">
+              <Activity size={14} className="text-sky-400" aria-hidden="true" />
               {title}
             </span>
-            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-lg border-2 border-[var(--border)] bg-[var(--soft)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--ink)]">
-              <ShieldCheck size={13} className="shrink-0 text-[var(--ok)]" aria-hidden />
+            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-[6px] border border-slate-700 bg-slate-900/80 px-2.5 py-1 font-mono text-xs font-bold text-slate-100">
+              <ShieldCheck size={13} className="shrink-0 text-emerald-400" aria-hidden="true" />
               <span className="truncate">{activeNode.label}: {activeStat?.badge}</span>
             </span>
           </div>
@@ -562,9 +562,9 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
             <button
               type="button"
               onClick={triggerPulse}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[var(--border)] bg-[var(--soft)] px-3 text-xs font-bold text-[var(--ink)] shadow-[2px_2px_0_var(--edge)] transition-[border-color,background-color] hover:border-[var(--muted)]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border border-slate-700 bg-slate-900/80 px-3 text-xs font-bold text-slate-100 transition-colors hover:border-sky-400/70"
             >
-              <Sparkles size={13} className="text-[var(--cyan)]" aria-hidden />
+              <Sparkles size={13} className="text-sky-400" aria-hidden="true" />
               <span>Pulse</span>
             </button>
             <button
@@ -573,18 +573,18 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
               disabled={staticMode}
               aria-pressed={!staticMode && isPlaying}
               title={reducedMotion ? "Paused for reduced motion" : litePerf ? "Paused in lite performance mode" : undefined}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[var(--border)] bg-[var(--soft)] px-3 text-xs font-bold text-[var(--ink)] shadow-[2px_2px_0_var(--edge)] transition-[border-color,background-color] hover:border-[var(--muted)] disabled:opacity-50"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border border-slate-700 bg-slate-900/80 px-3 text-xs font-bold text-slate-100 transition-colors hover:border-sky-400/70 disabled:opacity-50"
             >
-              {!staticMode && isPlaying ? <Pause size={13} aria-hidden /> : <Play size={13} aria-hidden />}
+              {!staticMode && isPlaying ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
               <span>{staticMode ? "Static" : isPlaying ? "Pause" : "Animate"}</span>
             </button>
             <button
               type="button"
               onClick={resetNodes}
               aria-label="Reset mesh layout"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[var(--border)] bg-[var(--soft)] px-3 text-xs font-bold text-[var(--ink)] shadow-[2px_2px_0_var(--edge)] transition-[border-color,background-color] hover:border-[var(--muted)]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border border-slate-700 bg-slate-900/80 px-3 text-xs font-bold text-slate-100 transition-colors hover:border-sky-400/70"
             >
-              <RotateCcw size={13} aria-hidden />
+              <RotateCcw size={13} aria-hidden="true" />
               <span>Reset</span>
             </button>
           </div>
@@ -596,7 +596,7 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
         role="img"
         aria-labelledby={titleId}
         style={{ height: typeof height === "number" ? `${height}px` : height }}
-        className="w-full touch-none cursor-grab rounded-xl border-2 border-[var(--border)] bg-slate-950/60 active:cursor-grabbing"
+        className="w-full touch-none cursor-grab rounded-[8px] border border-slate-700/80 bg-slate-950/60 active:cursor-grabbing"
         onPointerMove={handlePointerMove}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerEnd}
@@ -604,11 +604,11 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
         onPointerLeave={handlePointerLeave}
       />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--border)] bg-[var(--soft)]/80 px-3 py-2 text-xs text-[var(--muted)]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-slate-700/80 bg-slate-900/75 px-3 py-2 text-xs text-slate-300">
         <span className="min-w-0">
-          <strong className="font-bold text-[var(--ink)]">{activeNode.label}</strong> ({activeNode.code}) — {activeStat?.detail}
+          <strong className="font-bold text-white">{activeNode.label}</strong> ({activeNode.code}) — {activeStat?.detail}
         </span>
-        <span className="font-mono text-xs text-[var(--ink)]">Click any node to open its section</span>
+        <span className="font-mono text-xs text-sky-300">Click any node to open its section</span>
       </div>
     </div>
   );

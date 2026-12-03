@@ -161,12 +161,13 @@ export function ChatPage() {
     const fq = folded(q);
     return orderedConversations.filter(conversation => folded(titleOf(conversation.id, conversation.title)).includes(fq));
   }, [orderedConversations, filter, titleOf]);
-  // Who may take back anyone's message here: the owner and the admins of a group, the person who opened a room,
-  // the app admins in the public channel. The server says it; the group's role is known sooner.
+  // Who may take back anyone's message in User mode: group owner/admins and discussion room owners.
+  // Public Channel moderation & pinning live exclusively in /admin so User mode stays a pure user experience.
+  const isPublic = open?.kind === "public";
   const role = open?.kind === "group" && open.groupId ? groupsMap.get(open.groupId)?.role : undefined;
-  const permissions = useChatPermissions(open?.id ?? "", !!open);
-  const moderator = role === "owner" || role === "admin" || (open?.kind === "room" && open.ownerId === me) || !!permissions?.canModerate;
-  const canPin = open?.kind === "direct" || !!permissions?.canPin;
+  const permissions = useChatPermissions(open?.id ?? "", !!open && !isPublic);
+  const moderator = !isPublic && (role === "owner" || role === "admin" || (open?.kind === "room" && open.ownerId === me) || !!permissions?.canModerate);
+  const canPin = !isPublic && (open?.kind === "direct" || !!permissions?.canPin);
 
   // The public channel tells no one person of a new line; whoever has this screen open listens on its own topic.
   const publicId = conversations.data?.find(conversation => conversation.kind === "public")?.id;

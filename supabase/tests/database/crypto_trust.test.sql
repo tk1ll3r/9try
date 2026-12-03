@@ -48,7 +48,7 @@ select is((select jsonb_array_length(public.crypto_detections('00000000-0000-400
 select lives_ok($$ select public.crypto_lab('00000000-0000-4000-8000-000000006101') $$,'the admin reads lab results');
 select lives_ok($$ select public.crypto_benchmarks('00000000-0000-4000-8000-000000006101') $$,'the admin reads benchmarks');
 select lives_ok($$ select public.crypto_traceability('00000000-0000-4000-8000-000000006101') $$,'the admin reads traceability');
-select is((select (public.crypto_traceability('00000000-0000-4000-8000-000000006101')->'coverage'->>'total')::integer),31,'all seeded requirements are visible');
+select is((select (public.crypto_traceability('00000000-0000-4000-8000-000000006101')->'coverage'->>'total')::integer),32,'all seeded requirements are visible');
 select lives_ok($$ select public.crypto_audit('00000000-0000-4000-8000-000000006101') $$,'the admin reads the audit view');
 select lives_ok($$ select public.crypto_evidence('00000000-0000-4000-8000-000000006101') $$,'the admin reads evidence');
 select lives_ok($$ select public.crypto_log_event('00000000-0000-4000-8000-000000006101','export_checked', '{"format":"csv"}'::jsonb) $$,'the admin can record an audited action');

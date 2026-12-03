@@ -37,6 +37,7 @@ export const fixedTexts: Readonly<Record<string, string>> = {
   "Thiết bị này nhận được thông báo đẩy của Gnouht.": "This device receives push notifications from Gnouht.",
   "Bạn có thông báo mới.": "You have a new notification.",
   "Góp ý mới": "New feedback",
+  "Phản hồi góp ý từ Gnouht Together": "Reply to your feedback from Gnouht Together",
   // The 7-day challenge (0122).
   "Thử thách 7 ngày bắt đầu": "The 7-day challenge starts",
   "Mỗi ngày một khoảnh khắc và 10 phút thiền hay tập trung, cùng bạn bè.": "One moment and 10 minutes of meditation or focus each day, with your friends.",

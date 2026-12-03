@@ -1,26 +1,25 @@
-// Charts and tables of the console, drawn as plain SVG and HTML in the 9try Vibrant Block aesthetic.
+// Charts and tables of the CryptoTrust SOC console, drawn as plain SVG and HTML in the Tactical Slate Sharp aesthetic.
 import { useState } from "react";
 import { Card } from "../../../kernel/ui/Card";
 import { Badge, Cell, Metric, Mono, Row, Table, number, percent, time, toneFor } from "./ui";
 import type { SecurityEvent, SiemDatasetRun } from "../domain/CryptoGateway";
 
-// 9try Vibrant Block color tokens
+// High-contrast tactical palette tokens (readable on both Light Cool-Steel and Dark Obsidian Slate)
 export const VIBRANT = {
-  lime: "#4ade80",
-  limeDeep: "#84cc16",
-  rose: "#fb7185",
-  roseDeep: "#f43f5e",
-  cyan: "#38bdf8",
-  violet: "#a855f7",
-  amber: "#fbbf24",
-  orange: "#fb923c",
+  lime: "#10b981",
+  limeDeep: "#047857",
+  rose: "#f43f5e",
+  roseDeep: "#be123c",
+  cyan: "#0ea5e9",
+  violet: "#8b5cf6",
+  amber: "#f59e0b",
+  orange: "#f97316",
 } as const;
 
 export function BarList({ items, label }: { items: { label: string; value: number }[]; label: string }) {
   const max = Math.max(1, ...items.map(item => item.value));
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  // Vibrant block color rotation for distinct categories
   const barColors = [VIBRANT.cyan, VIBRANT.lime, VIBRANT.violet, VIBRANT.rose, VIBRANT.amber];
 
   return (
@@ -30,7 +29,7 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
       className="space-y-2.5"
     >
       <div className="flex items-center justify-between text-xs">
-        <p className="font-bold uppercase tracking-wider text-[var(--muted)]">{label}</p>
+        <p className="font-mono font-bold uppercase tracking-wider text-[var(--muted)]">{label}</p>
         <span className="font-mono text-xs tabular-nums text-[var(--muted)]">{items.length} routes</span>
       </div>
 
@@ -46,8 +45,8 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
                 key={item.label}
                 onMouseEnter={() => setHoveredIdx(index)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)_auto] sm:gap-3 ${
-                  isHovered ? "border-2 border-[var(--border)] bg-[var(--soft)]/70 shadow-[2px_2px_0_var(--edge)]" : "border-2 border-transparent hover:bg-[var(--soft)]/40"
+                className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-[6px] border px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)_auto] sm:gap-3 ${
+                  isHovered ? "border-[var(--ops-line-strong)] bg-[var(--soft)]" : "border-transparent hover:bg-[var(--soft)]/60"
                 }`}
                 title={`${item.label}: ${number(item.value, 0)} (${Math.round((item.value / max) * 100)}%)`}
               >
@@ -55,9 +54,9 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
                   {item.label}
                 </span>
 
-                <div className="relative h-3 w-full overflow-hidden rounded-[2px] border-2 border-[var(--border)] bg-[var(--soft)] shadow-[1px_1px_0_var(--edge)] max-sm:order-3 max-sm:col-span-2">
+                <div className="relative h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)] max-sm:order-3 max-sm:col-span-2">
                   <div
-                    className="h-full w-full origin-left rounded-[2px] border-r border-black/30 transition-transform duration-300 motion-reduce:transition-none"
+                    className="h-full w-full origin-left rounded-[2px] transition-transform duration-300 motion-reduce:transition-none"
                     style={{
                       transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})`,
                       backgroundColor: color,
@@ -67,7 +66,7 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
 
                 <div className="flex shrink-0 items-center justify-end gap-2 max-sm:order-2">
                   {isHovered && (
-                    <span className="rounded-[2px] border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--muted)]">
+                    <span className="rounded-[4px] border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--muted)]">
                       {Math.round((item.value / max) * 100)}%
                     </span>
                   )}
@@ -80,7 +79,7 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
           })}
         </div>
       ) : (
-        <p className="rounded-xl border-2 border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted)]">No rows.</p>
+        <p className="rounded-[8px] border border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted)]">No rows.</p>
       )}
     </div>
   );
@@ -92,7 +91,7 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   if (!rows.length) {
-    return <p className="rounded-xl border-2 border-dashed border-[var(--border)] py-10 text-center text-sm text-[var(--muted)]">No activity in this window.</p>;
+    return <p className="rounded-[8px] border border-dashed border-[var(--border)] py-10 text-center text-sm text-[var(--muted)]">No activity in this window.</p>;
   }
 
   const plotHeight = 144;
@@ -105,25 +104,24 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
 
   return (
     <div className="relative min-w-0">
-      {/* Floating interactive micro-tooltip HUD clamped cleanly inside the viewport */}
       {hovered && hoveredIdx !== null && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute inset-x-1 top-1 z-20 mx-auto flex w-fit max-w-[calc(100%-0.5rem)] flex-col gap-1 rounded-xl border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-[3px_3px_0_var(--edge)] transition-[transform,opacity] duration-150"
+          className="pointer-events-none absolute inset-x-1 top-1 z-20 mx-auto flex w-fit max-w-[calc(100%-0.5rem)] flex-col gap-1 rounded-[8px] border border-[var(--ops-line-strong)] bg-[var(--surface)] px-3 py-2 shadow-md transition-[transform,opacity] duration-150"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-mono font-bold text-[var(--ink)]">{hovered.day}</span>
-            <span className="rounded-md border border-[var(--border)] bg-[var(--soft)] px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--muted)]">
+            <span className="rounded-[4px] border border-[var(--border)] bg-[var(--soft)] px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--muted)]">
               {hovered.total} events
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums">
-            <span className="inline-flex items-center gap-1 font-bold text-lime-300">
-              <span className="size-2 rounded-[2px] bg-lime-400" aria-hidden />
+            <span className="inline-flex items-center gap-1 font-bold text-[var(--ops-ok)]">
+              <span className="size-2 rounded-[2px] bg-[var(--ops-ok)]" aria-hidden />
               {hovered.allow} allow ({Math.round((hovered.allow / (hovered.total || 1)) * 100)}%)
             </span>
-            <span className="inline-flex items-center gap-1 font-bold text-rose-300">
-              <span className="size-2 rounded-[2px] bg-rose-400" aria-hidden />
+            <span className="inline-flex items-center gap-1 font-bold text-[var(--ops-danger)]">
+              <span className="size-2 rounded-[2px] bg-[var(--ops-danger)]" aria-hidden />
               {hovered.deny} deny ({Math.round((hovered.deny / (hovered.total || 1)) * 100)}%)
             </span>
           </div>
@@ -137,12 +135,11 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
           viewBox="0 0 720 220"
           className="h-56 min-w-[32rem] w-full select-none"
         >
-          {/* Horizontal gridlines with crisp neo-brutalist dashed borders */}
           {[0, 0.5, 1].map(tick => {
             const y = 24 + plotHeight * (1 - tick);
             return (
               <g key={tick}>
-                <line x1="48" x2="710" y1={y} y2={y} stroke="var(--border)" strokeDasharray="3 3" strokeWidth="1" opacity="0.6" />
+                <line x1="48" x2="710" y1={y} y2={y} stroke="var(--border)" strokeDasharray="3 3" strokeWidth="1" opacity="0.7" />
                 <text x="42" y={y + 4} textAnchor="end" fill="var(--muted)" fontSize="12" className="font-mono font-medium tabular-nums">
                   {Math.round(max * tick)}
                 </text>
@@ -150,7 +147,6 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
             );
           })}
 
-          {/* Day bars with 2px rounded corners and vibrant block fills */}
           {rows.map((item, index) => {
             const x = 54 + gap * (index + 1) + barWidth * index;
             const allowHeight = (item.allow / max) * plotHeight;
@@ -166,20 +162,18 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
                 onMouseEnter={() => setHoveredIdx(index)}
                 onMouseLeave={() => setHoveredIdx(null)}
               >
-                {/* Hover highlight column backdrop */}
                 {isHovered && (
                   <rect
                     x={x - 3}
                     y={18}
                     width={barWidth + 6}
                     height={plotHeight + 12}
-                    rx="4"
+                    rx="3"
                     fill="var(--soft)"
-                    opacity="0.6"
+                    opacity="0.75"
                   />
                 )}
 
-                {/* Allowed bar: 9try Vibrant Lime #4ade80 */}
                 {allowHeight > 0 && (
                   <rect
                     x={x}
@@ -188,14 +182,11 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
                     height={Math.max(2, allowHeight)}
                     rx="2"
                     fill={VIBRANT.lime}
-                    stroke="#166534"
-                    strokeWidth="0.75"
                   >
                     <title>{`${item.day}: ${item.allow} allowed`}</title>
                   </rect>
                 )}
 
-                {/* Denied bar: 9try Vibrant Rose #fb7185 */}
                 {denyHeight > 0 && (
                   <rect
                     x={x}
@@ -204,14 +195,11 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
                     height={Math.max(2, denyHeight)}
                     rx="2"
                     fill={VIBRANT.rose}
-                    stroke="#9f1239"
-                    strokeWidth="0.75"
                   >
                     <title>{`${item.day}: ${item.deny} denied`}</title>
                   </rect>
                 )}
 
-                {/* Day label */}
                 <text
                   x={x + barWidth / 2}
                   y="198"
@@ -229,15 +217,14 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
         </svg>
       </div>
 
-      {/* Vibrant Block Legend & Telemetry stats */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--border)] px-2 pt-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-2 pt-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-lime-500/50 bg-lime-500/15 px-3 py-1 font-semibold text-lime-300 shadow-[1px_1px_0_rgba(74,222,128,0.25)]">
-            <span className="size-2 rounded-[2px] bg-lime-400" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] px-2.5 py-1 font-semibold text-[var(--ops-ok)]">
+            <span className="size-2 rounded-[2px] bg-[var(--ops-ok)]" aria-hidden />
             Allowed: <b className="font-mono tabular-nums">{number(totalAllow, 0)}</b>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-rose-500/50 bg-rose-500/15 px-3 py-1 font-semibold text-rose-300 shadow-[1px_1px_0_rgba(251,113,133,0.25)]">
-            <span className="size-2 rounded-[2px] bg-rose-400" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)] px-2.5 py-1 font-semibold text-[var(--ops-danger)]">
+            <span className="size-2 rounded-[2px] bg-[var(--ops-danger)]" aria-hidden />
             Denied: <b className="font-mono tabular-nums">{number(totalDeny, 0)}</b>
           </span>
         </div>
@@ -277,13 +264,13 @@ export function ClassMix({ counts }: { counts: Record<string, number> }) {
           const pctOfTotal = total > 0 ? (count / total) * 100 : 0;
           const isHovered = hoveredLabel === label;
 
-          return (
+            return (
             <div
               key={label}
               onMouseEnter={() => setHoveredLabel(label)}
               onMouseLeave={() => setHoveredLabel(null)}
-              className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(0,2fr)_auto] sm:gap-3 ${
-                isHovered ? "border-2 border-[var(--border)] bg-[var(--soft)]/70 shadow-[2px_2px_0_var(--edge)]" : "border-2 border-transparent hover:bg-[var(--soft)]/40"
+              className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-[6px] border px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(0,2fr)_auto] sm:gap-3 ${
+                isHovered ? "border-[var(--ops-line-strong)] bg-[var(--soft)]" : "border-transparent hover:bg-[var(--soft)]/60"
               }`}
               title={`${label}: ${number(count, 0)} events (${pctOfTotal.toFixed(1)}% of total)`}
             >
@@ -294,9 +281,9 @@ export function ClassMix({ counts }: { counts: Record<string, number> }) {
                 </span>
               </div>
 
-              <div className="relative h-3.5 w-full overflow-hidden rounded-[2px] border-2 border-[var(--border)] bg-[var(--soft)] shadow-[1px_1px_0_var(--edge)] max-sm:order-3 max-sm:col-span-2">
+              <div className="relative h-3 w-full overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)] max-sm:order-3 max-sm:col-span-2">
                 <div
-                  className="h-full w-full origin-left rounded-[2px] border-r border-black/30 transition-transform duration-300 motion-reduce:transition-none"
+                  className="h-full w-full origin-left rounded-[2px] transition-transform duration-300 motion-reduce:transition-none"
                   style={{
                     transform: `scaleX(${Math.max(0, Math.min(1, pctOfMax / 100))})`,
                     backgroundColor: col.hex,
@@ -316,7 +303,7 @@ export function ClassMix({ counts }: { counts: Record<string, number> }) {
           );
         })
       ) : (
-        <p className="rounded-xl border-2 border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted)]">
+        <p className="rounded-[8px] border border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted)]">
           Generate a dataset to see its scenario distribution.
         </p>
       )}
@@ -330,14 +317,13 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
 
   return (
     <div>
-      {/* 9try Vibrant Block Pills Legend */}
       <div className="mb-3 flex flex-wrap gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-cyan-500/50 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-300 shadow-[1px_1px_0_rgba(56,189,248,0.25)]">
-          <span className="size-2 rounded-[2px] bg-cyan-400" aria-hidden />
+        <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-accent)_45%,transparent)] bg-[var(--ops-info-bg)] px-2.5 py-1 font-semibold text-[var(--ops-accent)]">
+          <span className="size-2 rounded-[2px] bg-[var(--ops-accent)]" aria-hidden />
           TSTR · synthetic training
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-lime-500/50 bg-lime-500/15 px-3 py-1 font-semibold text-lime-300 shadow-[1px_1px_0_rgba(74,222,128,0.25)]">
-          <span className="size-2 rounded-[2px] bg-lime-400" aria-hidden />
+        <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] px-2.5 py-1 font-semibold text-[var(--ops-ok)]">
+          <span className="size-2 rounded-[2px] bg-[var(--ops-ok)]" aria-hidden />
           TRTR · reference training
         </span>
       </div>
@@ -357,8 +343,8 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
               key={label}
               onMouseEnter={() => setHoveredClass(label)}
               onMouseLeave={() => setHoveredClass(null)}
-              className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_auto] sm:gap-2.5 ${
-                isHovered ? "border-2 border-[var(--border)] bg-[var(--soft)]/70 shadow-[2px_2px_0_var(--edge)]" : "border-2 border-transparent hover:bg-[var(--soft)]/40"
+              className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-[6px] border px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_auto] sm:gap-2.5 ${
+                isHovered ? "border-[var(--ops-line-strong)] bg-[var(--soft)]" : "border-transparent hover:bg-[var(--soft)]/60"
               }`}
               title={`${label}: Synthetic (TSTR) ${percent(value)} vs Reference (TRTR) ${percent(baseline)} (delta: ${delta >= 0 ? "+" : ""}${percent(delta)})`}
             >
@@ -367,22 +353,20 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
               </span>
 
               <div className="space-y-1.5 max-sm:order-3 max-sm:col-span-2" aria-hidden="true">
-                {/* Synthetic TSTR: 9try Vibrant Cyan */}
-                <div className="relative h-2.5 overflow-hidden rounded-[2px] border-2 border-[var(--border)] bg-[var(--soft)] shadow-[1px_1px_0_var(--edge)]">
-                  <div className="h-full w-full origin-left rounded-[2px] border-r border-black/30 bg-cyan-400 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, value))})` }} />
+                <div className="relative h-2.5 overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)]">
+                  <div className="h-full w-full origin-left rounded-[2px] bg-sky-500 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, value))})` }} />
                 </div>
-                {/* Reference TRTR: 9try Vibrant Lime */}
-                <div className="relative h-2.5 overflow-hidden rounded-[2px] border-2 border-[var(--border)] bg-[var(--soft)] shadow-[1px_1px_0_var(--edge)]">
-                  <div className="h-full w-full origin-left rounded-[2px] border-r border-black/30 bg-lime-400 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, baseline))})` }} />
+                <div className="relative h-2.5 overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)]">
+                  <div className="h-full w-full origin-left rounded-[2px] bg-emerald-500 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, baseline))})` }} />
                 </div>
               </div>
 
               <div className="flex shrink-0 items-center justify-end gap-1.5 text-right font-mono text-xs tabular-nums max-sm:order-2">
-                <span className="font-bold text-cyan-300" title="TSTR Synthetic">
+                <span className="font-bold text-[var(--ops-accent)]" title="TSTR Synthetic">
                   {percent(value)}
                 </span>
                 <span className="text-[var(--muted)]">/</span>
-                <span className="font-bold text-lime-300" title="TRTR Reference">
+                <span className="font-bold text-[var(--ops-ok)]" title="TRTR Reference">
                   {percent(baseline)}
                 </span>
               </div>
@@ -414,11 +398,11 @@ export function DetectionUtility({ run }: { run: SiemDatasetRun }) {
             <Metric label="Benign false-positive rate" value={percent(utility.synthetic_train.attack_false_positive_rate)} hint={`${utility.test_rows} held-out test rows`} />
           </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,.8fr)] lg:items-start">
-            <div className="rounded-xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 shadow-[2px_2px_0_var(--edge)]">
-              <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Per-class recall</h3>
+            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-4">
+              <h3 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Per-class recall</h3>
               <ClassUtilityChart synthetic={utility.synthetic_train.per_class_recall} reference={utility.reference_train.per_class_recall} />
             </div>
-            <div className="rounded-xl border-2 border-[var(--border)] bg-[var(--soft)] p-4 text-xs leading-5 text-[var(--muted)] shadow-[2px_2px_0_var(--edge)]">
+            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--soft)] p-4 text-xs leading-5 text-[var(--muted)]">
               <b className="text-[var(--ink)]">TSTR / TRTR comparison</b>
               <p className="mt-1">
                 The same LogisticRegression classifier trains once on generated rows and once on the simulator training partition. Both are tested on the same untouched 20% holdout. `attack_label` is excluded from inputs; event type, source, decision, decision reason, and status are withheld to reduce direct outcome leakage.
@@ -430,7 +414,7 @@ export function DetectionUtility({ run }: { run: SiemDatasetRun }) {
           </div>
         </>
       ) : (
-        <div className="rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--soft)]/50 p-4 text-sm leading-6 text-[var(--muted)]">
+        <div className="rounded-[8px] border border-dashed border-[var(--border)] bg-[var(--soft)]/50 p-4 text-sm leading-6 text-[var(--muted)]">
           {utility?.reason ?? "This historical run predates downstream utility scoring. Generate a mixed corpus to run the comparison."}
         </div>
       )}
@@ -440,7 +424,7 @@ export function DetectionUtility({ run }: { run: SiemDatasetRun }) {
 
 export function TrainingLossChart({ items }: { items: { epoch: number; generator_loss: number; discriminator_loss: number }[] }) {
   if (!items.length) {
-    return <p className="rounded-xl border-2 border-dashed border-[var(--border)] py-8 text-center text-xs text-[var(--muted)]">No training trace was recorded for this run.</p>;
+    return <p className="rounded-[8px] border border-dashed border-[var(--border)] py-8 text-center text-xs text-[var(--muted)]">No training trace was recorded for this run.</p>;
   }
 
   const values = items.flatMap(item => [item.generator_loss, item.discriminator_loss]);
@@ -470,12 +454,9 @@ export function TrainingLossChart({ items }: { items: { epoch: number; generator
             );
           })}
 
-          {/* Generator loss line (Vibrant Cyan) */}
           <path d={pathFor("generator_loss")} fill="none" stroke={VIBRANT.cyan} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-          {/* Discriminator loss line (Vibrant Rose) */}
           <path d={pathFor("discriminator_loss")} fill="none" stroke={VIBRANT.rose} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
 
-          {/* Epoch labels */}
           {[0, items.length - 1]
             .filter((value, index, all) => all.indexOf(value) === index)
             .map(index => (
@@ -486,14 +467,14 @@ export function TrainingLossChart({ items }: { items: { epoch: number; generator
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--border)] px-2 pt-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-2 pt-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-cyan-500/50 bg-cyan-500/15 px-3 py-1 font-semibold text-cyan-300 shadow-[1px_1px_0_rgba(56,189,248,0.2)]">
-            <span className="size-2 rounded-[2px] bg-cyan-400" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-accent)_45%,transparent)] bg-[var(--ops-info-bg)] px-2.5 py-1 font-semibold text-[var(--ops-accent)]">
+            <span className="size-2 rounded-[2px] bg-[var(--ops-accent)]" aria-hidden />
             Generator: <b className="font-mono tabular-nums">{number(last.generator_loss, 3)}</b>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-rose-500/50 bg-rose-500/15 px-3 py-1 font-semibold text-rose-300 shadow-[1px_1px_0_rgba(251,113,133,0.2)]">
-            <span className="size-2 rounded-[2px] bg-rose-400" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)] px-2.5 py-1 font-semibold text-[var(--ops-danger)]">
+            <span className="size-2 rounded-[2px] bg-[var(--ops-danger)]" aria-hidden />
             Discriminator: <b className="font-mono tabular-nums">{number(last.discriminator_loss, 3)}</b>
           </span>
         </div>
@@ -638,11 +619,11 @@ export function StackedColumns({
           </text>
         </svg>
       </div>
-      <figcaption className="mt-3 flex flex-wrap gap-2 border-t-2 border-[var(--border)] pt-2.5 text-xs">
+      <figcaption className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
         {series.map(item => (
           <span
             key={item.id}
-            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--soft)] px-2.5 py-1 font-semibold shadow-[1px_1px_0_var(--edge)]"
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--soft)] px-2.5 py-1 font-semibold"
           >
             <span className="size-2.5 rounded-[2px]" style={{ background: item.color }} aria-hidden />
             {item.label}
@@ -674,11 +655,11 @@ export function GroupedBars({
       aria-label={`Grouped performance measures across ${rows.length} rows`}
       className="space-y-3"
     >
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {rows.map(row => (
           <div
             key={row.label}
-            className="group rounded-xl border-2 border-transparent p-2 transition-colors hover:border-[var(--border)] hover:bg-[var(--soft)]/50 sm:grid sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center sm:gap-4"
+            className="group rounded-[8px] border border-transparent p-2 transition-colors hover:border-[var(--border)] hover:bg-[var(--soft)]/60 sm:grid sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-center sm:gap-4"
           >
             <span className="font-mono text-xs font-bold leading-5 text-[var(--ink)]" title={row.label}>
               {row.label}
@@ -690,9 +671,9 @@ export function GroupedBars({
 
                 return (
                   <div key={measure.id} className="flex items-center gap-2.5" title={`${row.label} · ${measure.label}: ${format(value)} ${unit}`}>
-                    <div className="relative h-3 min-w-0 flex-1 overflow-hidden rounded-[2px] border-2 border-[var(--border)] bg-[var(--soft)] shadow-[1px_1px_0_var(--edge)]">
+                    <div className="relative h-2.5 min-w-0 flex-1 overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)]">
                       <div
-                        className="h-full w-full origin-left rounded-[2px] border-r border-black/30 transition-transform duration-300 motion-reduce:transition-none"
+                        className="h-full w-full origin-left rounded-[2px] transition-transform duration-300 motion-reduce:transition-none"
                         style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})`, background: measure.color }}
                       />
                     </div>
@@ -706,11 +687,11 @@ export function GroupedBars({
           </div>
         ))}
       </div>
-      <figcaption className="mt-3 flex flex-wrap gap-2 border-t-2 border-[var(--border)] pt-2.5 text-xs">
+      <figcaption className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
         {measures.map(measure => (
           <span
             key={measure.id}
-            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border)] bg-[var(--soft)] px-2.5 py-1 font-semibold text-[var(--ink)] shadow-[1px_1px_0_var(--edge)]"
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--soft)] px-2.5 py-1 font-semibold text-[var(--ink)]"
           >
             <span className="size-2.5 rounded-[2px]" style={{ background: measure.color }} aria-hidden />
             {measure.label}

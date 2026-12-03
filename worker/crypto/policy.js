@@ -39,6 +39,9 @@ const RULES = [
   { action: "admin.operate", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
   { action: "admin.accounts.read", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
   { action: "admin.accounts.write", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
+  { action: "app_admin.read", plane: "app_admin", scopes: ["app_admin", "crypto"], roles: ["app_admin"] },
+  { action: "app_admin.write", plane: "app_admin", scopes: ["app_admin", "crypto"], roles: ["app_admin"] },
+  { action: "app_admin.delete_account", plane: "app_admin", scopes: ["app_admin", "crypto"], roles: ["app_admin"] },
   { action: "sandbox.read", plane: "sandbox", scopes: ["crypto"], roles: ["reader", "operator"], checks: ["same_zone", "owner_or_shared"] },
   { action: "sandbox.write", plane: "sandbox", scopes: ["crypto"], roles: ["operator"], checks: ["same_zone", "owner"] },
 ];

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useFeatures } from "../../../kernel/features";
 import { locale, t } from "../../../kernel/i18n";
 import { useModule } from "../../../kernel/session";
 import { Button } from "../../../kernel/ui/Button";
@@ -13,7 +14,7 @@ import { tournamentsModule } from "../tournaments.module";
 import { MatchActions } from "./MatchActions";
 import { MatchSheet } from "./MatchSheet";
 import { formatCoins, matchPhase, PhaseBadge, RoleSwitch, type MatchPhase } from "./parts";
-import { emptyGame, tournamentKey, useGame, useResults, useStructure, useTournamentLive } from "./useTournament";
+import { tournamentKey, useAdminGame, useResults, useStructure, useTournamentLive } from "./useTournament";
 
 type Tab = "matches" | "contents" | "wallets" | "requests";
 const statuses: { value: CategoryStatus; label: string }[] = [
@@ -24,10 +25,12 @@ const statuses: { value: CategoryStatus; label: string }[] = [
 /** The admin's desk: run today's matches, edit contents and athletes, manage every wallet, answer coin requests. */
 export function AdminPage() {
   useTournamentLive();
-  const game = useGame();
+  const features = useFeatures();
+  const allowed = features.has("app_admin");
+  const game = useAdminGame(features.ready && allowed);
   const [tab, setTab] = useState<Tab>("matches");
-  if (game.isPending) return <div role="status" aria-label={t("Đang tải…")} className="skeleton h-64" />;
-  if (!game.data?.isAdmin) return <div className="space-y-3">
+  if (!features.ready || (allowed && game.isPending)) return <div role="status" aria-label={t("Đang tải…")} className="skeleton h-64" />;
+  if (!allowed || !game.data?.isAdmin) return <div className="space-y-3">
     <h1 className="text-3xl font-black tracking-[-.04em]">{t("Quản trị Hội thao")}</h1>
     <p className="rounded-2xl bg-[var(--soft)] p-4 text-sm">{t("Trang này chỉ dành cho admin Hội thao.")}</p>
   </div>;
@@ -43,10 +46,10 @@ export function AdminPage() {
       { value: "matches", label: t("Trận") }, { value: "contents", label: t("Nội dung") }, { value: "wallets", label: t("Ví") },
       { value: "requests", label: game.data.requests.length ? t("Nạp · {0}", game.data.requests.length) : t("Nạp xu") },
     ]} />
-    {tab === "matches" && <MatchDesk />}
+    {tab === "matches" && <MatchDesk gameState={game.data} />}
     {tab === "contents" && <Contents />}
     {tab === "wallets" && <Wallets />}
-    {tab === "requests" && <Requests />}
+    {tab === "requests" && <Requests gameState={game.data} />}
   </div>;
 }
 
@@ -56,11 +59,9 @@ type DeskRow = { category: TournamentCategory; match: TournamentMatch; phase: Ma
  * The matches being played, grouped by what the admin does next: being played (pick the winner), betting open
  * (start), not opened yet (open betting or start). Every row acts in one tap; its title opens time, court and names.
  */
-function MatchDesk() {
+function MatchDesk({ gameState }: { gameState: TournamentGameState }) {
   const structure = useStructure();
   const results = useResults();
-  const game = useGame();
-  const gameState = game.data ?? emptyGame;
   const [only, setOnly] = useState("all");
   const [open, setOpen] = useState<{ categoryId: string; number: number } | null>(null);
   const contents = (structure.data ?? []).filter(category => category.status === "scheduled" || category.status === "live");
@@ -217,11 +218,10 @@ function WalletEditor({ userId }: { userId: string }) {
   </div>;
 }
 
-function Requests() {
+function Requests({ gameState }: { gameState: TournamentGameState }) {
   const tournament = useModule(tournamentsModule);
-  const game = useGame();
   const { run, pending, error } = useAction(tournamentKey);
-  const requests = game.data?.requests ?? [];
+  const requests = gameState.requests;
   return <section aria-label={t("Yêu cầu nạp xu")} className="space-y-2">
     {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
     {requests.length === 0 && <p className="text-sm text-[var(--muted)]">{t("Chưa có yêu cầu nạp xu.")}</p>}

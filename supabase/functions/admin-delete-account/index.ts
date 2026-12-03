@@ -34,12 +34,22 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anonKey || !serviceKey) return json({ error: "server not configured" }, 500);
 
-  // As the admin who asked: the database refuses anyone who is not an app admin.
-  const adminClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
+  // As the admin who asked: the database refuses anyone who is not an app admin, and when gateway
+  // attestation is enforced it also refuses any call that bypassed the CryptoTrust Worker.
+  const forwardedHeaders: Record<string, string> = { Authorization: authorization };
+  const gatewayHeader = req.headers.get("x-crypto-gateway");
+  const requestIdHeader = req.headers.get("x-crypto-request-id");
+  if (gatewayHeader) forwardedHeaders["X-Crypto-Gateway"] = gatewayHeader;
+  if (requestIdHeader) forwardedHeaders["X-Crypto-Request-Id"] = requestIdHeader;
+
+  const adminClient = createClient(url, anonKey, { global: { headers: forwardedHeaders } });
   const { error: prepareError } = await adminClient.rpc("admin_prepare_account_deletion", {
     p_user: request.user, p_confirm: request.confirm, p_reason: request.reason,
   });
-  if (prepareError) return json({ error: prepareError.message }, prepareError.message === "not allowed" ? 403 : 409);
+  if (prepareError) {
+    const authRefusal = /not allowed|not authorized|session expired|not authenticated/i.test(prepareError.message);
+    return json({ error: prepareError.message }, authRefusal ? 403 : 409);
+  }
 
   const service = createClient(url, serviceKey);
   const photos = service.storage.from("moments");

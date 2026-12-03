@@ -4,7 +4,9 @@ import { locale, t } from "../../../../kernel/i18n";
 import { change, toCsv } from "../../domain/Admin";
 import { formatNumber, Sparkline } from "./charts";
 
-/** A titled block of the admin pages: a title, a line on how it is counted, its buttons, and what it shows. */
+export type KpiAccent = "rose" | "blue" | "emerald" | "amber" | "violet";
+
+/** A titled Bento panel with hint, optional action controls, and clean elevation. */
 export function Panel({ title, hint, actions, children, className = "" }: { title: string; hint?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   const id = useId();
   return <section aria-labelledby={id} className={`admin-panel ${className}`}>
@@ -13,15 +15,15 @@ export function Panel({ title, hint, actions, children, className = "" }: { titl
         <h2 id={id} className="admin-panel-title">{title}</h2>
         {hint && <p className="admin-panel-hint">{hint}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap justify-end gap-1">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{actions}</div>}
     </header>
     {children}
   </section>;
 }
 
-/** Saves rows as a CSV file Excel opens in Vietnamese (with a byte order mark). */
+/** Saves rows as a UTF-8 BOM CSV file that Excel opens cleanly in Vietnamese. */
 export function downloadCsv(name: string, rows: readonly (readonly (string | number | null | undefined)[])[]) {
-  const blob = new Blob(["﻿", toCsv(rows)], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["\uFEFF", toCsv(rows)], { type: "text/csv;charset=utf-8" });
   const address = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement("a"), { href: address, download: `${name}.csv` });
   document.body.append(link);
@@ -37,12 +39,12 @@ export function CsvButton({ name, what, rows }: { name: string; what: string; ro
 }
 
 /**
- * A number of the period, how it moved against the period before (an arrow and words, green when that is good and
- * red when it is not, never colour alone), and its line over the period.
+ * Executive KPI card (hero or compact target-bar variant): icon badge, tabular Fira Code value,
+ * area sparkline, pill delta badge (color + arrow + text), and optional progress bar.
  */
-export function KpiCard({ label, value, current, previous, points = false, goodWhenDown = false, spark, note }: {
+export function KpiCard({ label, value, current, previous, points = false, goodWhenDown = false, spark, note, icon, accent = "rose", variant = "hero", progressPct }: {
   label: string; value: string; current: number | null; previous: number | null; points?: boolean; goodWhenDown?: boolean;
-  spark?: (number | null)[]; note?: string;
+  spark?: (number | null)[]; note?: string; icon?: ReactNode; accent?: KpiAccent; variant?: "hero" | "compact"; progressPct?: number | null;
 }) {
   const moved = change(current, previous, points);
   const good = moved.direction === "flat" ? null : (moved.direction === "up") !== goodWhenDown;
@@ -51,9 +53,30 @@ export function KpiCard({ label, value, current, previous, points = false, goodW
     : moved.direction === "flat" ? t("không đổi so với kỳ trước")
     : points ? t("{0} điểm so với kỳ trước", amount!) : t("{0} so với kỳ trước", amount!);
   const Icon = moved.direction === "up" ? ArrowUpRight : moved.direction === "down" ? ArrowDownRight : Minus;
-  return <div className="admin-kpi">
-    <p className="admin-kpi-label">{label}</p>
-    <div className="flex items-end justify-between gap-2">
+
+  if (variant === "compact") {
+    const compactLabel = moved.value === null ? "—" : moved.direction === "flat" ? "±0" : amount!;
+    return <div className="admin-kpi-compact" data-accent={accent}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="admin-kpi-label truncate">{label}</p>
+        <p className="admin-kpi-delta !mt-0 !px-2 !py-0.5" data-good={good === null ? undefined : String(good)}>
+          {moved.direction !== "flat" && <Icon size={12} aria-hidden="true" />}<span>{compactLabel}</span>
+        </p>
+      </div>
+      <p className="admin-kpi-value">{value}</p>
+      {progressPct !== undefined && progressPct !== null && (
+        <div className="admin-mini-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(2, progressPct))}%` }} /></div>
+      )}
+      {note && <p className="admin-kpi-note">{note}</p>}
+    </div>;
+  }
+
+  return <div className="admin-kpi" data-accent={accent}>
+    <div className="admin-kpi-top">
+      <p className="admin-kpi-label">{label}</p>
+      {icon && <span className="admin-kpi-icon" aria-hidden="true">{icon}</span>}
+    </div>
+    <div className="mt-1 flex items-end justify-between gap-2">
       <p className="admin-kpi-value">{value}</p>
       {spark && <Sparkline values={spark} />}
     </div>

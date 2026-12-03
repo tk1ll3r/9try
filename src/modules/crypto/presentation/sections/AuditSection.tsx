@@ -1,25 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { t } from "../../../../kernel/i18n";
 import { Button } from "../../../../kernel/ui/Button";
 import { Card } from "../../../../kernel/ui/Card";
 import { markDemo } from "../../application/demoProgress";
 import { formatEvidenceCitation } from "../../application/evidence";
+import { rawControlId } from "../../domain/architecture";
 import type { AuditBatch, BatchCheck } from "../../domain/CryptoGateway";
 import { MerkleChainSchematic, SectionGlyph } from "../CryptoGlyphs";
 import { CopyButton, download } from "../parts";
 import { Badge, Cell, ChainResult, Json, LabModule, Loading, Metric, Mono, QueryError, Row, Table, When, errorText, key, number, short, toneFor } from "../ui";
 import type { SectionProps } from ".";
 
-const CHECKS: { id: keyof BatchCheck["checks"]; label: string; what: string }[] = [
-  { id: "signature", label: "Signature", what: "signed by the audit key in the gateway's key store" },
-  { id: "range", label: "Range", what: "the same events, none added or removed" },
-  { id: "root", label: "Merkle root", what: "recomputed from the hashes stored now" },
-  { id: "head", label: "Head", what: "the last event is the one that was sealed" },
-];
-
 function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }) {
   const verifiedAt = new Date().toISOString();
+  const checks: { id: keyof BatchCheck["checks"]; label: string; what: string }[] = [
+    { id: "signature", label: t("Chữ ký số"), what: t("được ký bởi khóa Audit trong Key Store ngoài DB") },
+    { id: "range", label: t("Phạm vi sự kiện"), what: t("đúng dãy sự kiện, không thêm bớt bản ghi") },
+    { id: "root", label: t("Gốc Merkle RFC 6962"), what: t("tính lại từ các mã băm hiện tại trùng khớp tuyệt đối") },
+    { id: "head", label: t("Đầu chuỗi (Head)"), what: t("sự kiện cuối lô trùng khớp với lúc niêm phong") },
+  ];
   const proof = {
     batch_id: result.batch_id,
     from_event_id: result.from_event_id,
@@ -41,26 +42,30 @@ function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }
     checksum: batch?.root_hash ?? null,
     created_at: verifiedAt,
     metadata: {
-      requirements: ["T9-SR-09", "T9-SR-14"],
+      requirements: [rawControlId("SR-09"), rawControlId("SR-14")],
       notes: `Events #${result.from_event_id}–#${result.to_event_id} (${result.count} events) · kid ${result.kid ?? "—"} · checks: signature=${result.checks.signature}, range=${result.checks.range}, root=${result.checks.root}, head=${result.checks.head}`,
     },
   });
 
   return (
-    <div role={result.ok ? "status" : "alert"} className={`rounded-xl border-2 p-3 text-xs shadow-[2px_2px_0_var(--edge)] ${result.ok ? "border-emerald-500/50 bg-emerald-500/15" : "border-red-500/50 bg-red-500/15"}`}>
-      <p className="font-bold">{result.ok ? `Batch #${result.from_event_id}–#${result.to_event_id} verifies` : `Batch #${result.from_event_id}–#${result.to_event_id} no longer matches the log`}</p>
+    <div role={result.ok ? "status" : "alert"} className={`rounded-[8px] border p-3 text-xs ${result.ok ? "border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)]" : "border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)]"}`}>
+      <p className="font-bold">
+        {result.ok
+          ? t("Lô #{0}–#{1} xác minh toàn vẹn 4/4 điểm", result.from_event_id, result.to_event_id)
+          : t("CẢNH BÁO: Lô #{0}–#{1} không còn khớp nhật ký trong DB!", result.from_event_id, result.to_event_id)}
+      </p>
       <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-        {CHECKS.map(check => (
+        {checks.map(check => (
           <li key={check.id} className="flex items-baseline gap-2">
-            <Badge tone={result.checks[check.id] ? "green" : "red"}>{result.checks[check.id] ? "pass" : "fail"}</Badge>
-            <span><b>{check.label}</b> <span className="text-[var(--muted)]">— {check.what}</span></span>
+            <Badge tone={result.checks[check.id] ? "green" : "red"}>{result.checks[check.id] ? t("đạt") : t("lỗi")}</Badge>
+            <span><b>{check.label}</b> <span className="text-[var(--ops-muted)]">— {check.what}</span></span>
           </li>
         ))}
       </ul>
       {!result.ok && (
         <p className="mt-2">
           {result.problem ? <Mono>{result.problem}</Mono> : null}{" "}
-          {result.detection_id ? <Link to="/crypto/detections" className="inline-flex min-h-11 items-center font-semibold underline">H6 detection #{result.detection_id} raised</Link> : null}
+          {result.detection_id ? <Link to="/crypto/detections" className="inline-flex min-h-11 items-center font-semibold text-[var(--ops-danger)] underline">{t("Đã mở cảnh báo H6 #{0}", result.detection_id)}</Link> : null}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -69,9 +74,9 @@ function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }
           className="min-h-11 px-3 text-xs"
           onClick={() => download(`audit-proof-${result.from_event_id}-${result.to_event_id}.json`, JSON.stringify(proof, null, 2), "application/json")}
         >
-          <Download size={14} /> Download proof (.json)
+          <Download size={14} aria-hidden="true" /> {t("Tải bằng chứng (.json)")}
         </Button>
-        <CopyButton value={citation} label="Copy citation" />
+        <CopyButton value={citation} label={t("Chép trích dẫn")} />
       </div>
     </div>
   );
@@ -100,8 +105,7 @@ export default function AuditSection({ api }: SectionProps) {
   const chainOk = !data.batches.some(b => (b.metadata.last_check as { ok?: boolean } | undefined)?.ok === false);
 
   return (
-    <div className="space-y-5">
-      {/* RFC 6962 Merkle Tree & Hash-Chain Schematic */}
+    <div className="space-y-4">
       <MerkleChainSchematic
         headEventId={data.chain?.head_event_id}
         pendingEvents={pending?.events}
@@ -109,75 +113,76 @@ export default function AuditSection({ api }: SectionProps) {
         chainOk={chainOk}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Chained events" value={number(data.counts.events, 0)} hint={`head #${data.chain?.head_event_id ?? "—"}`} />
-        <Metric label="Sealed batches" value={sealedBatches.length} hint={sealedBatches[0] ? <>last <When value={sealedBatches[0].created_at} /></> : "never sealed"} />
-        <Metric label="Waiting to be sealed" value={pending?.events ?? "—"} hint={pending?.oldest_at ? <>oldest <When value={pending.oldest_at} /></> : "nothing waits"} />
-        <Metric label="Registered keys" value={data.counts.keys} hint="public halves only" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label={t("Sự kiện băm liên kết")} value={number(data.counts.events, 0)} hint={`head #${data.chain?.head_event_id ?? "—"}`} />
+        <Metric label={t("Lô Merkle đã ký")} value={sealedBatches.length} hint={sealedBatches[0] ? <When value={sealedBatches[0].created_at} /> : t("chưa niêm phong")} />
+        <Metric label={t("Đang chờ niêm phong")} value={pending?.events ?? "—"} hint={pending?.oldest_at ? <When value={pending.oldest_at} /> : t("đã ký hết")} />
+        <Metric label={t("Khóa công khai đăng ký")} value={data.counts.keys} hint={t("chỉ lưu khóa công khai")} />
       </div>
 
-      {/* LabModule 1: Seal & Verify Hash Chain */}
       <LabModule
-        code="MOD-AUDIT-1"
-        title="Seal & Verify Hash-Chained Ledger"
-        subtitle="Commit pending security events under an RFC 6962 Merkle root signed by the external gateway audit key."
+        code="AUDIT · SEAL"
+        title={t("Niêm phong lô Merkle & Kiểm chứng toàn chuỗi")}
+        subtitle={t("Gom các sự kiện mới vào cây Merkle RFC 6962 và ký bằng khóa Audit nằm ngoài cơ sở dữ liệu.")}
         icon={<SectionGlyph id="audit" size={20} />}
-        badge={<Badge tone={pending?.events ? "amber" : "green"}>{pending?.events ?? 0} pending</Badge>}
+        badge={<Badge tone={pending?.events ? "amber" : "green"}>{t("{0} chờ ký", pending?.events ?? 0)}</Badge>}
         defaultOpen={true}
       >
         <div className="grid gap-4 xl:grid-cols-2">
-          <Card title="1 · Seal" action={<Button onClick={() => seal.mutate()} disabled={seal.isPending || !pending?.events}><Lock size={15} /> {seal.isPending ? "Sealing…" : "Seal now"}</Button>}>
-            <p className="text-sm leading-6 text-[var(--muted)]">The hash chain shows an edit only to someone who trusts its stored head; whoever can write the database can recompute every hash (experiment E7). Sealing takes the hashes of the events not yet sealed, computes their Merkle root (RFC 6962) and signs it with the audit key, which the database never holds.</p>
-            {seal.error ? <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{errorText(seal.error)}</p> : null}
-            {seal.data && <p role="status" className="mt-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{seal.data.sealed ? seal.data.batches.map(batch => `Sealed #${batch.from_event_id}–#${batch.to_event_id} (${batch.count} events)`).join(" · ") : "Nothing was waiting."}</p>}
-            <p className="mt-3 text-xs text-[var(--muted)]">The detection sweep seals by itself once 200 events wait, or the oldest has waited an hour.</p>
+          <Card title={t("1 · Niêm phong lô Merkle")} action={<Button variant="primary" onClick={() => seal.mutate()} disabled={seal.isPending || !pending?.events}><Lock size={15} aria-hidden="true" /> {seal.isPending ? t("Đang niêm phong…") : t("Niêm phong ngay")}</Button>}>
+            <p className="text-sm leading-6 text-[var(--ops-muted)]">
+              {t("Chuỗi băm SHA-256 chỉ phát hiện sửa đổi khi giữ được mã băm gốc tin cậy; nếu ai có quyền ghi DB có thể tính lại cả chuỗi. Việc niêm phong tính gốc Merkle RFC 6962 rồi ký bằng khóa Audit nằm hoàn toàn ngoài PostgreSQL.")}
+            </p>
+            {seal.error ? <p role="alert" className="mt-3 text-sm text-[var(--ops-danger)]">{errorText(seal.error)}</p> : null}
+            {seal.data && <p role="status" className="mt-3 text-xs font-semibold text-[var(--ops-ok)]">{seal.data.sealed ? seal.data.batches.map(batch => t("Đã niêm phong #{0}–#{1} ({2} sự kiện)", batch.from_event_id, batch.to_event_id, batch.count)).join(" · ") : t("Không có sự kiện nào đang chờ.")}</p>}
+            <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Hệ thống cũng tự động niêm phong khi tích lũy đủ 200 sự kiện hoặc quá 1 giờ.")}</p>
           </Card>
-          <Card title="2 · Verify the whole chain" action={<Button variant="secondary" onClick={() => verifyChain.mutate()} disabled={verifyChain.isPending}><RefreshCw size={15} /> Verify</Button>}>
-            <p className="text-sm leading-6 text-[var(--muted)]">Recomputes every event hash from the previous hash and the event, and reports the first event that no longer matches. Then check the signed batches below: they catch a chain that was rewritten end to end.</p>
+          <Card title={t("2 · Kiểm chứng toàn bộ chuỗi SHA-256")} action={<Button variant="secondary" onClick={() => verifyChain.mutate()} disabled={verifyChain.isPending}><RefreshCw size={15} aria-hidden="true" /> {t("Kiểm chứng")}</Button>}>
+            <p className="text-sm leading-6 text-[var(--ops-muted)]">
+              {t("Tính lại mã băm của từng sự kiện nối tiếp nhau và chỉ ra đúng sự kiện đầu tiên bị sai lệch. Sau đó bấm Xác minh từng lô đã ký bên dưới để phát hiện trường hợp viết lại toàn chuỗi.")}
+            </p>
             <div className="mt-3"><ChainResult result={verifyChain.data} error={verifyChain.error} pending={verifyChain.isPending} /></div>
           </Card>
         </div>
       </LabModule>
 
-      {/* LabModule 2: Signed Merkle Batches */}
       <LabModule
-        code="MOD-AUDIT-2"
-        title="Signed batches"
-        subtitle="Verify any sealed batch against the published audit key, Merkle root, event range, and head hash."
+        code="AUDIT · BATCHES"
+        title={t("Các lô Merkle đã ký số")}
+        subtitle={t("Xác minh 4 điểm độc lập: chữ ký khóa công khai Audit, phạm vi sự kiện, gốc Merkle và đầu chuỗi.")}
         icon={<SectionGlyph id="evidence" size={20} />}
-        badge={<Badge tone={sealedBatches.length ? "violet" : "slate"}>{sealedBatches.length} batches</Badge>}
+        badge={<Badge tone={sealedBatches.length ? "violet" : "slate"}>{t("{0} lô", sealedBatches.length)}</Badge>}
         defaultOpen={true}
       >
         {verify.data && <div className="mb-4"><CheckList result={verify.data} batch={sealedBatches.find(item => item.id === verify.data.batch_id)} /></div>}
-        {verify.error ? <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-300">{errorText(verify.error)}</p> : null}
-        <Table columns={["Events", "Merkle root", "Audit key", "Sealed", "Last check", ""]} empty={!sealedBatches.length} emptyText="No batch yet. Seal now, then verify it.">
+        {verify.error ? <p role="alert" className="mb-3 text-sm text-[var(--ops-danger)]">{errorText(verify.error)}</p> : null}
+        <Table columns={[t("Phạm vi sự kiện"), t("Gốc Merkle"), t("Khóa Audit"), t("Niêm phong lúc"), t("Kiểm tra cuối"), ""]} empty={!sealedBatches.length} emptyText={t("Chưa có lô nào. Hãy bấm Niêm phong ngay rồi bấm Xác minh.")}>
           {sealedBatches.map(batch => {
             const last = batch.metadata.last_check as { ok?: boolean; at?: string } | undefined;
             return (
               <Row key={batch.id}>
-                <Cell className="whitespace-nowrap"><b>#{batch.from_event_id}–#{batch.to_event_id}</b><div className="text-[var(--muted)]">{String(batch.metadata.count ?? "")} events</div></Cell>
-                <Cell><span className="inline-flex items-center gap-1"><Mono>{short(batch.root_hash, 16)}</Mono><CopyButton value={batch.root_hash} /></span></Cell>
-                <Cell><Mono>{batch.kid ?? "—"}</Mono><div className="text-[var(--muted)]">{String(batch.metadata.alg ?? "")}</div></Cell>
+                <Cell className="whitespace-nowrap"><b>#{batch.from_event_id}–#{batch.to_event_id}</b><div className="text-[var(--ops-muted)]">{t("{0} sự kiện", String(batch.metadata.count ?? ""))}</div></Cell>
+                <Cell><span className="inline-flex items-center gap-1"><Mono>{short(batch.root_hash, 16)}</Mono><CopyButton value={batch.root_hash} label={t("Chép")} /></span></Cell>
+                <Cell><Mono>{batch.kid ?? "—"}</Mono><div className="text-[var(--ops-muted)]">{String(batch.metadata.alg ?? "")}</div></Cell>
                 <Cell><When value={batch.created_at} /></Cell>
-                <Cell>{last ? <><Badge tone={last.ok ? "green" : "red"}>{last.ok ? "verified" : "failed"}</Badge><div className="mt-1 text-[var(--muted)]"><When value={last.at} /></div></> : <span className="text-[var(--muted)]">not checked</span>}</Cell>
-                <Cell><Button variant="secondary" className="min-h-11 px-3 text-xs" disabled={verify.isPending} onClick={() => verify.mutate(batch.id)}><ShieldCheck size={14} /> {verify.isPending && verify.variables === batch.id ? "Checking…" : "Verify"}</Button></Cell>
+                <Cell>{last ? <><Badge tone={last.ok ? "green" : "red"}>{last.ok ? t("toàn vẹn") : t("lỗi")}</Badge><div className="mt-1 text-[var(--ops-muted)]"><When value={last.at} /></div></> : <span className="text-[var(--ops-muted)]">{t("chưa kiểm tra")}</span>}</Cell>
+                <Cell><Button variant="secondary" className="min-h-11 px-3 text-xs" disabled={verify.isPending} onClick={() => verify.mutate(batch.id)}><ShieldCheck size={14} aria-hidden="true" /> {verify.isPending && verify.variables === batch.id ? t("Đang kiểm tra…") : t("Xác minh")}</Button></Cell>
               </Row>
             );
           })}
         </Table>
-        {otherBatches.length > 0 && <p className="mt-3 text-xs text-[var(--muted)]">{otherBatches.length} older batch row{otherBatches.length === 1 ? "" : "s"} written by a seeding script are not shown; they were never signed by the gateway.</p>}
+        {otherBatches.length > 0 && <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Ẩn {0} lô khởi tạo ban đầu chưa qua chữ ký Gateway.", otherBatches.length)}</p>}
       </LabModule>
 
-      {/* LabModule 3 (Collapsible): Registered Public Keys */}
       <LabModule
-        code="MOD-AUDIT-KEYS"
-        title="Registered keys"
-        subtitle="Public JWKs mirrored from the gateway key store after each rotation, retirement, or batch seal."
+        code="AUDIT · KEYS"
+        title={t("Khóa công khai đã đăng ký")}
+        subtitle={t("Bản sao khóa công khai JWK được đồng bộ từ Key Store sau mỗi lần xoay khóa hoặc niêm phong.")}
         icon={<SectionGlyph id="keys" size={20} />}
-        badge={<Badge>{data.keys.length} keys</Badge>}
+        badge={<Badge>{data.keys.length}</Badge>}
         defaultOpen={false}
       >
-        <Table columns={["Key id", "Algorithm", "Purpose", "State", "Since", "Public JWK"]} empty={!data.keys.length} emptyText="No key registered yet: a rotation, a retirement or the first seal registers them.">
+        <Table columns={[t("Mã khóa"), t("Thuật toán"), t("Mục đích"), t("Trạng thái"), t("Thời điểm"), "Public JWK"]} empty={!data.keys.length} emptyText={t("Chưa có khóa công khai nào.")}>
           {data.keys.map(item => (
             <Row key={item.kid}>
               <Cell><Mono>{item.kid}</Mono></Cell>
@@ -185,31 +190,30 @@ export default function AuditSection({ api }: SectionProps) {
               <Cell>{item.purpose}</Cell>
               <Cell><Badge tone={toneFor(String(item.metadata.state ?? item.status))}>{String(item.metadata.state ?? item.status)}</Badge></Cell>
               <Cell><When value={item.retired_at ?? item.activated_at ?? item.created_at} /></Cell>
-              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--muted)]">view</summary><Json value={item.public_jwk} /></details></Cell>
+              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--ops-muted)]">{t("xem")}</summary><Json value={item.public_jwk} /></details></Cell>
             </Row>
           ))}
         </Table>
       </LabModule>
 
-      {/* LabModule 4 (Collapsible): Raw Chained Security Events */}
       <LabModule
-        code="MOD-AUDIT-EVENTS"
-        title="Security events"
-        subtitle={`Latest ${data.events.length} append-only events with SHA-256 prev_hash → event_hash links.`}
+        code="AUDIT · EVENTS"
+        title={t("Sự kiện băm liên kết (Append-Only)")}
+        subtitle={t("{0} sự kiện gần nhất mang liên kết prev_hash → event_hash.", data.events.length)}
         icon={<SectionGlyph id="telemetry" size={20} />}
-        badge={<Badge>{data.events.length} shown</Badge>}
+        badge={<Badge>{data.events.length}</Badge>}
         defaultOpen={false}
       >
-        <Table columns={["#", "When", "Event", "Request", "Decision", "Prev → hash", ""]} scroll>
+        <Table columns={["#", t("Thời điểm"), t("Sự kiện"), "Request", t("Quyết định"), "Prev → hash", ""]} scroll>
           {data.events.map(event => (
             <Row key={event.id}>
-              <Cell className="whitespace-nowrap">#{event.id}{pending && event.id > pending.sealed_until ? <div className="text-xs text-amber-700 dark:text-amber-300">not sealed</div> : <div className="text-xs text-emerald-700 dark:text-emerald-300">sealed</div>}</Cell>
+              <Cell className="whitespace-nowrap">#{event.id}{pending && event.id > pending.sealed_until ? <div className="text-xs text-[var(--ops-warn)]">{t("chờ ký")}</div> : <div className="text-xs text-[var(--ops-ok)]">{t("đã ký")}</div>}</Cell>
               <Cell><When value={event.event_time} /></Cell>
-              <Cell><b>{event.event_type}</b><div className="text-[var(--muted)]">{event.source}{event.reason ? ` · ${event.reason}` : ""}</div></Cell>
-              <Cell>{event.request_id ? <Link to={`/crypto/telemetry?request=${encodeURIComponent(event.request_id)}`} className="inline-flex min-h-11 items-center font-mono text-xs hover:underline">{short(event.request_id, 12)}</Link> : <span className="text-[var(--muted)]">—</span>}</Cell>
+              <Cell><b>{event.event_type}</b><div className="text-[var(--ops-muted)]">{event.source}{event.reason ? ` · ${event.reason}` : ""}</div></Cell>
+              <Cell>{event.request_id ? <Link to={`/crypto/telemetry?request=${encodeURIComponent(event.request_id)}`} className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--ops-accent)] hover:underline">{short(event.request_id, 12)}</Link> : <span className="text-[var(--ops-muted)]">—</span>}</Cell>
               <Cell><Badge tone={toneFor(event.decision)}>{event.decision}</Badge></Cell>
               <Cell><Mono>{short(event.prev_hash, 8)} → {short(event.event_hash, 8)}</Mono></Cell>
-              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--muted)]">metadata</summary><Json value={event.metadata} /></details></Cell>
+              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--ops-muted)]">{t("chi tiết")}</summary><Json value={event.metadata} /></details></Cell>
             </Row>
           ))}
         </Table>

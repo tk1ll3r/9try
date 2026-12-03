@@ -19,6 +19,23 @@ const structure = [
 async function server(page: Page, admin = false, open = ["bd-xd-1"]) {
   const calls: { name: string; body: Record<string, unknown> }[] = [];
   let myStake = 0;
+  const gamePayload = (attested: boolean) => ({
+    balance: 100 - myStake, isAdmin: admin, treasuryBalance: admin && attested ? 10000 : null, reservedLiability: admin && attested ? 10 : null, requests: [], pendingRequestAmount: null,
+    markets: Object.fromEntries(open.map(id => [id, { status: "open", participants: 2, totalA: 30, totalB: 20, mySide: myStake ? "a" : null, myStake, winningSide: null }])),
+  });
+  await page.route("**/crypto/api/token", route => {
+    if (!admin) return route.fulfill({ status: 403, json: { error: "admin_role_required" } });
+    return route.fulfill({ json: { access_token: "e2e-admin-dpop-token", token_type: "DPoP", expires_in: 300, session_id: "00000000-0000-4000-8000-000000000999", roles: ["app_admin"] } });
+  });
+  await page.route("**/crypto/api/app-admin/rpc/*", route => {
+    const name = new URL(route.request().url()).pathname.split("/crypto/api/app-admin/rpc/")[1];
+    const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    if (name) calls.push({ name, body });
+    if (name === "get_tournament_game_state") return route.fulfill({ json: gamePayload(true) });
+    if (name === "admin_list_tournament_wallets") return route.fulfill({ json: [{ userId: lan, name: "Lan", username: "lan", balance: 240, hasWallet: true, inPlay: 20, lastActivity: null }] });
+    if (name === "admin_tournament_ledger") return route.fulfill({ json: [{ delta: 100, reason: "starter", matchId: null, note: null, createdAt: new Date().toISOString() }] });
+    return route.fulfill({ json: null });
+  });
   await page.route("**/rest/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
     const name = path.split("/rpc/")[1];
@@ -27,10 +44,7 @@ async function server(page: Page, admin = false, open = ["bd-xd-1"]) {
     if (name === "my_features") return route.fulfill({ json: admin ? ["app_admin"] : [] });
     if (name === "get_tournament_structure") return route.fulfill({ json: structure });
     if (name === "get_tournament_state") return route.fulfill({ json: [] });
-    if (name === "get_tournament_game_state") return route.fulfill({ json: {
-      balance: 100 - myStake, isAdmin: admin, treasuryBalance: admin ? 10000 : null, reservedLiability: admin ? 10 : null, requests: [], pendingRequestAmount: null,
-      markets: Object.fromEntries(open.map(id => [id, { status: "open", participants: 2, totalA: 30, totalB: 20, mySide: myStake ? "a" : null, myStake, winningSide: null }])),
-    } });
+    if (name === "get_tournament_game_state") return route.fulfill({ json: gamePayload(false) });
     if (name === "place_tournament_bet") { myStake = Number(body.p_stake); return route.fulfill({ json: null }); }
     if (name === "list_tournament_coin_board") return route.fulfill({ json: [
       { rank: 1, userId: lan, name: "Lan", avatarUrl: null, balance: 240, inPlay: 20, isMe: false },
@@ -39,8 +53,6 @@ async function server(page: Page, admin = false, open = ["bd-xd-1"]) {
     if (name === "list_tournament_coin_transfers") return route.fulfill({ json: [
       { id: "ask-1", kind: "ask", status: "pending", amount: 15, note: "Cho mình mượn", createdAt: new Date().toISOString(), incoming: false, otherId: lan, otherName: "Lan" },
     ] });
-    if (name === "admin_list_tournament_wallets") return route.fulfill({ json: [{ userId: lan, name: "Lan", username: "lan", balance: 240, hasWallet: true, inPlay: 20, lastActivity: null }] });
-    if (name === "admin_tournament_ledger") return route.fulfill({ json: [{ delta: 100, reason: "starter", matchId: null, note: null, createdAt: new Date().toISOString() }] });
     return route.fulfill({ json: null });
   });
   return calls;

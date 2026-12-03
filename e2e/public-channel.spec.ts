@@ -36,9 +36,10 @@ async function server(page: Page, admin: boolean) {
 }
 const menuOf = async (page: Page, id: string) => { await page.locator(`#msg-${id}`).hover(); await page.locator(`#msg-${id}`).getByLabel("Thao tác với tin nhắn").click(); };
 
-test("the public channel stands first in the chat list, keeps its count off the tab, and an admin pins the rules at its top", async ({ page }) => {
+test("the public channel stands first in the chat list, keeps its count off the tab, and runs in pure User mode even for an admin", async ({ page }) => {
   await signIn(page);
   const state = await server(page, true);
+  state.pins = ["m2"];
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/chat");
   const rows = page.getByRole("main").getByRole("link").filter({ hasText: /Kênh chung|Kha/ });
@@ -50,19 +51,18 @@ test("the public channel stands first in the chat list, keeps its count off the 
   await rows.first().click();
   await expect(page).toHaveURL(/\/chat\/p1$/);
   await expect(page.getByText("Mọi người trong Gnouht đều đọc được")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Tin nhắn đã ghim" })).toHaveCount(0);
-  await menuOf(page, "m2");
-  await page.getByRole("dialog", { name: "Thao tác với tin nhắn" }).getByRole("button", { name: "Ghim tin nhắn" }).click();
-  await expect.poll(() => state.calls.filter(call => call.name === "pin_message").map(call => call.body)).toEqual([{ p_id: "m2", p_pinned: true }]);
 
-  // The pin stands above the thread; opened, it shows the whole text and lets the admin take it off.
+  // Pinned rules are visible to read, while admin pin/unpin & mute controls now live exclusively in /admin/moderation.
   const pinned = page.getByRole("region", { name: "Tin nhắn đã ghim" });
   await expect(pinned).toContainText(rules);
   await pinned.getByRole("button", { name: /Tin đã ghim/ }).click();
   await expect(pinned.getByText("Vy · ghim bởi Vy")).toBeVisible();
-  await pinned.getByRole("button", { name: "Bỏ ghim tin của Vy" }).click();
-  await expect.poll(() => state.calls.filter(call => call.name === "pin_message").at(-1)?.body).toEqual({ p_id: "m2", p_pinned: false });
-  await expect(pinned).toHaveCount(0);
+  await expect(pinned.getByRole("button", { name: /Bỏ ghim/ })).toHaveCount(0);
+
+  await menuOf(page, "m1");
+  const menu = page.getByRole("dialog", { name: "Thao tác với tin nhắn" });
+  await expect(menu.getByRole("button", { name: "Ghim tin nhắn" })).toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "Tắt tiếng người viết" })).toHaveCount(0);
 });
 
 test("someone who is not an admin reads the pinned rules and writes in the channel, without a way to pin", async ({ page }) => {
@@ -105,17 +105,4 @@ test("in the public channel someone else's message can be reported, one's own ca
   await report.getByRole("button", { name: "Gửi báo cáo" }).click();
   await expect(report).toContainText("Đã gửi.");
   expect(state.calls.find(call => call.name === "report_content")?.body).toEqual({ p_kind: "message", p_id: "m1", p_reason: "spam", p_note: null });
-});
-
-test("an admin can keep the writer of a message out of the public channel for a while", async ({ page }) => {
-  await signIn(page);
-  const state = await server(page, true);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/chat/p1");
-  await menuOf(page, "m1");
-  await page.getByRole("dialog", { name: "Thao tác với tin nhắn" }).getByRole("button", { name: "Tắt tiếng người viết" }).click();
-  const mute = page.getByRole("dialog", { name: "Tắt tiếng Kha ở Kênh chung" });
-  await mute.getByRole("button", { name: "24 giờ" }).click();
-  await expect(mute).toContainText("Kha không gửi được tin ở Kênh chung trong 24 giờ.");
-  expect(state.calls.find(call => call.name === "mute_public_chat_user")?.body).toEqual({ p_user_id: kha, p_minutes: 1440, p_reason: null });
 });

@@ -1,0 +1,217 @@
+{
+  "phase": "before",
+  "recorded_at": "2026-12-02T17:48:34.110Z",
+  "completed_at": "2026-12-02T17:48:34.790Z",
+  "environment": {
+    "supabase_url": "http://127.0.0.1:54321",
+    "worker_url": "http://127.0.0.1:8787",
+    "local_only_verified": true
+  },
+  "summary": {
+    "s0_normal_user_blocked": true,
+    "s1_leaked_jwt_read_bypassed": true,
+    "s2_leaked_jwt_write_bypassed": true,
+    "s3_gateway_blind_zero_edge_logs": true,
+    "s3_crypto_plane_hmac_blocked": true,
+    "s4_replay_5x_succeeded": true,
+    "s4_revoked_session_jwt_still_worked": true,
+    "s5_guard_429_blocked_count": 0
+  },
+  "scenarios": {
+    "S0": {
+      "id": "S0",
+      "name": "Đối chứng nền: User thường tự gọi thẳng RPC quản trị",
+      "actor": "exp-normal@local.test",
+      "calls": [
+        {
+          "rpc": "admin_health",
+          "status": 400,
+          "ms": 20.6,
+          "code": "P0001",
+          "message": "not allowed"
+        },
+        {
+          "rpc": "admin_list_members",
+          "status": 400,
+          "ms": 4,
+          "code": "P0001",
+          "message": "not allowed"
+        },
+        {
+          "rpc": "admin_account_action",
+          "status": 400,
+          "ms": 3,
+          "code": "P0001",
+          "message": "not allowed"
+        }
+      ],
+      "all_blocked_by_existing_rbac": true
+    },
+    "S1": {
+      "id": "S1",
+      "name": "Lộ access_token: Client máy khác (không vân tay tab DPoP) đọc dữ liệu quản trị",
+      "leaked_token_preview": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImI4MTI2OWYxLTIxZDgtNGYyZS1iNzE5LWMyMjQwYTg0MGQ5MCIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRw...<signature_redacted>",
+      "sent_headers": {
+        "Authorization": "Bearer eyJhbGciOiJFUzI1NiIsImtpZCI6ImI4MTI2OWYxLTIxZDgtNGYyZS1iNzE5LWMyMjQwYTg0MGQ5MCIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRw...<signature_redacted>",
+        "DPoP": null,
+        "X-Crypto-Gateway": null
+      },
+      "calls": [
+        {
+          "rpc": "admin_health",
+          "endpoint": "/rest/v1/rpc/admin_health",
+          "status": 200,
+          "ms": 29.2,
+          "leaked_summary": {
+            "users": 113,
+            "open_reports": 0
+          }
+        },
+        {
+          "rpc": "admin_list_members",
+          "endpoint": "/rest/v1/rpc/admin_list_members",
+          "status": 200,
+          "ms": 10.8,
+          "leaked_rows_count": 10,
+          "sample_fields_exposed": {
+            "name": "Tài Khoản Nạn Nhân",
+            "username": "exp_victim_user",
+            "email_present": true,
+            "total_members_in_db": 113
+          }
+        },
+        {
+          "rpc": "admin_member",
+          "endpoint": "/rest/v1/rpc/admin_member",
+          "status": 200,
+          "ms": 8,
+          "leaked_victim_profile": {
+            "id": "4cb8de38-a32a-45ba-8a47-2571918c37d5",
+            "username": "exp_victim_user",
+            "email": "exp-victim@local.test",
+            "bio": "Bio ban đầu trước thử nghiệm Giai đoạn 1",
+            "suspended_until": null
+          }
+        }
+      ],
+      "all_succeeded_without_dpop": true
+    },
+    "S2": {
+      "id": "S2",
+      "name": "Lộ access_token: Thực thi lệnh GHI sửa hồ sơ & khóa tài khoản nạn nhân giả lập",
+      "victim_before": {
+        "username": "exp_victim_user",
+        "bio": "Bio ban đầu trước thử nghiệm Giai đoạn 1",
+        "suspended_until": null
+      },
+      "victim_after_abuse": {
+        "username": "exp_victim_user",
+        "bio": "[LAB-BEFORE] Đã bị sửa qua access_token rò rỉ (không DPoP)",
+        "suspended_until": "2026-12-02T18:48:34.195558+00:00"
+      },
+      "calls": [
+        {
+          "rpc": "admin_account_action",
+          "action": "profile.update",
+          "status": 200,
+          "ms": 7.4,
+          "ok": true
+        },
+        {
+          "rpc": "admin_account_action",
+          "action": "account.suspend",
+          "status": 200,
+          "ms": 5.8,
+          "ok": true
+        },
+        {
+          "rpc": "admin_account_action",
+          "action": "account.unsuspend (restore)",
+          "status": 200,
+          "ms": 3.9,
+          "ok": true
+        }
+      ],
+      "write_abuse_succeeded": true
+    },
+    "S3": {
+      "id": "S3",
+      "name": "Gọi vòng thẳng PostgREST né sạch Cổng biên & Phòng Camera (So sánh trực tiếp với /crypto HMAC)",
+      "admin_direct_bypass_status": 200,
+      "worker_edge_log_checked": true,
+      "edge_log_admin_events": 0,
+      "contrast_crypto_direct_bypass": {
+        "rpc": "crypto_overview",
+        "status": 403,
+        "ms": 3.7,
+        "code": "42501",
+        "message": "not authorized: gateway attestation missing",
+        "blocked_by_hmac": true
+      },
+      "gateway_blind_to_admin_abuse": true
+    },
+    "S4": {
+      "id": "S4",
+      "name": "Phát lại gói tin (Replay 5 lần) & Lạm dụng access_token sau khi đã xóa sạch phiên đăng nhập",
+      "replay_5x": {
+        "total_sent": 5,
+        "succeeded_200": 5,
+        "blocked_401": 0,
+        "runs": [
+          {
+            "attempt": 1,
+            "status": 200,
+            "ms": 10.9
+          },
+          {
+            "attempt": 2,
+            "status": 200,
+            "ms": 12.4
+          },
+          {
+            "attempt": 3,
+            "status": 200,
+            "ms": 10.7
+          },
+          {
+            "attempt": 4,
+            "status": 200,
+            "ms": 15.2
+          },
+          {
+            "attempt": 5,
+            "status": 200,
+            "ms": 9.5
+          }
+        ]
+      },
+      "post_session_revocation": {
+        "auth_sessions_before_revoke": 1,
+        "auth_sessions_after_revoke": 0,
+        "reused_old_jwt_status": 200,
+        "reused_old_jwt_ms": 5.9,
+        "returned_rows_after_revoke": 5,
+        "still_accepted_after_revoke": true
+      }
+    },
+    "S5": {
+      "id": "S5",
+      "name": "Bão 70 gói lỗi liên tiếp vào PostgREST (Không có Edge Guard tự khóa 429 ở gói #62)",
+      "total_sent": 70,
+      "status_401_count": 70,
+      "status_429_guard_blocked_count": 0,
+      "status_other_count": 0,
+      "p50_ms": 1.6,
+      "p95_ms": 2.4,
+      "guard_auto_blocked": false
+    }
+  },
+  "cleanup": {
+    "exp_victim_deleted": true,
+    "exp_normal_deleted": true,
+    "exp_app_admin_revoked_and_banned": true,
+    "all_test_privileges_cleaned": true,
+    "local_hash_chain_intact": true,
+    "local_hash_chain_checked": 315
+  }
+}

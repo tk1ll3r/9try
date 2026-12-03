@@ -111,7 +111,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009001'
 select throws_ok($$ select public.crypto_overview('00000000-0000-4000-8000-000000009101') $$,'42501','not authorized: gateway attestation missing','an attestation older than a minute is refused');
 reset role;
 
-select is((select count(*) from public.crypto_requirements where id like 'T9-SR-%'),16::bigint,'requirements 14 to 16 (signed batches, no bypass, detection) are seeded');
+select is((select count(*) from public.crypto_requirements where id like 'T9-SR-%'),17::bigint,'requirements 14 to 17 (signed batches, no bypass, detection, app admin) are seeded');
 
 select * from finish();
 rollback;

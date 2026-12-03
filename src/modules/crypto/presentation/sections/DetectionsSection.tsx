@@ -1,20 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Check, ScanSearch, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Button } from "../../../../kernel/ui/Button";
-import { Card } from "../../../../kernel/ui/Card";
+import { Link, useSearchParams } from "react-router-dom";
+import { t } from "../../../../kernel/i18n";
 import { markDemo } from "../../application/demoProgress";
 import type { Detection, DetectionEvidence, DetectionRule } from "../../domain/CryptoGateway";
 import { SectionGlyph } from "../CryptoGlyphs";
+import { GuardPanel } from "../GuardPanel";
 import { refreshAfterSweep, useSweep } from "../live";
 import { inputClass, Reason } from "../parts";
-import { Badge, Cell, Json, LabModule, Loading, Mono, QueryError, Row, Table, Tabs, When, errorText, key, number, severityTone, short, toneFor } from "../ui";
+import { Badge, Button, Card, Cell, Json, LabModule, Loading, Mono, QueryError, Row, Table, Tabs, When, errorText, key, number, severityTone, short, toneFor } from "../ui";
+import { THREAT_LANES, type ThreatLaneId } from "./OverviewSection";
 import type { SectionProps } from ".";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
-const RESOLUTIONS = ["Raised by my own test run", "Handled: the caller is blocked", "False positive: expected traffic"];
+const RESOLUTIONS = [
+  t("Phát sinh từ phiên tự kiểm thử bảo mật"),
+  t("Đã xử lý: đã khóa nguồn tấn công ở Edge Guard"),
+  t("Cảnh báo nhầm: lưu lượng hợp lệ đã xác minh"),
+];
 type Filter = "open" | "acknowledged" | "closed" | "all";
+type LaneFilter = "all" | ThreatLaneId;
+type PageTab = "alerts" | "guard";
 
 const evidenceOf = (item: Detection) => item.evidence as DetectionEvidence;
 
@@ -22,20 +29,21 @@ function CloseForm({ count, busy, onClose, onCancel }: { count: number; busy: bo
   const [text, setText] = useState("");
   const ok = text.trim().length >= 3 && text.trim().length <= 300;
   return (
-    <form className="mt-3 space-y-2 rounded-xl border-2 border-[var(--border)] bg-[var(--soft)] p-3 shadow-[2px_2px_0_var(--edge)]" onSubmit={event => { event.preventDefault(); if (ok) onClose(text.trim()); }}>
-      <label className="block text-xs font-semibold">Why {count === 1 ? "is it" : `are these ${count}`} closed? <span className="font-normal text-[var(--muted)]">Kept with the detection and in the chained log.</span>
-        <input className={`${inputClass} mt-1`} value={text} onChange={event => setText(event.target.value)} maxLength={300} placeholder="e.g. Raised by my own test run" autoFocus />
+    <form className="mt-3 space-y-2 rounded-[8px] border border-[var(--ops-line-strong)] bg-[var(--ops-soft)] p-3" onSubmit={event => { event.preventDefault(); if (ok) onClose(text.trim()); }}>
+      <label className="block text-xs font-semibold">
+        {t("Lý do đóng {0} cảnh báo này?", count)} <span className="font-normal text-[var(--ops-muted)]">{t("Ghi lại cùng cảnh báo và neo vào chuỗi Audit.")}</span>
+        <input className={`${inputClass} mt-1`} value={text} onChange={event => setText(event.target.value)} maxLength={300} placeholder={t("Ví dụ: Đã khóa nguồn tấn công ở Edge Guard")} autoFocus />
       </label>
       <div className="flex flex-wrap gap-1.5">
         {RESOLUTIONS.map(item => (
-          <button key={item} type="button" onClick={() => setText(item)} className="min-h-11 rounded-lg border-2 border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-bold shadow-[1px_1px_0_var(--edge)] transition-colors hover:bg-[var(--paper)] active:shadow-none">
+          <button key={item} type="button" onClick={() => setText(item)} className="min-h-11 cursor-pointer rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-panel)] px-2.5 text-xs font-bold transition-colors hover:bg-[var(--ops-hover)]">
             {item}
           </button>
         ))}
       </div>
       <div className="flex gap-2">
-        <Button type="submit" className="min-h-11 px-3 text-xs" disabled={!ok || busy}><Check size={14} /> Close {count === 1 ? "it" : count}</Button>
-        <Button variant="ghost" className="min-h-11 px-3 text-xs" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={!ok || busy}><Check size={14} aria-hidden="true" /> {t("Đóng ({0})", count)}</Button>
+        <Button variant="ghost" onClick={onCancel}>{t("Hủy")}</Button>
       </div>
     </form>
   );
@@ -45,7 +53,6 @@ function DetectionCard({ item, rule, blocked, own, selected, onSelect, actions }
   item: Detection;
   rule?: DetectionRule;
   blocked: boolean;
-  /** The caller is this console's own address on the admin plane: blocking it would lock the admin out. */
   own: boolean;
   selected: boolean;
   onSelect: (on: boolean) => void;
@@ -55,50 +62,56 @@ function DetectionCard({ item, rule, blocked, own, selected, onSelect, actions }
   const evidence = evidenceOf(item);
   const done = item.status === "closed";
   return (
-    <li className={`rounded-2xl border-2 p-3 sm:p-4 shadow-[3px_3px_0_var(--edge)] ${item.status === "open" && item.severity === "critical" ? "border-red-500/60" : "border-[var(--border)]"} bg-[var(--surface)]`}>
+    <li className={`rounded-[8px] border border-l-[3px] bg-[var(--ops-panel)] p-3.5 ${
+      item.status === "open" && item.severity === "critical"
+        ? "border-[var(--ops-line)] border-l-[var(--ops-danger)]"
+        : item.status === "open"
+          ? "border-[var(--ops-line)] border-l-[var(--ops-warn)]"
+          : "border-[var(--ops-line)] border-l-[var(--ops-line-strong)]"
+    }`}>
       <div className="flex flex-wrap items-start gap-3">
-        {!done && <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" className="size-5 accent-sky-400" checked={selected} onChange={event => onSelect(event.target.checked)} aria-label={`Select detection ${item.id}`} /></label>}
+        {!done && <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" className="size-5 accent-[var(--ops-accent)]" checked={selected} onChange={event => onSelect(event.target.checked)} aria-label={t("Chọn cảnh báo #{0}", item.id)} /></label>}
         <div className="min-w-0 flex-1 basis-52 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={severityTone(item.severity)}>{item.severity}</Badge>
             <Mono>{item.rule_id}</Mono>
-            <b className="text-sm">{item.title}</b>
+            <b className="text-sm text-[var(--ops-ink)]">{item.title}</b>
             <Badge tone={toneFor(item.status)}>{item.status}</Badge>
           </div>
-          <p className="text-xs leading-5 text-[var(--muted)]">{rule?.description ?? item.rule_title}</p>
+          <p className="text-xs leading-5 text-[var(--ops-muted)]">{rule?.description ?? item.rule_title}</p>
           {evidence.reasons?.[0] && (
-            <div className="rounded-lg bg-[var(--soft)] p-2">
+            <div className="rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-2">
               <Reason code={evidence.reasons[0]} compact />
-              {evidence.reasons.length > 1 && <span className="mt-1 block text-xs text-[var(--muted)]">and {evidence.reasons.slice(1).join(", ")}</span>}
+              {evidence.reasons.length > 1 && <span className="mt-1 block text-xs text-[var(--ops-muted)]">+ {evidence.reasons.slice(1).join(", ")}</span>}
             </div>
           )}
-          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
-            {evidence.count !== undefined && <div><dt className="inline text-[var(--muted)]">Seen </dt><dd className="inline font-semibold">{evidence.count}×{evidence.threshold ? ` (threshold ${evidence.threshold} per ${Math.round((evidence.window_seconds ?? 0) / 60)} min)` : ""}</dd></div>}
-            <div><dt className="inline text-[var(--muted)]">First </dt><dd className="inline font-semibold"><When value={evidence.first_seen ?? item.created_at} /></dd></div>
-            {evidence.last_seen && <div><dt className="inline text-[var(--muted)]">Last </dt><dd className="inline font-semibold"><When value={evidence.last_seen} /></dd></div>}
-            {evidence.group && <div><dt className="inline text-[var(--muted)]">From </dt><dd className="inline font-mono">{short(evidence.group, 26)}</dd></div>}
-            {(evidence.technique || evidence.owasp) && <div><dt className="inline text-[var(--muted)]">Maps to </dt><dd className="inline font-semibold">{[evidence.technique && `ATT&CK ${evidence.technique}`, evidence.owasp && `OWASP ${evidence.owasp}`].filter(Boolean).join(" · ")}</dd></div>}
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
+            {evidence.count !== undefined && <div><dt className="inline text-[var(--ops-muted)]">{t("Số lần:")} </dt><dd className="inline font-semibold">{evidence.count}×{evidence.threshold ? ` (${t("ngưỡng")} ${evidence.threshold} / ${Math.round((evidence.window_seconds ?? 0) / 60)}p)` : ""}</dd></div>}
+            <div><dt className="inline text-[var(--ops-muted)]">{t("Đầu tiên:")} </dt><dd className="inline font-semibold"><When value={evidence.first_seen ?? item.created_at} /></dd></div>
+            {evidence.last_seen && <div><dt className="inline text-[var(--ops-muted)]">{t("Gần nhất:")} </dt><dd className="inline font-semibold"><When value={evidence.last_seen} /></dd></div>}
+            {evidence.group && <div><dt className="inline text-[var(--ops-muted)]">{t("Nguồn:")} </dt><dd className="inline font-mono">{short(evidence.group, 28)}</dd></div>}
+            {(evidence.technique || evidence.owasp) && <div><dt className="inline text-[var(--ops-muted)]">{t("Ánh xạ:")} </dt><dd className="inline font-semibold">{[evidence.technique && `ATT&CK ${evidence.technique}`, evidence.owasp && `OWASP ${evidence.owasp}`].filter(Boolean).join(" · ")}</dd></div>}
           </dl>
           {evidence.request_ids?.length ? (
             <p className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-[var(--muted)]">Requests</span>
+              <span className="text-[var(--ops-muted)]">{t("Truy vết yêu cầu:")}</span>
               {evidence.request_ids.slice(0, 3).map(id => (
-                <Link key={id} to={`/crypto/telemetry?request=${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center rounded-md bg-[var(--soft)] px-2 font-mono hover:underline">
+                <Link key={id} to={`/crypto/telemetry?request=${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-soft)] px-2 font-mono text-[var(--ops-accent)] hover:underline">
                   {short(id, 12)}
                 </Link>
               ))}
             </p>
           ) : null}
-          {item.resolution && <p className="text-xs"><span className="text-[var(--muted)]">Closed <When value={item.closed_at} />: </span>{item.resolution}</p>}
-          <details className="text-xs"><summary className="list-item min-h-11 cursor-pointer py-3 text-[var(--muted)]">All evidence</summary><Json value={item.evidence} /></details>
+          {item.resolution && <p className="text-xs"><span className="text-[var(--ops-muted)]">{t("Đã đóng")} <When value={item.closed_at} />: </span>{item.resolution}</p>}
+          <details className="text-xs"><summary className="list-item min-h-11 cursor-pointer py-3 text-[var(--ops-muted)]">{t("Xem chi tiết bằng chứng JSON")}</summary><Json value={item.evidence} /></details>
         </div>
         {!done && (
           <div className="flex w-full flex-wrap gap-1.5 sm:w-auto sm:shrink-0 sm:flex-col">
-            {item.status === "open" && <Button variant="secondary" className="min-h-11 px-3 text-xs" disabled={actions.busy} onClick={actions.ack}><Check size={14} /> Acknowledge</Button>}
+            {item.status === "open" && <Button variant="secondary" disabled={actions.busy} onClick={actions.ack}><Check size={14} aria-hidden="true" /> {t("Xác nhận")}</Button>}
             {evidence.guard_key && (own
-              ? <span className="max-w-[11rem] text-xs leading-4 text-[var(--muted)]">From this console's own address: not blockable here.</span>
-              : <Button variant="ghost" className="min-h-11 border-2 border-[var(--border)] px-3 text-xs" disabled={actions.busy || blocked} onClick={actions.block}><Ban size={14} /> {blocked ? "Caller blocked" : "Block caller"}</Button>)}
-            <Button variant="ghost" className="min-h-11 border-2 border-[var(--border)] px-3 text-xs" disabled={actions.busy} onClick={() => setClosing(value => !value)}><X size={14} /> Close…</Button>
+              ? <span className="max-w-[11rem] text-xs leading-4 text-[var(--ops-muted)]">{t("Trùng địa chỉ trình duyệt hiện tại: không tự chặn tại đây.")}</span>
+              : <Button variant="danger" disabled={actions.busy || blocked} onClick={actions.block}><Ban size={14} aria-hidden="true" /> {blocked ? t("Đã chặn nguồn") : t("Chặn nguồn")}</Button>)}
+            <Button variant="ghost" disabled={actions.busy} onClick={() => setClosing(value => !value)}><X size={14} aria-hidden="true" /> {t("Đóng…")}</Button>
           </div>
         )}
       </div>
@@ -107,11 +120,58 @@ function DetectionCard({ item, rule, blocked, own, selected, onSelect, actions }
   );
 }
 
+function GuardLimitsTab({ api }: SectionProps) {
+  const guard = useQuery({ queryKey: key("guard"), queryFn: () => api.guard() });
+  const limits = Object.entries(guard.data?.limits ?? {});
+
+  return (
+    <div className="space-y-4">
+      <GuardPanel api={api} />
+      <Card title={t("Hạn mức bảo vệ tại Edge Guard")}>
+        <p className="mb-3 text-xs leading-5 text-[var(--ops-muted)]">
+          {t("Mọi địa chỉ gửi sai token, sai proof DPoP hoặc vượt tốc độ đều bị đếm trong bộ nhớ Durable Object và chặn ngay ở tầng 1 (0 µs mật mã) trước khi chạy xác minh chữ ký.")}
+        </p>
+        <Table columns={[t("Nhóm hạn mức"), t("Giới hạn"), t("Cửa sổ thời gian"), t("Thời gian khóa")]} empty={!limits.length} emptyText={t("Chưa có cấu hình hạn mức.")}>
+          {limits.map(([name, limit]) => (
+            <Row key={name}>
+              <Cell><Mono>{name}</Mono></Cell>
+              <Cell>{limit.limit}</Cell>
+              <Cell>{limit.windowSeconds}s</Cell>
+              <Cell>{limit.baseSeconds ? `${limit.baseSeconds}s → ${limit.maxSeconds ?? limit.baseSeconds}s` : "—"}</Cell>
+            </Row>
+          ))}
+        </Table>
+      </Card>
+    </div>
+  );
+}
+
 export default function DetectionsSection({ api }: SectionProps) {
   const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<Filter>("open");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulk, setBulk] = useState(false);
+
+  const pageTab: PageTab = params.get("tab") === "guard" ? "guard" : "alerts";
+  const setPageTab = (nextTab: PageTab) => {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (nextTab === "alerts") next.delete("tab"); else next.set("tab", nextTab);
+      return next;
+    }, { replace: true });
+  };
+
+  const paramLane = params.get("lane") as LaneFilter | null;
+  const lane: LaneFilter = paramLane && THREAT_LANES.some(item => item.id === paramLane) ? paramLane : "all";
+  const setLane = (nextLane: LaneFilter) => {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (nextLane === "all") next.delete("lane"); else next.set("lane", nextLane);
+      return next;
+    }, { replace: true });
+  };
+
   const detections = useQuery({ queryKey: key("detections", filter), queryFn: () => api.detections(filter === "all" ? undefined : filter) });
   const guard = useQuery({ queryKey: key("guard"), queryFn: () => api.guard() });
   const me = useQuery({ queryKey: key("me"), queryFn: () => api.me() });
@@ -134,122 +194,203 @@ export default function DetectionsSection({ api }: SectionProps) {
   });
   const rule = useMutation({ mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.setRule(id, enabled), onSuccess: refresh });
 
-  if (detections.isPending) return <Loading />;
-  if (detections.error) return <QueryError error={detections.error} retry={() => void detections.refetch()} />;
-  const data = detections.data;
-  const rules = new Map(data.rules.map(item => [item.id, item]));
-  const blockedKeys = new Set((guard.data?.items ?? []).map(item => item.key));
-  const busy = ack.isPending || close.isPending || block.isPending;
-  const failure = ack.error ?? close.error ?? block.error ?? rule.error ?? runNow.error;
-  const last = runNow.data ?? sweep.data;
-  const toggle = (id: number, on: boolean) => setSelected(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
+  const blockedCount = guard.data?.items.length ?? 0;
 
   return (
-    <div className="space-y-5">
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs leading-5">
-            <p className="text-sm font-bold">{last ? <>Last sweep <When value={last.swept_at} />: {last.inserted} new{last.updated ? ` · ${last.updated} updated` : ""}</> : sweep.isError ? "The sweep could not run" : "Sweeping…"}</p>
-            <p className="text-[var(--muted)]">{last ? `${last.edge_available ? `${number(last.scanned.edge_events, 0)} gateway events` : "edge log unavailable"} and ${last.scanned.chain_events} chained events of the last 24 h · chain ${last.chain.ok ? "intact" : `broken at #${last.chain.first_bad_event_id}`}` : "Rules H1–H13 run over the gateway's log every minute while the console is open."}</p>
+    <div className="space-y-4">
+      <Tabs
+        label={t("Chế độ phát hiện và chặn")}
+        value={pageTab}
+        onChange={setPageTab}
+        tabs={[
+          { id: "alerts", label: t("Cảnh báo Hacker & Lạm quyền (H1–H13)"), count: detections.data?.counts.open ?? null },
+          { id: "guard", label: t("Nguồn bị chặn & Hạn mức (Edge Guard)"), count: blockedCount || null },
+        ]}
+      />
+
+      {pageTab === "guard" ? (
+        <GuardLimitsTab api={api} />
+      ) : detections.isPending ? (
+        <Loading />
+      ) : detections.error ? (
+        <QueryError error={detections.error} retry={() => void detections.refetch()} />
+      ) : (() => {
+        const data = detections.data;
+        const rules = new Map(data.rules.map(item => [item.id, item]));
+        const blockedKeys = new Set((guard.data?.items ?? []).map(item => item.key));
+        const busy = ack.isPending || close.isPending || block.isPending;
+        const failure = ack.error ?? close.error ?? block.error ?? rule.error ?? runNow.error;
+        const last = runNow.data ?? sweep.data;
+        const activeLaneRules = lane === "all" ? null : new Set(THREAT_LANES.find(l => l.id === lane)?.rules ?? []);
+        const shownItems = activeLaneRules ? data.items.filter(item => activeLaneRules.has(item.rule_id)) : data.items;
+        const toggle = (id: number, on: boolean) => setSelected(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
+
+        return (
+          <div className="space-y-4">
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs leading-5">
+                  <p className="text-sm font-bold text-[var(--ops-ink)]">
+                    {last
+                      ? <>{t("Quét gần nhất")} <When value={last.swept_at} />: {t("{0} mới", last.inserted)}{last.updated ? ` · ${t("{0} cập nhật", last.updated)}` : ""}</>
+                      : sweep.isError ? t("Chưa chạy được phiên quét tự động") : t("Đang quét H1–H13…")}
+                  </p>
+                  <p className="text-[var(--ops-muted)]">
+                    {last
+                      ? t("{0} sự kiện Edge và {1} sự kiện chuỗi Audit trong 24h qua · Chuỗi băm: {2}", number(last.scanned.edge_events, 0), last.scanned.chain_events, last.chain.ok ? t("toàn vẹn") : `#${last.chain.first_bad_event_id}`)
+                      : t("Bộ quy tắc H1–H13 tự động quét nhật ký Gateway mỗi phút khi mở bảng điều khiển.")}
+                  </p>
+                </div>
+                <Button variant="primary" disabled={runNow.isPending} onClick={() => runNow.mutate()}>
+                  <ScanSearch size={15} className={runNow.isPending ? "animate-pulse" : ""} aria-hidden="true" />
+                  {runNow.isPending ? t("Đang quét…") : t("Quét H1–H13 ngay")}
+                </Button>
+              </div>
+              {sweep.error && !last ? <p role="alert" className="mt-2 text-xs text-[var(--ops-danger)]">{errorText(sweep.error)}</p> : null}
+            </Card>
+
+            {/* Threat Category Filter Chips */}
+            <div role="group" aria-label={t("Nhóm hành vi tấn công")} className="flex flex-wrap gap-1.5">
+              <button type="button" aria-pressed={lane === "all"} onClick={() => setLane("all")}
+                className={`min-h-11 cursor-pointer rounded-[7px] border px-3 font-mono text-xs font-bold transition-colors ${lane === "all" ? "border-[var(--ops-accent)] bg-[var(--ops-info-bg)] text-[var(--ops-accent)]" : "border-[var(--ops-line)] bg-[var(--ops-panel)] text-[var(--ops-muted)] hover:text-[var(--ops-ink)]"}`}>
+                {t("Tất cả quy tắc ({0})", data.items.length)}
+              </button>
+              {THREAT_LANES.map(item => {
+                const hitCount = data.items.filter(d => item.rules.includes(d.rule_id)).length;
+                const active = lane === item.id;
+                return (
+                  <button key={item.id} type="button" aria-pressed={active} onClick={() => setLane(item.id)}
+                    className={`min-h-11 cursor-pointer rounded-[7px] border px-3 font-mono text-xs font-bold transition-colors ${active ? "border-[var(--ops-accent)] bg-[var(--ops-info-bg)] text-[var(--ops-accent)]" : "border-[var(--ops-line)] bg-[var(--ops-panel)] text-[var(--ops-muted)] hover:text-[var(--ops-ink)]"}`}>
+                    {item.label} ({hitCount})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Tabs label={t("Trạng thái cảnh báo")} value={filter} onChange={value => { setFilter(value); setSelected(new Set()); }} tabs={[
+                { id: "open", label: t("Đang mở"), count: data.counts.open },
+                { id: "acknowledged", label: t("Đã xác nhận"), count: data.counts.acknowledged },
+                { id: "closed", label: t("Đã đóng"), count: data.counts.closed },
+                { id: "all", label: t("Tất cả"), count: data.counts.total },
+              ]} />
+              <div className="flex flex-wrap items-center gap-2">
+                {selected.size > 0 && (
+                  <>
+                    <Button variant="secondary" disabled={busy} onClick={() => setBulk(value => !value)}>{t("Đóng {0} mục đã chọn…", selected.size)}</Button>
+                    <Button variant="ghost" onClick={() => { setSelected(new Set()); setBulk(false); }}>{t("Bỏ chọn")}</Button>
+                  </>
+                )}
+                {filter !== "closed" && shownItems.some(item => item.status !== "closed") && selected.size === 0 && (
+                  <Button variant="ghost" onClick={() => setSelected(new Set(shownItems.filter(item => item.status !== "closed").map(item => item.id)))}>
+                    {t("Chọn tất cả")}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {bulk && selected.size > 0 && (
+              <CloseForm count={selected.size} busy={close.isPending} onCancel={() => setBulk(false)} onClose={resolution => close.mutate({ ids: [...selected], resolution })} />
+            )}
+            {failure ? <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(failure)}</p> : null}
+
+            {!shownItems.length ? (
+              <Card>
+                <p className="text-sm text-[var(--ops-muted)]">
+                  {filter === "open"
+                    ? t("Không có cảnh báo đang mở trong bộ lọc này. Bạn có thể gửi mẫu giả mạo ở Giả lập Tấn công & PEP để kiểm tra quy tắc H1–H13.")
+                    : t("Không có cảnh báo nào khớp bộ lọc hiện tại.")}
+                </p>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {SEVERITIES.map(severity => {
+                  const group = shownItems.filter(item => item.severity === severity);
+                  if (!group.length) return null;
+                  return (
+                    <section key={severity} aria-label={severity} className="space-y-2.5">
+                      <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
+                        <Badge tone={severityTone(severity)}>{severity}</Badge>
+                        <span>{group.length}</span>
+                      </h3>
+                      <ul className="space-y-2.5">
+                        {group.map(item => (
+                          <DetectionCard
+                            key={item.id}
+                            item={item}
+                            rule={rules.get(item.rule_id)}
+                            blocked={Boolean(evidenceOf(item).guard_key && blockedKeys.has(evidenceOf(item).guard_key!))}
+                            own={Boolean(me.data?.guard_key && evidenceOf(item).guard_key === me.data.guard_key)}
+                            selected={selected.has(item.id)}
+                            onSelect={on => toggle(item.id, on)}
+                            actions={{
+                              busy,
+                              ack: () => ack.mutate(item.id),
+                              block: () => block.mutate(item),
+                              close: resolution => close.mutate({ ids: [item.id], resolution }),
+                            }}
+                          />
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+
+            <LabModule
+              code="RULES · H1–H13"
+              title={t("Bộ quy tắc phát hiện (H1–H13)")}
+              subtitle={t("Ánh xạ trực tiếp sang MITRE ATT&CK và OWASP API Security Top 10 (2023).")}
+              icon={<SectionGlyph id="detections" size={20} />}
+              badge={<Badge tone="green">{t("{0}/{1} đang bật", data.rules.filter(r => r.enabled).length, data.rules.length)}</Badge>}
+              defaultOpen={false}
+            >
+              <Table columns={[t("Mã"), t("Quy tắc"), t("Tín hiệu kích hoạt"), t("Ngưỡng"), t("Mức độ"), t("Trạng thái"), ""]} empty={!data.rules.length} scroll>
+                {data.rules.map(item => {
+                  const config = item.config as { signal?: string; threshold?: number; window_seconds?: number };
+                  return (
+                    <Row key={item.id}>
+                      <Cell><Mono>{item.id}</Mono></Cell>
+                      <Cell className="max-w-[20rem]"><b>{item.title}</b><div className="text-[var(--ops-muted)]">{item.description}</div></Cell>
+                      <Cell><Mono>{config.signal ?? "—"}</Mono></Cell>
+                      <Cell>{config.threshold ? `${config.threshold}${config.window_seconds ? ` / ${Math.round(config.window_seconds / 60)}p` : ""}` : "—"}</Cell>
+                      <Cell><Badge tone={severityTone(item.severity)}>{item.severity}</Badge></Cell>
+                      <Cell><Badge tone={item.enabled ? "green" : "slate"}>{item.enabled ? t("đang bật") : t("đã tắt")}</Badge></Cell>
+                      <Cell><Button variant="ghost" className="min-h-11 px-3" disabled={rule.isPending} onClick={() => rule.mutate({ id: item.id, enabled: !item.enabled })}>{item.enabled ? t("Tắt") : t("Bật")}</Button></Cell>
+                    </Row>
+                  );
+                })}
+              </Table>
+            </LabModule>
+
+            <LabModule
+              code="SIEM · HUNTS"
+              title={t("Bộ săn mối đe dọa SIEM mở rộng")}
+              subtitle={t("Tương quan nâng cao trên cụm OpenSearch SIEM khi được kết nối.")}
+              icon={<SectionGlyph id="telemetry" size={20} />}
+              badge={<Badge tone={hunts.data ? "violet" : "slate"}>{hunts.data ? t("{0} cảnh báo", hunts.data.total) : t("chưa kết nối")}</Badge>}
+              defaultOpen={false}
+            >
+              {hunts.error ? (
+                <p className="text-xs text-[var(--ops-muted)]">{t("Cụm OpenSearch SIEM mở rộng chưa kết nối trên môi trường cloud; bộ quy tắc H1–H13 trực tiếp phía trên vẫn hoạt động liên tục.")}</p>
+              ) : hunts.data ? (
+                <Table columns={[t("Thời điểm"), t("Quy tắc"), t("Mức độ"), t("Số lần"), t("Tiêu đề")]} empty={!hunts.data.items.length}>
+                  {hunts.data.items.map(item => (
+                    <Row key={item.detection_id}>
+                      <Cell><When value={item.last_seen} /></Cell>
+                      <Cell><Mono>{item.rule_id}</Mono></Cell>
+                      <Cell><Badge tone={severityTone(item.severity)}>{item.severity}</Badge></Cell>
+                      <Cell>{item.event_count ?? "—"}</Cell>
+                      <Cell>{item.title}</Cell>
+                    </Row>
+                  ))}
+                </Table>
+              ) : null}
+            </LabModule>
           </div>
-          <Button variant="secondary" disabled={runNow.isPending} onClick={() => runNow.mutate()}><ScanSearch size={16} className={runNow.isPending ? "animate-pulse" : ""} /> {runNow.isPending ? "Sweeping…" : "Run detection now"}</Button>
-        </div>
-        {sweep.error && !last ? <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-300">{errorText(sweep.error)}</p> : null}
-      </Card>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs label="Detections" value={filter} onChange={value => { setFilter(value); setSelected(new Set()); }} tabs={[
-          { id: "open", label: "Open", count: data.counts.open },
-          { id: "acknowledged", label: "Acknowledged", count: data.counts.acknowledged },
-          { id: "closed", label: "Closed", count: data.counts.closed },
-          { id: "all", label: "All", count: data.counts.total },
-        ]} />
-        <div className="flex flex-wrap gap-2">
-          {data.items.some(item => item.status !== "closed") && <Button variant="ghost" className="border-2 border-[var(--border)]" onClick={() => setSelected(current => current.size ? new Set() : new Set(data.items.filter(item => item.status !== "closed").map(item => item.id)))}>{selected.size ? "Select none" : "Select all shown"}</Button>}
-          {selected.size > 0 && <Button variant="ghost" className="border-2 border-[var(--border)]" onClick={() => setBulk(value => !value)}><X size={15} /> Close {selected.size} selected…</Button>}
-        </div>
-      </div>
-      {bulk && selected.size > 0 && <CloseForm count={selected.size} busy={close.isPending} onCancel={() => setBulk(false)} onClose={resolution => close.mutate({ ids: [...selected], resolution })} />}
-      {failure ? <p role="alert" className="text-sm text-red-600 dark:text-red-300">{errorText(failure)}</p> : null}
-
-      {!data.items.length ? (
-        <Card><p className="text-sm text-[var(--muted)]">{filter === "open" ? "No open detection. Misuse a request in Request Studio or flood the sandbox, then run the sweep." : "Nothing in this list."}</p></Card>
-      ) : (
-        SEVERITIES.filter(severity => data.items.some(item => item.severity === severity)).map(severity => (
-          <section key={severity} aria-label={`${severity} detections`} className="space-y-2">
-            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]"><Badge tone={severityTone(severity)}>{severity}</Badge>{data.items.filter(item => item.severity === severity).length}</h2>
-            <ul className="space-y-2">
-              {data.items.filter(item => item.severity === severity).map(item => (
-                <DetectionCard
-                  key={item.id}
-                  item={item}
-                  rule={rules.get(item.rule_id)}
-                  blocked={Boolean(evidenceOf(item).guard_key && blockedKeys.has(evidenceOf(item).guard_key!))}
-                  own={Boolean(me.data?.guard_key && evidenceOf(item).guard_key === me.data.guard_key)}
-                  selected={selected.has(item.id)}
-                  onSelect={on => toggle(item.id, on)}
-                  actions={{ busy, ack: () => ack.mutate(item.id), block: () => block.mutate(item), close: resolution => close.mutate({ ids: [item.id], resolution }) }}
-                />
-              ))}
-            </ul>
-          </section>
-        ))
-      )}
-
-      {/* Collapsible LabModule: Detection Rules (H1–H13) */}
-      <LabModule
-        code="SIEM-RULES"
-        title="Detection Rules (H1–H13)"
-        subtitle="Runtime correlation rules mapped to MITRE ATT&CK and OWASP API Security Top 10 (2023)."
-        icon={<SectionGlyph id="detections" size={20} />}
-        badge={<Badge tone="green">{data.rules.filter(item => item.enabled).length} of {data.rules.length} on</Badge>}
-        defaultOpen={false}
-      >
-        <Table columns={["Rule", "Severity", "Watches", "Threshold", "Maps to", "On"]} empty={!data.rules.length}>
-          {data.rules.map(item => {
-            const config = item.config as { signal?: string; threshold?: number; window_seconds?: number; technique?: string; owasp?: string; source?: string };
-            return (
-              <Row key={item.id}>
-                <Cell className="max-w-[16rem]"><Mono>{item.id}</Mono><div className="mt-0.5 font-bold">{item.title}</div></Cell>
-                <Cell><Badge tone={severityTone(item.severity)}>{item.severity}</Badge></Cell>
-                <Cell className="max-w-[20rem]"><span className="text-[var(--muted)]">{config.source ?? ""}</span>{config.signal ? <div className="font-mono text-xs leading-4">{config.signal}</div> : null}</Cell>
-                <Cell className="whitespace-nowrap">{config.threshold ? `${config.threshold} / ${Math.round((config.window_seconds ?? 0) / 60) || "—"} min` : "—"}</Cell>
-                <Cell className="whitespace-nowrap">{[config.technique, config.owasp].filter(Boolean).join(" · ") || "—"}</Cell>
-                <Cell><label className="inline-flex min-h-11 cursor-pointer items-center gap-2"><input type="checkbox" role="switch" className="size-5 accent-emerald-500" checked={item.enabled} disabled={rule.isPending} onChange={event => rule.mutate({ id: item.id, enabled: event.target.checked })} aria-label={`Rule ${item.id} ${item.enabled ? "on" : "off"}`} /><span className="text-xs">{item.enabled ? "on" : "off"}</span></label></Cell>
-              </Row>
-            );
-          })}
-        </Table>
-        <p className="mt-3 text-xs leading-5 text-[var(--muted)]">Switching a rule off is recorded in the chained log. Mappings are claimed only where the logged fields carry the evidence; check the ATT&amp;CK ids against the current release.</p>
-      </LabModule>
-
-      {/* Collapsible LabModule: Lab Hunts (LAB-H01–H10) */}
-      <LabModule
-        code="SIEM-HUNTS"
-        title="Lab Hunts (LAB-H01–H10)"
-        subtitle="OpenSearch SIEM evaluation over the isolated CTGAN research attack corpus (Experiment E12)."
-        icon={<SectionGlyph id="datasets" size={20} />}
-        badge={<Badge>{hunts.data ? `${hunts.data.total} results` : hunts.isPending ? "checking…" : "lab SIEM offline"}</Badge>}
-        defaultOpen={false}
-      >
-        <p className="text-xs leading-5 text-[var(--muted)]">Evaluated on the isolated research corpus in OpenSearch, apart from the runtime rules above. Precision and recall are in experiment E12.</p>
-        {hunts.data && (
-          <div className="mt-3">
-            <Table columns={["Severity", "Rule", "Hunt", "Events", "Attack", "Created"]} empty={!hunts.data.items.length} scroll>
-              {hunts.data.items.map(item => (
-                <Row key={item.detection_id}>
-                  <Cell><Badge tone={severityTone(item.severity)}>{item.severity}</Badge></Cell>
-                  <Cell><Mono>{item.rule_id}</Mono></Cell>
-                  <Cell><b>{item.title}</b><div className="mt-1 text-[var(--muted)]">{item.evidence_summary ?? ""}</div></Cell>
-                  <Cell>{item.event_count ?? "—"}</Cell>
-                  <Cell><Mono>{item.attack_id ?? "—"}</Mono></Cell>
-                  <Cell><When value={item.created_at} /></Cell>
-                </Row>
-              ))}
-            </Table>
-          </div>
-        )}
-      </LabModule>
+        );
+      })()}
     </div>
   );
 }

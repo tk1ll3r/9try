@@ -2,19 +2,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Play, ScanSearch, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { t } from "../../../../kernel/i18n";
+import { Button } from "../../../../kernel/ui/Button";
 import { markDemo } from "../../application/demoProgress";
 import { sleep } from "../../application/experiments/types";
-import type { Detection } from "../../domain/CryptoGateway";
-import { Button } from "../../../../kernel/ui/Button";
 import { clampPlan, defaultPlan, LOAD_BOUNDS, OUTCOMES, runLoad, scenarios, type LoadPlan, type LoadProgress, type Outcome, type ScenarioId } from "../../application/load";
+import type { Detection } from "../../domain/CryptoGateway";
 import { defaultTarget } from "../../domain/Exchange";
 import type { RunDraft } from "../../domain/Run";
 import { GroupedBars, PERCENTILE_MEASURES, StackedColumns } from "../charts";
 import { PepPipelineSchematic, SectionGlyph } from "../CryptoGlyphs";
 import { GuardPanel } from "../GuardPanel";
-import { Field, inputClass, RunActions } from "../parts";
 import { refreshAfterSweep } from "../live";
-import { Badge, errorText, key, LabModule, Metric, number, severityTone } from "../ui";
+import { Field, inputClass, RunActions } from "../parts";
+import { Badge, errorText, key, LabModule, Metric, Mono, number, severityTone } from "../ui";
 import type { SectionProps } from ".";
 
 const outcomeIds = Object.keys(OUTCOMES) as Outcome[];
@@ -31,13 +32,13 @@ function NumberField({ label, hint, value, max, min = 1, onChange, disabled }: {
 function Summary({ progress }: { progress: LoadProgress }) {
   const { totals, sent } = progress;
   const stopped = totals.rate_limited + totals.blocked;
-  const share = (count: number) => (sent ? `${Math.round((count / sent) * 100)}% of ${sent}` : "—");
+  const share = (count: number) => (sent ? `${Math.round((count / sent) * 100)}% / ${sent}` : "—");
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="Refused by the guard" value={stopped} hint={`${share(stopped)} · ${totals.blocked} while blocked`} />
-      <Metric label="First 429 after" value={progress.firstRefusalMs === null ? "—" : `${number(progress.firstRefusalMs / 1000, 2)} s`} hint={progress.firstBlockMs === null ? "The caller was not blocked" : `Caller blocked after ${number(progress.firstBlockMs / 1000, 2)} s`} />
-      <Metric label="Accepted" value={totals.accepted} hint={`${share(totals.accepted)} · ${totals.refused} refused credentials`} />
-      <Metric label="Rate achieved" value={progress.elapsedMs ? `${number((sent * 1000) / progress.elapsedMs, 0)}/s` : "—"} hint={progress.retryAfter === null ? "No Retry-After received" : `Gateway said: retry after ${progress.retryAfter} s`} />
+      <Metric label={t("Chặn bởi Edge Guard")} value={stopped} hint={`${share(stopped)} · ${t("{0} khi đang khóa", totals.blocked)}`} />
+      <Metric label={t("Mã 429 đầu tiên sau")} value={progress.firstRefusalMs === null ? "—" : `${number(progress.firstRefusalMs / 1000, 2)} s`} hint={progress.firstBlockMs === null ? t("Chưa kích hoạt khóa cứng") : t("Khóa nguồn sau {0} s", number(progress.firstBlockMs / 1000, 2))} />
+      <Metric label={t("Cho phép (200)")} value={totals.accepted} hint={`${share(totals.accepted)} · ${t("{0} sai chữ ký/proof", totals.refused)}`} />
+      <Metric label={t("Tốc độ thực tế")} value={progress.elapsedMs ? `${number((sent * 1000) / progress.elapsedMs, 0)} req/s` : "—"} hint={progress.retryAfter === null ? t("Chưa có Retry-After") : `Retry-After: ${progress.retryAfter}s`} />
     </div>
   );
 }
@@ -93,31 +94,30 @@ export default function DdosSection({ api }: SectionProps) {
   }
 
   const latencyRows = run ? ([
-    ["All requests", "latency_all"],
-    ["Accepted", "latency_accepted"],
-    ["Refused by guard", "latency_refused_by_guard"],
-    ["Refused credential", "latency_refused_credential"],
+    [t("Tất cả yêu cầu"), "latency_all"],
+    [t("Được cho phép"), "latency_accepted"],
+    [t("Chặn bởi Edge Guard"), "latency_refused_by_guard"],
+    [t("Chặn do sai chữ ký/proof"), "latency_refused_credential"],
   ] as const).map(([label, field]) => {
     const value = run.metadata[field] as { count: number; p50: number | null; p95: number | null; p99: number | null };
     return { label: `${label} (${value.count})`, count: value.count, values: { p50: value.p50, p95: value.p95, p99: value.p99 } };
   }).filter(row => row.count > 0) : [];
 
   return (
-    <div className="space-y-5">
-      {/* 6-Stage PEP Blueprint Schematic highlighting Stage 1 (Guard) */}
+    <div className="space-y-4">
       <PepPipelineSchematic
         activeStep="guard"
         failedStep={progress && (progress.totals.rate_limited + progress.totals.blocked > 0) ? "guard" : null}
       />
 
       <LabModule
-        code="MOD-DDOS-1"
-        title="1 · Choose the flood"
-        subtitle="Select a bounded volumetric scenario to test admission rate-limiting and strike-memory auto-blocking before signature checks."
+        code="GUARD · FLOOD"
+        title={t("1 · Chọn kịch bản tràn lưu lượng có kiểm soát")}
+        subtitle={t("Kiểm chứng Edge Guard giới hạn tốc độ và tự động khóa nguồn (0 µs chi phí mật mã) trước bước xác minh chữ ký.")}
         icon={<SectionGlyph id="shield" size={20} />}
         defaultOpen={true}
       >
-        <div className="grid gap-2 lg:grid-cols-3" role="group" aria-label="Scenario">
+        <div className="grid gap-2 lg:grid-cols-3" role="group" aria-label={t("Kịch bản tràn")}>
           {(Object.keys(scenarios) as ScenarioId[]).map(id => (
             <button
               key={id}
@@ -125,112 +125,102 @@ export default function DdosSection({ api }: SectionProps) {
               aria-pressed={plan.scenario === id}
               disabled={running}
               onClick={() => set("scenario", id)}
-              className={`min-h-11 rounded-xl border-2 p-3 text-left transition-[transform,box-shadow,background-color,border-color,color] shadow-[2px_2px_0_var(--edge)] hover:shadow-[3px_3px_0_var(--edge)] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0 active:translate-y-0 active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] disabled:opacity-60 ${
+              className={`min-h-11 cursor-pointer rounded-[8px] border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] disabled:opacity-60 ${
                 plan.scenario === id
-                  ? "border-[var(--edge)] bg-[var(--brand)] text-[var(--on-brand)] -translate-x-0.5 -translate-y-0.5"
-                  : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--muted)]"
+                  ? "border-[var(--ops-accent)] bg-[var(--ops-accent)] text-[var(--ops-on-accent)]"
+                  : "border-[var(--ops-line)] bg-[var(--ops-soft)] text-[var(--ops-ink)] hover:border-[var(--ops-line-strong)] hover:bg-[var(--ops-hover)]"
               }`}
             >
               <span className="flex items-center justify-between gap-2">
-                <b className="text-sm font-bold">{scenarios[id].label}</b>
+                <b className="text-sm font-extrabold">{scenarios[id].label}</b>
                 <Badge>{scenarios[id].scenario}</Badge>
               </span>
-              <span className={`mt-1 block text-xs leading-5 ${plan.scenario === id ? "text-[var(--on-brand)]" : "text-[var(--muted)]"}`}>{scenarios[id].does}</span>
+              <span className={`mt-1 block text-xs leading-5 ${plan.scenario === id ? "opacity-90" : "text-[var(--ops-muted)]"}`}>{scenarios[id].does}</span>
             </button>
           ))}
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <NumberField label="Requests" hint={`At most ${LOAD_BOUNDS.total} per run.`} value={plan.total} max={LOAD_BOUNDS.total} onChange={value => set("total", value)} disabled={running} />
-          <NumberField label="Connections at once" hint={`At most ${LOAD_BOUNDS.concurrency}.`} value={plan.concurrency} max={LOAD_BOUNDS.concurrency} onChange={value => set("concurrency", value)} disabled={running} />
-          <NumberField label="Requests per second" hint={`At most ${LOAD_BOUNDS.ratePerSecond}; 0 = as fast as the connections allow.`} value={plan.ratePerSecond} min={0} max={LOAD_BOUNDS.ratePerSecond} onChange={value => set("ratePerSecond", value)} disabled={running} />
+          <NumberField label={t("Số yêu cầu")} hint={t("Tối đa {0} mỗi lượt.", LOAD_BOUNDS.total)} value={plan.total} max={LOAD_BOUNDS.total} onChange={value => set("total", value)} disabled={running} />
+          <NumberField label={t("Kết nối song song")} hint={t("Tối đa {0}.", LOAD_BOUNDS.concurrency)} value={plan.concurrency} max={LOAD_BOUNDS.concurrency} onChange={value => set("concurrency", value)} disabled={running} />
+          <NumberField label={t("Yêu cầu / giây")} hint={t("Tối đa {0}; đặt 0 = tối đa tốc độ.", LOAD_BOUNDS.ratePerSecond)} value={plan.ratePerSecond} min={0} max={LOAD_BOUNDS.ratePerSecond} onChange={value => set("ratePerSecond", value)} disabled={running} />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {running ? (
-            <Button variant="danger" onClick={() => abort.current?.abort()}><Square size={15} /> Stop</Button>
+            <Button variant="danger" onClick={() => abort.current?.abort()}><Square size={15} aria-hidden="true" /> {t("Dừng ngay")}</Button>
           ) : (
-            <Button onClick={() => void start()}><Play size={16} /> Start {bounded.total} requests</Button>
+            <Button variant="primary" onClick={() => void start()}><Play size={15} aria-hidden="true" /> {t("Bắt đầu gửi {0} yêu cầu", bounded.total)}</Button>
           )}
-          <span className="text-xs leading-4 text-[var(--muted)]">Aims only at this site's own sandbox, from this browser, and stops after {LOAD_BOUNDS.seconds} s at the latest.</span>
+          <span className="text-xs leading-4 text-[var(--ops-muted)]">{t("Chỉ gửi vào vùng thử nghiệm nội bộ và tự dừng sau tối đa {0} giây.", LOAD_BOUNDS.seconds)}</span>
         </div>
-        {error ? <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{errorText(error)}</p> : null}
+        {error ? <p role="alert" className="mt-3 text-sm text-[var(--ops-danger)]">{errorText(error)}</p> : null}
       </LabModule>
 
       <LabModule
-        code="MOD-DDOS-2"
-        title="2 · What the guard did"
-        subtitle="Per-second breakdown of accepted requests, credential refusals, rate-limit 429s, and Durable Object strike blocks."
+        code="GUARD · LIVE"
+        title={t("2 · Phản ứng của Edge Guard theo từng giây")}
+        subtitle={t("Phân bổ số yêu cầu cho qua, sai chữ ký, quá hạn mức 429 và bị khóa cứng Durable Object.")}
         icon={<SectionGlyph id="guard" size={20} />}
-        badge={progress && <Badge tone={running ? "blue" : progress.stopped ? "amber" : "green"}>{running ? `${progress.sent}/${progress.plan.total} sent` : progress.stopped ? "stopped" : "finished"}</Badge>}
+        badge={progress && <Badge tone={running ? "blue" : progress.stopped ? "amber" : "green"}>{running ? `${progress.sent}/${progress.plan.total}` : progress.stopped ? t("đã dừng") : t("hoàn tất")}</Badge>}
         defaultOpen={true}
       >
         {progress ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <Summary progress={progress} />
             <StackedColumns
-              xLabel="second of the run"
-              yLabel="Requests"
+              xLabel={t("giây chạy")}
+              yLabel={t("Yêu cầu")}
               series={series}
               columns={progress.ticks.map(tick => ({ label: String(tick.second + 1), values: tick.counts }))}
             />
           </div>
         ) : (
-          <p className="text-sm text-[var(--muted)]">{running ? "Sending…" : "Start a run. Each second becomes one column: accepted, refused for a bad credential, over budget, or blocked."}</p>
+          <p className="text-sm text-[var(--ops-muted)]">{running ? t("Đang gửi…") : t("Bấm bắt đầu để xem biểu đồ phân bổ theo từng giây giữa yêu cầu hợp lệ, 401 sai chữ ký và 429 bị Guard chặn.")}</p>
         )}
       </LabModule>
 
       {run && (
         <LabModule
-          code="MOD-DDOS-3"
-          title="3 · Round-trip time and the data"
-          subtitle="Percentile latency distribution proving 0 µs cryptographic cost for guard-rejected traffic."
+          code="GUARD · LATENCY"
+          title={t("3 · So sánh độ trễ (p50 / p95 / p99)")}
+          subtitle={t("Chứng minh yêu cầu bị Guard chặn ở tầng 1 trả về cực nhanh vì không tốn phép toán mật mã.")}
           icon={<SectionGlyph id="results" size={20} />}
           defaultOpen={true}
         >
           <GroupedBars rows={latencyRows} measures={PERCENTILE_MEASURES} unit="ms" />
-          <p className="mt-3 text-xs leading-5 text-[var(--muted)]">Measured in this browser, network included. A request the guard refuses returns without any signature check, which is why it is the cheapest answer the gateway gives.</p>
           <div className="mt-4"><RunActions api={api} run={run} /></div>
         </LabModule>
       )}
 
       {raised && (
         <LabModule
-          code="MOD-DDOS-4"
-          title="4 · What the detection rules made of it"
-          subtitle="Automated SIEM correlation over the flood telemetry (rules H2, H12, H13)."
+          code="GUARD · H12"
+          title={t("4 · Cảnh báo tự động sinh ra (H2 / H12 / H13)")}
+          subtitle={t("Tự động quét tương quan nhật ký sau đợt tràn lưu lượng.")}
           icon={<SectionGlyph id="detections" size={20} />}
-          action={<Link to="/crypto/detections" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--info)] hover:underline">Open detections →</Link>}
+          action={<Link to="/crypto/detections" className="inline-flex min-h-11 items-center text-xs font-bold text-[var(--ops-accent)] hover:underline">{t("Mở hàng đợi cảnh báo →")}</Link>}
           defaultOpen={true}
         >
           {raised.status === "sweeping" ? (
-            <p role="status" className="flex items-center gap-2 text-sm text-[var(--muted)]"><ScanSearch size={16} className="animate-pulse motion-reduce:animate-none" aria-hidden /> Sweeping the gateway log…</p>
+            <p role="status" className="flex items-center gap-2 text-sm text-[var(--ops-muted)]"><ScanSearch size={16} className="animate-pulse motion-reduce:animate-none" aria-hidden="true" /> {t("Đang quét tương quan H1–H13…")}</p>
           ) : raised.status === "failed" ? (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-300">{raised.message}</p>
+            <p role="alert" className="text-sm text-[var(--ops-danger)]">{raised.message}</p>
           ) : !raised.items.length ? (
-            <p className="text-sm text-[var(--muted)]">No new detection: this burst was already recorded by an earlier sweep, or its rules are off.</p>
+            <p className="text-sm text-[var(--ops-muted)]">{t("Không phát sinh cảnh báo mới (đợt tràn đã được ghi nhận từ lần quét trước hoặc quy tắc đang tắt).")}</p>
           ) : (
             <ul className="space-y-2">
               {raised.items.map(item => (
                 <li key={item.id} className="flex flex-wrap items-center gap-2 text-sm">
                   <Badge tone={severityTone(item.severity)}>{item.severity}</Badge>
-                  <span className="font-mono text-xs">{item.rule_id}</span>
+                  <Mono>{item.rule_id}</Mono>
                   <b>{item.title}</b>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-xs leading-4 text-[var(--muted)]">H12 fires when the guard blocks the caller, H13 when forged tokens arrive, H2 for bad proofs. From a detection you can block the caller or close it with a note.</p>
         </LabModule>
       )}
 
-      <LabModule
-        code="MOD-DDOS-GUARD"
-        title="Admission Guard & Blocked Callers"
-        subtitle="Inspect or lift active Durable Object strike blocks and adjust admission limits."
-        icon={<SectionGlyph id="guard" size={20} />}
-        defaultOpen={true}
-      >
-        <GuardPanel api={api} live={running} />
-      </LabModule>
+      <GuardPanel api={api} live={running} />
     </div>
   );
 }

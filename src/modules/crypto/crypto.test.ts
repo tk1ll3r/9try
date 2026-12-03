@@ -3,6 +3,7 @@ import { attention } from "./application/attention";
 import { DEMO_STEPS, loadProgress, markDemo, nextStep, resetDemo, subscribeDemo } from "./application/demoProgress";
 import { buildNoteArtifact, checklistState, findEvidenceByChecksum, formatEvidenceCitation, sha256Hex } from "./application/evidence";
 import { clampPlan, LOAD_BOUNDS } from "./application/load";
+import { benchmarkTitle, formatChecklistReason, formatControlId, getArchitectureLayers, rawControlId } from "./domain/architecture";
 import type { EvidenceItem, Overview, Requirement } from "./domain/CryptoGateway";
 import type { GuardState, KeyState } from "./domain/Exchange";
 import { explain, REASONS } from "./domain/reasons";
@@ -218,5 +219,44 @@ describe("evidence and bounds", () => {
       bytes: note.bytes.byteLength,
     });
     expect((await sha256Hex(note.bytes)).length).toBe(64);
+  });
+});
+
+describe("CryptoTrust showcase architecture & zero academic branding", () => {
+  const presentationSources = import.meta.glob<string>("./presentation/**/*.{ts,tsx}", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+
+  test("formatControlId / rawControlId and formatChecklistReason keep SR IDs clean without breaking DB compatibility", () => {
+    expect(formatControlId("T9-SR-04")).toBe("SR-04");
+    expect(formatControlId("SR-15")).toBe("SR-15");
+    expect(rawControlId("SR-09")).toBe("T9-SR-09");
+    expect(rawControlId("T9-SR-14")).toBe("T9-SR-14");
+    expect(formatChecklistReason("T9-SR-09 pass; docs/topic09-runbook.md")).not.toMatch(/topic09|T9-SR/i);
+    expect(benchmarkTitle("E2", "fallback")).toContain("DPoP");
+  });
+
+  test("10-layer Zero-Trust blueprint is complete and free of academic/course terms", () => {
+    const layers = getArchitectureLayers();
+    expect(layers).toHaveLength(10);
+    expect(layers.map(l => l.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    for (const layer of layers) {
+      const text = `${layer.title} ${layer.tagline} ${layer.summary} ${layer.principle} ${layer.mechanism} ${layer.controls.join(" ")}`;
+      expect(text).not.toMatch(/topic\s*0?9|nt219|t9-sr|academic proposal|of the brief/i);
+    }
+  });
+
+  test("no presentation source file in CryptoTrust SOC contains academic/course branding", () => {
+    const forbidden = /topic\s*0?9|nt219|t9-sr|academic proposal|of the brief|labs\/topic09|lab:topic09|research profile p2/i;
+    const hits = Object.entries(presentationSources).flatMap(([file, code]) =>
+      code
+        .split("\n")
+        .map((line, index) => [line, index + 1] as const)
+        .filter(([line]) => forbidden.test(line))
+        .map(([line, lineNo]) => `${file}:${lineNo}: ${line.trim()}`),
+    );
+    expect(hits).toEqual([]);
   });
 });

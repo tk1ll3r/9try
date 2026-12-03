@@ -138,7 +138,25 @@ const PLANES = {
     await policyStep(call, { scope: call.claims.scope, roles: call.claims.roles });
     // The database checks the role and the live session again on every call; this keeps the session fresh.
     call.sessionId = call.claims.sid;
-    call.prepare = () => rpc(call.env, call.supabaseToken, "crypto_touch_session", { p_session_id: call.sessionId }, { requestId: call.event.request_id });
+    call.prepare = () => rpc(call.env, call.supabaseToken, "crypto_touch_session", { p_session_id: call.sessionId }, {
+      requestId: call.event.request_id,
+      sessionId: call.sessionId,
+      subject: call.subject,
+    });
+  },
+
+  /** App G operational admin plane (/admin): same 6-stage PEP, strictly isolated to the app_admin role. */
+  async app_admin(call) {
+    await guardStep(call, "ip");
+    await gatewayToken(call, "admin");
+    await quotaStep(call, "api", "api");
+    await policyStep(call, { scope: call.claims.scope, roles: call.claims.roles });
+    call.sessionId = call.claims.sid;
+    call.prepare = () => rpc(call.env, call.supabaseToken, "crypto_touch_session", { p_session_id: call.sessionId }, {
+      requestId: call.event.request_id,
+      sessionId: call.sessionId,
+      subject: call.subject,
+    });
   },
 
   /**

@@ -39,6 +39,15 @@ describe("the admin's numbers", () => {
     expect(actionArgs({ action: "account.suspend", hours: 24 })).toEqual({ hours: 24 });
     expect(actionArgs({ action: "profile.update", displayName: "Bình", username: "binh", bio: "" })).toEqual({ display_name: "Bình", username: "binh", bio: "" });
     expect(actionArgs({ action: "feature.grant", feature: "app_admin" })).toEqual({ feature: "app_admin" });
+    expect(actionArgs({ action: "role.grant", role: "crypto_admin" })).toEqual({ role: "crypto_admin" });
+    expect(actionArgs({ action: "role.revoke", role: "security_auditor" })).toEqual({ role: "security_auditor" });
+    expect(actionArgs({ action: "friend.add", otherId: "u2" })).toEqual({ other_id: "u2" });
+    expect(actionArgs({ action: "friend.remove", otherId: "u2" })).toEqual({ other_id: "u2" });
+    expect(actionArgs({ action: "relationship.remove", otherId: "u2" })).toEqual({ other_id: "u2" });
+    expect(actionArgs({ action: "block.remove", otherId: "u2" })).toEqual({ other_id: "u2" });
+    expect(actionArgs({ action: "post.delete", postId: "p1" })).toEqual({ post_id: "p1" });
+    expect(actionArgs({ action: "comment.delete", commentId: "c1" })).toEqual({ comment_id: "c1" });
+    expect(actionArgs({ action: "moment.delete", momentId: "m1" })).toEqual({ moment_id: "m1" });
     expect(actionArgs({ action: "account.sign_out" })).toEqual({});
   });
 });

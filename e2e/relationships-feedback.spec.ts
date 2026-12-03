@@ -155,21 +155,16 @@ test("an accepted relationship's message streak appears in its direct chat", asy
   await expect(page.getByRole("button", { name: "Đề nghị quan hệ với Kha" })).toHaveCount(0);
 });
 
-test("feedback is delivered to the team's admin, and the recipient can read it in the private inbox", async ({ page }) => {
+test("feedback is delivered to the team's admin in pure User mode (admin inbox lives at /admin/feedback)", async ({ page }) => {
   await signIn(page);
-  const state = { messages: [{ id: "feedback-1", sender_id: user.id, sender_name: "Vy", sender_username: "vy", sender_avatar_url: null, message: "Thêm album ảnh theo người nhé", created_at: "2026-10-20T10:00:00Z", read_at: null }], sent: [] as string[], recipient: false };
+  const sent: string[] = [];
   await page.route("**/rest/v1/**", route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/rest\/v1/, "");
-    if (path === "/rpc/is_feedback_recipient") return route.fulfill({ json: state.recipient });
+    if (path === "/rpc/my_features") return route.fulfill({ json: ["app_admin"] });
     if (path === "/rpc/submit_admin_feedback") {
-      state.sent.push(String((request.postDataJSON() as { p_message: string }).p_message));
+      sent.push(String((request.postDataJSON() as { p_message: string }).p_message));
       return route.fulfill({ json: "feedback-new" });
-    }
-    if (path === "/rpc/list_admin_feedback") return route.fulfill({ json: state.messages });
-    if (path === "/rpc/mark_admin_feedback_read") {
-      state.messages = state.messages.map(item => ({ ...item, read_at: new Date().toISOString() }));
-      return route.fulfill({ json: null });
     }
     return route.fulfill({ json: [] });
   });
@@ -179,14 +174,8 @@ test("feedback is delivered to the team's admin, and the recipient can read it i
   await page.getByLabel("Nội dung góp ý").fill("Album ảnh cần lọc được từng người");
   await page.getByRole("button", { name: "Gửi góp ý" }).click();
   await expect(page.getByText("Đã gửi góp ý đến đội ngũ Gnouht Together.")).toBeVisible();
-  expect(state.sent).toEqual(["Album ảnh cần lọc được từng người"]);
-
-  state.recipient = true;
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Hộp thư góp ý" })).toBeVisible();
-  await expect(page.getByText("Thêm album ảnh theo người nhé")).toBeVisible();
-  await page.getByRole("button", { name: "Đánh dấu góp ý của Vy đã đọc" }).click();
-  await expect(page.getByRole("button", { name: "Đánh dấu góp ý của Vy đã đọc" })).toHaveCount(0);
+  expect(sent).toEqual(["Album ảnh cần lọc được từng người"]);
+  await expect(page.getByRole("heading", { name: "Hộp thư góp ý" })).toHaveCount(0);
 });
 
 test("a shared relationship is changed with the friend's consent, ended without it, and keeps a history", async ({ page }) => {

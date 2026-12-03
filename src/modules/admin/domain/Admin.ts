@@ -19,6 +19,15 @@ export interface Health {
   databaseBytes: number;
   mediaFiles: number;
   mediaToday: number;
+  adminsCount?: number;
+  cryptoAdminsCount?: number;
+  runtime?: {
+    bannerEnabled: boolean;
+    bannerTone: BannerTone;
+    publicChatMode: PublicChatMode;
+    publicChatSlowSeconds: SlowSeconds;
+    publicWelcomeEnabled: boolean;
+  };
 }
 
 export type Period = 7 | 30 | 90;
@@ -123,7 +132,9 @@ export interface Report {
   status: ReportState;
 }
 
-export type MemberFilter = "all" | "new" | "active" | "inactive" | "reported" | "muted" | "suspended" | "bots" | "admins";
+export type MemberFilter =
+  | "all" | "new" | "active" | "inactive" | "reported" | "muted" | "suspended" | "bots" | "admins"
+  | "no_username" | "no_push" | "no_friends";
 export type MemberSort = "new" | "active" | "name" | "activity" | "friends" | "reports";
 
 export interface Member {
@@ -157,7 +168,70 @@ export interface AdminTouch {
   adminName: string;
 }
 
-/** One member in counts: who they are, how much they did, never what they wrote. */
+export interface MemberRoleEntry {
+  role: "crypto_admin" | "security_auditor" | string;
+  scope: string;
+  grantedAt: string;
+  revokedAt: string | null;
+  grantedBy: string | null;
+}
+
+export interface MemberFriendItem {
+  id: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  status: string;
+  direction: "sent" | "received";
+  since: string;
+  relationship: string | null;
+}
+
+export interface MemberBlockItem {
+  id: string;
+  name: string;
+  username: string | null;
+  direction: "blocks" | "blocked_by";
+  createdAt: string;
+}
+
+export interface MemberGroupItem {
+  id: string;
+  name: string;
+  role: string;
+  joinedAt: string;
+  archived: boolean;
+}
+
+export interface MemberPostItem {
+  id: string;
+  body: string;
+  hasPhoto: boolean;
+  music: string | null;
+  createdAt: string;
+  reactions: number;
+  comments: number;
+  pinnedEveryone: boolean;
+}
+
+export interface MemberCommentItem {
+  id: string;
+  postId: string;
+  body: string;
+  createdAt: string;
+  postAuthor: string | null;
+}
+
+export interface MemberMomentItem {
+  id: string;
+  caption: string;
+  audience: string;
+  createdAt: string;
+  expiresAt: string;
+  live: boolean;
+}
+
+/** One member's full operational view inside /admin/members (?user=). */
 export interface MemberDetail {
   id: string;
   name: string;
@@ -166,6 +240,8 @@ export interface MemberDetail {
   bio: string | null;
   email: string | null;
   lastSignInAt: string | null;
+  authSessions: number;
+  authProviders: string[];
   avatarUrl: string | null;
   joinedAt: string;
   timeZone: string | null;
@@ -184,28 +260,51 @@ export interface MemberDetail {
   last30: { moments: number; messages: number; posts: number; practiceMinutes: number; wishes: number };
   devices: { service: string; since: string }[];
   reports: { kind: ReportKind; reason: string; status: ReportState; createdAt: string; excerpt: string | null }[];
+  roles: MemberRoleEntry[];
   features: string[];
+  friendsList: MemberFriendItem[];
+  blocksList: MemberBlockItem[];
+  groupsList: MemberGroupItem[];
+  posts: MemberPostItem[];
+  comments: MemberCommentItem[];
+  moments: MemberMomentItem[];
   history: AdminTouch[];
 }
 
-/** What an admin can do to an account from /admin (public.admin_account_action, 0124). */
+export type SecurityRole = "crypto_admin" | "security_auditor";
+
+/** What an admin can do to an account from /admin (public.admin_account_action, 0124 + 0126). */
 export type AccountAction =
   | { action: "account.suspend"; hours: 0 | 1 | 24 | 168 | 720 }
   | { action: "account.unsuspend" }
   | { action: "account.sign_out" }
   | { action: "profile.update"; displayName: string; username: string; bio: string }
   | { action: "profile.clear_avatar" }
-  | { action: "feature.grant" | "feature.revoke"; feature: "app_admin" | "couple_expenses" }
+  | { action: "role.grant" | "role.revoke"; role: SecurityRole }
+  | { action: "feature.grant" | "feature.revoke"; feature: string }
+  | { action: "friend.add" | "friend.remove" | "relationship.remove" | "block.remove"; otherId: string }
+  | { action: "post.delete"; postId: string }
+  | { action: "comment.delete"; commentId: string }
+  | { action: "moment.delete"; momentId: string }
   | { action: "content.purge_public"; days: number }
   | { action: "notify.send"; title: string; body: string }
   | { action: "push.reset" };
+
+export type BulkActionRequest =
+  | { action: "notify.send"; title: string; body: string }
+  | { action: "mute.set"; minutes: 60 | 1440 | 10080 | 43200 };
 
 /** The arguments the server takes for an action. */
 export function actionArgs(request: AccountAction): Record<string, unknown> {
   switch (request.action) {
     case "account.suspend": return { hours: request.hours };
     case "profile.update": return { display_name: request.displayName, username: request.username, bio: request.bio };
+    case "role.grant": case "role.revoke": return { role: request.role };
     case "feature.grant": case "feature.revoke": return { feature: request.feature };
+    case "friend.add": case "friend.remove": case "relationship.remove": case "block.remove": return { other_id: request.otherId };
+    case "post.delete": return { post_id: request.postId };
+    case "comment.delete": return { comment_id: request.commentId };
+    case "moment.delete": return { moment_id: request.momentId };
     case "content.purge_public": return { days: request.days };
     case "notify.send": return { title: request.title, body: request.body };
     default: return {};
@@ -213,6 +312,21 @@ export function actionArgs(request: AccountAction): Record<string, unknown> {
 }
 
 export type PublicKind = "message" | "wish";
+
+export interface AdminFeedPost {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar: string | null;
+  body: string;
+  hasPhoto: boolean;
+  musicTitle: string | null;
+  reactions: number;
+  comments: number;
+  reports: number;
+  pinnedEveryone: boolean;
+  createdAt: string;
+}
 
 /** A line written where everyone reads: Kênh chung, or the wishing tree. */
 export interface PublicItem {
@@ -239,6 +353,67 @@ export interface Mute {
   createdAt: string;
 }
 
+export type FeedbackState = "unread" | "read" | "all";
+
+export interface FeedbackItem {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderUsername: string | null;
+  senderAvatar: string | null;
+  message: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export type GroupFilter = "active" | "empty" | "archived" | "all";
+
+export interface AdminGroup {
+  id: string;
+  name: string;
+  description: string | null;
+  avatarUrl: string | null;
+  ownerId: string;
+  ownerName: string;
+  memberCount: number;
+  messageCount: number;
+  momentCount: number;
+  activeDays: number;
+  badgeTier: string;
+  archivedAt: string | null;
+  createdAt: string;
+}
+
+export type PinKind = "feed_post" | "channel_message";
+
+export interface AdminPin {
+  kind: PinKind;
+  id: string;
+  conversationId: string | null;
+  authorId: string;
+  authorName: string;
+  excerpt: string;
+  pinnedByName: string | null;
+  pinnedAt: string;
+}
+
+export type BannerTone = "info" | "warn" | "promo";
+export type PublicChatMode = "open" | "username_only" | "locked";
+export type SlowSeconds = 0 | 10 | 30 | 60;
+
+export interface RuntimeConfig {
+  bannerEnabled: boolean;
+  bannerTone: BannerTone;
+  bannerTitle: string;
+  bannerBody: string;
+  bannerPath: string;
+  publicChatMode: PublicChatMode;
+  publicChatSlowSeconds: SlowSeconds;
+  publicWelcomeEnabled: boolean;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+
 export interface PushCounts { delivered: number; failed: number; canceled: number; waiting: number }
 
 export interface PushStats {
@@ -255,7 +430,7 @@ export interface PushStats {
   services: [service: string, devices: number][];
 }
 
-export type Audience = "all" | "active14" | "active30";
+export type Audience = "all" | "active14" | "active30" | "no_username" | "no_push" | "no_friends";
 
 export interface Broadcast {
   id: string;
@@ -337,13 +512,26 @@ export interface AdminRepository {
   members(query: string, filter: MemberFilter, sort: MemberSort, limit: number): Promise<MemberPage>;
   member(id: string): Promise<MemberDetail>;
   act(userId: string, request: AccountAction, reason: string): Promise<Record<string, unknown>>;
+  bulkAct(userIds: string[], request: BulkActionRequest, reason: string): Promise<number>;
   /** Deletes the account for good (the Edge Function admin-delete-account). */
   deleteAccount(userId: string, confirm: string, reason: string): Promise<void>;
   recent(kind: PublicKind, before?: string): Promise<PublicItem[]>;
-  remove(kind: PublicKind, id: string, reason: string): Promise<void>;
+  recentFeedPosts(before?: string): Promise<AdminFeedPost[]>;
+  remove(kind: ReportKind, id: string, reason: string): Promise<void>;
+  pinContent(kind: PinKind, id: string, pinned: boolean, reason: string): Promise<void>;
+  postPublicMessage(body: string, pin: boolean, reason: string): Promise<string>;
   mutes(): Promise<Mute[]>;
   /** 0 minutes lifts the mute. */
   mute(userId: string, minutes: number, reason: string): Promise<void>;
+  feedback(state: FeedbackState): Promise<FeedbackItem[]>;
+  markFeedback(ids: string[], read: boolean): Promise<number>;
+  replyFeedback(id: string, reply: string): Promise<void>;
+  groups(query: string, filter: GroupFilter): Promise<AdminGroup[]>;
+  archiveGroup(id: string, archive: boolean, reason: string): Promise<void>;
+  pins(): Promise<AdminPin[]>;
+  unpin(kind: PinKind, id: string, reason: string): Promise<void>;
+  runtimeConfig(): Promise<RuntimeConfig>;
+  updateRuntimeConfig(patch: Partial<Omit<RuntimeConfig, "updatedAt" | "updatedByName">>, reason: string): Promise<RuntimeConfig>;
   push(): Promise<PushStats>;
   broadcasts(): Promise<Broadcast[]>;
   /** Returns how many people were told. */
@@ -432,6 +620,6 @@ export function toCsv(rows: readonly (readonly (string | number | null | undefin
   return rows.map(row => row.map(cell).join(",")).join("\r\n");
 }
 
-/** The pages of the admin area, in the order of its tabs. */
-export const adminTabs = ["", "analytics", "members", "moderation", "push", "challenge", "system", "log"] as const;
+/** The pages of the admin area, in the order of its sidebar. */
+export const adminTabs = ["", "analytics", "members", "moderation", "feedback", "community", "push", "challenge", "controls", "system", "log"] as const;
 export type AdminTab = typeof adminTabs[number];

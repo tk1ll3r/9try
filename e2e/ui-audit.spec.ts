@@ -84,8 +84,26 @@ async function checkVisibleControls(page: import("@playwright/test").Page, path:
   ];
 }
 
-/** The sections of the CryptoTrust console (src/modules/crypto/presentation/sections/index.ts). */
-const cryptoRoutes = ["/crypto", ...["requests", "shield", "telemetry", "detections", "accounts", "guard", "keys", "access", "audit", "experiments", "results", "datasets", "evidence", "evidence?tab=files", "evidence?tab=record"].map(id => `/crypto/${id}`)];
+/** The 7 unified workspaces and core tabs of the CryptoTrust console (src/modules/crypto/presentation/sections/index.ts). */
+const cryptoRoutes = [
+  "/crypto",
+  ...[
+    "requests",
+    "requests?tab=ddos",
+    "detections",
+    "detections?tab=guard",
+    "telemetry",
+    "keys",
+    "keys?tab=sessions",
+    "audit",
+    "verify",
+    "verify?tab=matrix",
+    "verify?tab=benchmarks",
+    "verify?tab=files",
+    "verify?tab=record",
+    "verify?tab=datasets",
+  ].map(id => `/crypto/${id}`),
+];
 
 test("every registered screen fits a touch phone and keeps its visible controls finger-sized", async ({ browser }, testInfo) => {
   test.setTimeout(400_000);

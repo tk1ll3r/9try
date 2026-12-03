@@ -1,24 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { t } from "../../../../kernel/i18n";
 import { Button } from "../../../../kernel/ui/Button";
 import { useConfirm } from "../../../../kernel/ui/Confirm";
+import type { AdminSession, CryptoConsoleApi } from "../../domain/CryptoGateway";
 import { SectionGlyph } from "../CryptoGlyphs";
 import { Badge, Cell, LabModule, Loading, Metric, Mono, QueryError, Row, Table, When, errorText, key, short, toneFor } from "../ui";
-import type { AdminSession, CryptoConsoleApi } from "../../domain/CryptoGateway";
 
 function SessionTable({ sessions, current, busy, onRevoke, empty }: { sessions: AdminSession[]; current?: string; busy: boolean; onRevoke: (id: string) => void; empty: string }) {
   return (
-    <Table columns={["Session", "DPoP key", "Created", "Last seen", "Expires", "State", ""]} empty={!sessions.length} emptyText={empty}>
+    <Table columns={[t("Phiên"), t("Khóa DPoP (jkt)"), t("Tạo lúc"), t("Hoạt động cuối"), t("Hết hạn"), t("Trạng thái"), ""]} empty={!sessions.length} emptyText={empty}>
       {sessions.map(session => {
         const state = session.revoked_at ? "revoked" : new Date(session.expires_at).getTime() <= Date.now() ? "expired" : "active";
         return (
           <Row key={session.id}>
-            <Cell><Mono>{short(session.id, 12)}</Mono>{current === session.id && <span className="ml-2"><Badge tone="violet">this console</Badge></span>}</Cell>
+            <Cell><Mono>{short(session.id, 12)}</Mono>{current === session.id && <span className="ml-2"><Badge tone="violet">{t("phiên hiện tại")}</Badge></span>}</Cell>
             <Cell><Mono>{short(session.jkt, 12)}</Mono></Cell>
             <Cell><When value={session.created_at} /></Cell>
             <Cell><When value={session.last_seen_at} /></Cell>
             <Cell><When value={session.revoked_at ?? session.expires_at} /></Cell>
             <Cell><Badge tone={toneFor(state)}>{state}</Badge></Cell>
-            <Cell>{state === "active" && <Button className="min-h-11 border-2 border-[var(--border)] px-2 py-1 text-xs" variant="ghost" disabled={busy} onClick={() => onRevoke(session.id)}>Revoke</Button>}</Cell>
+            <Cell>{state === "active" && <Button className="min-h-11 px-2.5 py-1 text-xs" variant="ghost" disabled={busy} onClick={() => onRevoke(session.id)}>{t("Hủy phiên")}</Button>}</Cell>
           </Row>
         );
       })}
@@ -56,9 +57,9 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
 
   async function askRevoke(id: string) {
     const yes = await confirm({
-      title: "Revoke this admin session?",
-      body: "The old token will fail on its next database RPC. If it is this console, the page will need to mint a new token.",
-      action: "Revoke",
+      title: t("Hủy phiên quản trị DPoP này?"),
+      body: t("Token của phiên này sẽ bị từ chối ở ngay lần gọi DB kế tiếp. Nếu hủy phiên hiện tại, trình duyệt sẽ cấp lại phiên mới."),
+      action: t("Hủy phiên"),
       danger: true,
     });
     if (yes) revoke.mutate(id);
@@ -66,9 +67,9 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
 
   async function askOthers() {
     const yes = await confirm({
-      title: "End every other admin session?",
-      body: "Every session of your account except this console is revoked: their tokens fail on the next request. Use it when a device may be lost or compromised.",
-      action: "End other sessions",
+      title: t("Hủy toàn bộ phiên quản trị khác?"),
+      body: t("Mọi phiên khác của tài khoản bạn (trừ trình duyệt đang mở) sẽ bị chấm dứt tức thời. Dùng ngay khi nghi mất thiết bị."),
+      action: t("Hủy tất cả phiên khác"),
       danger: true,
     });
     if (yes) others.mutate();
@@ -80,69 +81,75 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
   const attestation = overview.data?.attestation;
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Admin role" value={data.policy.admin_role} hint={`Scopes: ${data.policy.scopes.join(", ")}`} />
-        <Metric label="Token TTL" value={`${data.policy.token_ttl_seconds}s`} hint="Short-lived and DPoP-bound" />
-        <Metric label="Session TTL" value={`${data.policy.session_ttl_seconds}s`} hint="Checked on every RPC" />
-        <Metric label="DPoP" value={data.policy.dpop_required ? "Required" : "Off"} hint="No bearer-only replay" />
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label={t("Vai trò SOC")} value={data.policy.admin_role} hint={`Scopes: ${data.policy.scopes.join(", ")}`} />
+        <Metric label="Token TTL" value={`${data.policy.token_ttl_seconds}s`} hint={t("Ngắn hạn & gắn khóa DPoP")} />
+        <Metric label="Session TTL" value={`${data.policy.session_ttl_seconds}s`} hint={t("Kiểm tra trên mọi RPC")} />
+        <Metric label="RFC 9449 DPoP" value={data.policy.dpop_required ? t("Bắt buộc") : t("Tắt")} hint={t("Chống phát lại Bearer")} />
       </div>
 
       <LabModule
-        code="MOD-ACCESS-1"
-        title="Roles & Active DPoP Sessions"
-        subtitle="Server-granted administrative roles and live P-256 sender-constrained browser sessions."
+        code="DPOP · SESSIONS"
+        title={t("Vai trò bảo mật & Phiên DPoP đang hoạt động")}
+        subtitle={t("Phiên quản trị gắn cặp khóa P-256 không thể trích xuất tại trình duyệt — có thể thu hồi tức thời từng phiên.")}
         icon={<SectionGlyph id="access" size={20} />}
-        badge={<Badge tone="green">{live.length} active</Badge>}
-        action={<Button variant="ghost" className="min-h-11 border-2 border-red-500/40 px-3 text-xs text-red-700 dark:text-red-300" disabled={!activeOthers || others.isPending} onClick={() => void askOthers()}>End {activeOthers || "no"} other session{activeOthers === 1 ? "" : "s"}</Button>}
+        badge={<Badge tone="green">{t("{0} đang mở", live.length)}</Badge>}
+        action={
+          <Button variant="danger" className="min-h-11 px-3 text-xs" disabled={!activeOthers || others.isPending} onClick={() => void askOthers()}>
+            {t("Hủy {0} phiên khác", activeOthers)}
+          </Button>
+        }
         defaultOpen={true}
       >
         <div className="space-y-4">
-          <Table columns={["Role", "Scope", "Granted", "Revoked"]} empty={!data.roles.length}>
+          <Table columns={[t("Vai trò"), t("Phạm vi"), t("Cấp lúc"), t("Trạng thái")]} empty={!data.roles.length}>
             {data.roles.map(role => (
               <Row key={`${role.role}-${role.granted_at}`}>
                 <Cell><Badge tone={toneFor(role.role)}>{role.role}</Badge></Cell>
                 <Cell><Mono>{role.scope}</Mono></Cell>
                 <Cell><When value={role.granted_at} /></Cell>
-                <Cell>{role.revoked_at ? <Badge tone="red">revoked</Badge> : <Badge tone="green">active</Badge>}</Cell>
+                <Cell>{role.revoked_at ? <Badge tone="red">{t("đã thu hồi")}</Badge> : <Badge tone="green">{t("đang hiệu lực")}</Badge>}</Cell>
               </Row>
             ))}
           </Table>
 
-          {(revoke.error || others.error) ? <p role="alert" className="text-xs text-red-600 dark:text-red-300">{errorText(revoke.error ?? others.error)}</p> : null}
-          {others.data && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{others.data.revoked} session{others.data.revoked === 1 ? "" : "s"} ended.</p>}
-          <SessionTable sessions={live} current={me.data?.session_id} busy={revoke.isPending} onRevoke={id => void askRevoke(id)} empty="No live session." />
+          {(revoke.error || others.error) ? <p role="alert" className="text-xs text-[var(--ops-danger)]">{errorText(revoke.error ?? others.error)}</p> : null}
+          {others.data && <p role="status" className="text-xs font-semibold text-[var(--ops-ok)]">{t("Đã hủy {0} phiên khác.", others.data.revoked)}</p>}
+          <SessionTable sessions={live} current={me.data?.session_id} busy={revoke.isPending} onRevoke={id => void askRevoke(id)} empty={t("Chưa có phiên nào đang mở.")} />
         </div>
       </LabModule>
 
       <LabModule
-        code="MOD-ACCESS-2"
-        title="Gateway attestation"
-        subtitle="HMAC-SHA256 Edge-to-Postgres RPC attestation (X-Crypto-Gateway · T9-SR-15)."
+        code="EDGE · HMAC"
+        title={t("Xác thực Gateway → PostgreSQL (DB Attestation)")}
+        subtitle={t("Chữ ký HMAC-SHA256 kèm dấu thời gian 60 giây trên từng lời gọi RPC (X-Crypto-Gateway · SR-15).")}
         icon={<SectionGlyph id="keys" size={20} />}
         badge={<Badge tone={attestation === "enforced" ? "green" : attestation === "off" ? "amber" : "slate"}>{attestation ?? "…"}</Badge>}
         defaultOpen={true}
       >
-        <p className="text-xs leading-5 text-[var(--muted)]">{attestation === "enforced"
-          ? "The database refuses every crypto function call that does not carry a fresh gateway attestation: an HMAC over the account, the function and the time, good for sixty seconds. A stolen sign-in token and session id are not enough on their own."
-          : "Off: the database checks the admin role and the session, but not that the call came through the gateway. Someone holding an admin's sign-in token and a session id could call the evidence functions directly, without DPoP, the guard or the policy."}</p>
+        <p className="text-xs leading-5 text-[var(--ops-muted)]">
+          {attestation === "enforced"
+            ? t("PostgreSQL từ chối mọi lời gọi hàm bảo mật không kèm chứng thực HMAC hợp lệ từ Cloudflare Worker Gateway (hạn 60 giây). Kẻ tấn công dù đánh cắp được JWT đăng nhập vẫn không thể gọi thẳng DB né Gateway.")
+            : t("Chế độ bắt buộc HMAC đang tắt: DB vẫn kiểm tra vai trò admin và phiên DPoP, nhưng chưa chặn lời gọi đi thẳng vào RPC né Gateway.")}
+        </p>
         {attestation !== "enforced" && (
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-5">
-            <li>Give the Worker a random secret of 32+ characters: <Mono>npx wrangler secret put CRYPTO_DB_GATEWAY_SECRET</Mono>, then deploy.</li>
-            <li>Give the database the same value, as the service role (SQL editor): <Mono>select public.crypto_set_gateway_secret('…');</Mono></li>
-            <li>Reload this page: this card turns green. To turn it off: <Mono>select public.crypto_set_gateway_secret(null);</Mono></li>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-5 text-[var(--ops-muted)]">
+            <li>{t("Đặt secret ngẫu nhiên ≥ 32 ký tự trên Worker:")} <Mono>npx wrangler secret put CRYPTO_DB_GATEWAY_SECRET</Mono></li>
+            <li>{t("Đồng bộ cùng giá trị vào PostgreSQL:")} <Mono>select public.crypto_set_gateway_secret('…');</Mono></li>
+            <li>{t("Tải lại trang này để xác nhận trạng thái chuyển xanh (enforced).")}</li>
           </ol>
         )}
-        <p className="mt-3 text-xs text-[var(--muted)]">Every chained event also carries the gateway request id it was written under; rule H10 compares the two logs.</p>
+        <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Mọi sự kiện trong chuỗi Audit đều gắn kèm request_id từ Gateway; quy tắc H10 tự động đối chiếu để bắt các lượt ghi thẳng DB né Gateway.")}</p>
       </LabModule>
 
       {ended.length > 0 && (
         <LabModule
-          code="MOD-ACCESS-ENDED"
-          title="Ended sessions"
-          subtitle={`${ended.length} expired or revoked administrative session${ended.length === 1 ? "" : "s"}.`}
+          code="DPOP · HISTORY"
+          title={t("Phiên đã kết thúc / bị hủy")}
+          subtitle={t("{0} phiên quản trị trước đó.", ended.length)}
           icon={<SectionGlyph id="accounts" size={20} />}
-          badge={<Badge>{ended.length} ended</Badge>}
+          badge={<Badge>{ended.length}</Badge>}
           defaultOpen={false}
         >
           <SessionTable sessions={ended} current={me.data?.session_id} busy onRevoke={() => undefined} empty="" />
@@ -150,14 +157,14 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
       )}
 
       <LabModule
-        code="MOD-ACCESS-EVENTS"
-        title="Access events"
-        subtitle={`Latest ${Math.min(data.events.length, 20)} of ${data.events.length} session issuance and authorization events.`}
+        code="DPOP · EVENTS"
+        title={t("Sự kiện cấp phiên & phân quyền")}
+        subtitle={t("{0} sự kiện mới nhất.", Math.min(data.events.length, 20))}
         icon={<SectionGlyph id="telemetry" size={20} />}
-        badge={<Badge>{Math.min(data.events.length, 20)} shown</Badge>}
+        badge={<Badge>{Math.min(data.events.length, 20)}</Badge>}
         defaultOpen={false}
       >
-        <Table columns={["Time", "Type", "Route", "Decision", "Reason"]} empty={!data.events.length} scroll>
+        <Table columns={[t("Thời điểm"), t("Loại sự kiện"), t("Tuyến"), t("Quyết định"), t("Lý do")]} empty={!data.events.length} scroll>
           {data.events.slice(0, 20).map(event => (
             <Row key={event.id}>
               <Cell><When value={event.event_time} /></Cell>

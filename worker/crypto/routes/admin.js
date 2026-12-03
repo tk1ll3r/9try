@@ -50,21 +50,33 @@ function telemetryOrFail(result) {
   return result;
 }
 
+const EVENT_TYPE_RE = /^[a-z][a-z0-9._-]{1,80}$/;
+
+function finiteParam(value, fallback, { min = -Infinity, max = Infinity } = {}) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) throw new HttpError(400, "invalid_query_parameter");
+  return Math.min(Math.max(parsed, min), max);
+}
+
 async function mintAdminToken(call) {
   const { env, exec, supabaseToken, subject, proof, event } = call;
   const requestId = event.request_id;
-  const roles = await rpc(env, supabaseToken, "my_admin_roles", {}, { requestId });
-  if (!Array.isArray(roles) || !roles.some(item => item.role === "crypto_admin")) {
-    throw new HttpError(403, "admin_role_required", "This account is not a CryptoTrust admin.", { reason: "non_admin_token_request" });
+  const roles = await rpc(env, supabaseToken, "my_gateway_roles", {}, { requestId, subject });
+  const names = Array.isArray(roles) ? [...new Set(roles.map(item => item?.role).filter(Boolean))] : [];
+  const hasCrypto = names.includes("crypto_admin");
+  const hasAppAdmin = names.includes("app_admin");
+  if (!hasCrypto && !hasAppAdmin) {
+    throw new HttpError(403, "admin_role_required", "This account is not an authorized gateway admin.", { reason: "non_admin_token_request" });
   }
   const sessionId = crypto.randomUUID();
   await rpc(env, supabaseToken, "crypto_register_session", {
     p_session_id: sessionId,
     p_jkt: proof.jkt,
     p_expires_at: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000).toISOString(),
-  }, { requestId });
-  const names = roles.map(item => item.role);
-  const token = await signToken(env, "admin", { sub: subject, sid: sessionId, jkt: proof.jkt, roles: names, scope: "crypto" });
+  }, { requestId, subject });
+  const scope = hasCrypto ? "crypto" : "app_admin";
+  const token = await signToken(env, "admin", { sub: subject, sid: sessionId, jkt: proof.jkt, roles: names, scope });
   event.session_id = sessionId;
   event.token_kid = await activeKid(env);
   exec.waitUntil(rpc(env, supabaseToken, "crypto_log_event", {
@@ -72,8 +84,8 @@ async function mintAdminToken(call) {
     p_event_type: "token_issued",
     p_metadata: { jkt: proof.jkt, roles: names, kid: event.token_kid },
     p_scope: "read",
-  }, { requestId }).catch(() => undefined));
-  return { token, token_type: "DPoP", expires_in: TOKEN_TTL_SECONDS, session_id: sessionId, scope: "crypto", roles: names };
+  }, { requestId, sessionId, subject }).catch(() => undefined));
+  return { token, token_type: "DPoP", expires_in: TOKEN_TTL_SECONDS, session_id: sessionId, scope, roles: names };
 }
 
 export const adminRoutes = [
@@ -84,7 +96,11 @@ export const adminRoutes = [
   route("GET", "/crypto/api/me", {
     ...read,
     handler: async call => ({
-      roles: await rpc(call.env, call.supabaseToken, "my_admin_roles", {}, { requestId: call.event.request_id }),
+      roles: await rpc(call.env, call.supabaseToken, "my_admin_roles", {}, {
+        requestId: call.event.request_id,
+        sessionId: call.sessionId,
+        subject: call.subject,
+      }),
       session_id: call.sessionId,
       expires_at: call.claims.exp,
       scope: call.claims.scope,
@@ -110,22 +126,25 @@ export const adminRoutes = [
     handler: call => {
       const status = call.url.searchParams.get("status");
       const limit = call.url.searchParams.get("limit");
-      return db(call, "crypto_detections", { ...(status ? { p_status: status } : {}), ...(limit ? { p_limit: Number(limit) } : {}) });
+      return db(call, "crypto_detections", { ...(status ? { p_status: status } : {}), ...(limit ? { p_limit: finiteParam(limit, 100, { min: 1, max: 500 }) } : {}) });
     },
   }),
 
   route("GET", "/crypto/api/edge-telemetry", {
     ...read,
-    handler: async call => telemetryOrFail(await query(call.env, "/stats", {
-      from: Number(call.url.searchParams.get("from") ?? Date.now() - 7 * 86400_000),
-      to: Number(call.url.searchParams.get("to") ?? Date.now()),
-    })),
+    handler: async call => {
+      const now = Date.now();
+      const from = finiteParam(call.url.searchParams.get("from"), now - 7 * 86400_000, { min: 0 });
+      const to = finiteParam(call.url.searchParams.get("to"), now, { min: 0 });
+      if (to < from) throw new HttpError(400, "invalid_time_window");
+      return telemetryOrFail(await query(call.env, "/stats", { from, to }));
+    },
   }),
 
   route("GET", "/crypto/api/edge-events", {
     ...read,
     handler: async call => telemetryOrFail(await query(call.env, "/recent", {
-      limit: Number(call.url.searchParams.get("limit") ?? 100),
+      limit: finiteParam(call.url.searchParams.get("limit"), 100, { min: 1, max: 500 }),
       request_id: call.url.searchParams.get("request_id"),
       plane: call.url.searchParams.get("plane"),
       decision: call.url.searchParams.get("decision"),
@@ -150,7 +169,11 @@ export const adminRoutes = [
     handler: async call => {
       const body = await jsonBody(call);
       if (!body.session_id) throw new HttpError(400, "session_id_required");
-      const result = await rpc(call.env, call.supabaseToken, "crypto_revoke_session", { p_session_id: body.session_id, p_actor_session_id: call.sessionId }, { requestId: call.event.request_id });
+      const result = await rpc(call.env, call.supabaseToken, "crypto_revoke_session", { p_session_id: body.session_id, p_actor_session_id: call.sessionId }, {
+        requestId: call.event.request_id,
+        sessionId: call.sessionId,
+        subject: call.subject,
+      });
       return { ok: true, session_id: body.session_id, result };
     },
   }),
@@ -166,12 +189,14 @@ export const adminRoutes = [
   }),
 
   route("POST", "/crypto/api/log", {
-    ...read,
+    ...operate,
     handler: async call => {
       const body = await jsonBody(call);
-      if (!body.event_type || typeof body.event_type !== "string") throw new HttpError(400, "event_type_required");
+      if (!body.event_type || typeof body.event_type !== "string" || !EVENT_TYPE_RE.test(body.event_type)) {
+        throw new HttpError(400, "event_type_invalid", "event_type must match ^[a-z][a-z0-9._-]{1,80}$.");
+      }
       const scope = body.scope === "operate" || body.scope === "audit" ? body.scope : "read";
-      const result = await db(call, "crypto_log_event", { p_event_type: body.event_type.slice(0, 100), p_metadata: body.metadata ?? {}, p_scope: scope });
+      const result = await db(call, "crypto_log_event", { p_event_type: body.event_type, p_metadata: body.metadata ?? {}, p_scope: scope });
       return { ok: true, event_id: result };
     },
   }),

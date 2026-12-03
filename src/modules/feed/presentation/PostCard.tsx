@@ -1,7 +1,6 @@
-import { Flag, Megaphone, MessageCircle, Pencil, Pin, Repeat2, Send, Trash2 } from "lucide-react";
+import { Flag, MessageCircle, Pencil, Pin, Repeat2, Send, Trash2 } from "lucide-react";
 import { lazy, memo, Suspense, useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
-import { useFeatures } from "../../../kernel/features";
 import { locale, t } from "../../../kernel/i18n";
 import { reactionSummary, type Reaction } from "../../../kernel/reactions";
 import { useUserId } from "../../../kernel/session";
@@ -61,8 +60,6 @@ interface Props {
  * taps on the photo give a heart; one tap opens it full screen.
  */
 export const PostCard = memo(function PostCard({ post, face, photoAddress, fresh = false, commentsOpen = false, onReact, onRemove, onEdit, onRepost, onPin }: Props) {
-  // An app admin takes down any post and pins one for everyone.
-  const admin = useFeatures().has("app_admin");
   const confirm = useConfirm();
   const me = useUserId();
   const [open, setOpen] = useState(commentsOpen);
@@ -102,9 +99,7 @@ export const PostCard = memo(function PostCard({ post, face, photoAddress, fresh
     tapTimer.current = window.setTimeout(() => { tapTimer.current = undefined; if (photoSource) setViewing(true); }, 240);
   };
   const remove = async () => {
-    if (await (post.mine
-      ? confirm({ title: t("Xóa bài viết?"), body: t("Bài viết, ảnh và bình luận của nó biến mất với mọi người. Việc này không hoàn tác được."), action: t("Xóa bài viết") })
-      : confirm({ title: t("Gỡ bài của {0}?", post.authorName), body: t("Bài viết biến mất với mọi người, và {0} được báo là admin đã gỡ nó.", post.authorName), action: t("Gỡ bài viết") }))) void onRemove(post).catch(() => undefined);
+    if (await confirm({ title: t("Xóa bài viết?"), body: t("Bài viết, ảnh và bình luận của nó biến mất với mọi người. Việc này không hoàn tác được."), action: t("Xóa bài viết") })) void onRemove(post).catch(() => undefined);
   };
 
   const canEmpty = !!post.photo || !!post.music;
@@ -129,9 +124,8 @@ export const PostCard = memo(function PostCard({ post, face, photoAddress, fresh
       {!post.pending && <MoreMenu label={t("Thao tác với bài viết")}>
         {post.mine && <button type="button" onClick={() => { setEditProblem(""); setDraft(post.body); }}><Pencil size={16} aria-hidden="true" /> {t("Sửa bài viết")}</button>}
         {onPin && <button type="button" onClick={() => onPin(post, false, !post.pin?.me)}><Pin size={16} aria-hidden="true" /> {post.pin?.me ? t("Bỏ ghim của tôi") : t("Ghim lên đầu bảng tin của tôi")}</button>}
-        {onPin && admin && <button type="button" onClick={() => onPin(post, true, !post.pin?.everyone)}><Megaphone size={16} aria-hidden="true" /> {post.pin?.everyone ? t("Bỏ ghim cho mọi người") : t("Ghim cho mọi người")}</button>}
         {!post.mine && <button type="button" onClick={() => setReporting(true)}><Flag size={16} aria-hidden="true" /> {t("Báo cáo bài viết")}</button>}
-        {(post.mine || admin) && <button type="button" className="text-[var(--danger)]" onClick={() => void remove()}><Trash2 size={16} aria-hidden="true" /> {post.mine ? t("Xóa bài viết") : t("Gỡ bài viết")}</button>}
+        {post.mine && <button type="button" className="text-[var(--danger)]" onClick={() => void remove()}><Trash2 size={16} aria-hidden="true" /> {t("Xóa bài viết")}</button>}
       </MoreMenu>}
       {reporting && <Suspense fallback={null}><ReportDialog kind="feed_post" id={post.id} onClose={() => setReporting(false)} /></Suspense>}
     </header>;

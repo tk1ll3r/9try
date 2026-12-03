@@ -84,6 +84,8 @@ export interface TournamentGameState {
 export interface TournamentRepository {
   state(): Promise<TournamentResult[]>;
   gameState(): Promise<TournamentGameState>;
+  /** Attested admin game state (includes treasury balance, liability, and pending top-up requests via CryptoTrust). */
+  adminGameState(): Promise<TournamentGameState>;
   setResult(matchId: string, score: string, winner: "a" | "b" | null, invalidatedMatchIds: string[]): Promise<void>;
   vote(matchId: string, pick: "a" | "b"): Promise<void>;
   /** The contents, their pools and matches, from the database. */

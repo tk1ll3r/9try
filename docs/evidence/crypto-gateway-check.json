@@ -1,11 +1,11 @@
 {
-  "run_id": "bb421ab5-3dff-4564-b224-b89e8f2ad1bc",
+  "run_id": "195a208b-a248-4bc9-bb68-e8e9cc58123d",
   "suite": "crypto-gateway-check",
-  "commit": "d358a5f",
+  "commit": "6b160ba",
   "worker_url": "http://127.0.0.1:8787",
   "supabase_url": "http://127.0.0.1:54321",
-  "started_at": "2026-11-18T04:19:36.209Z",
-  "finished_at": "2026-11-18T04:19:36.209Z",
+  "started_at": "2026-12-03T03:14:52.153Z",
+  "finished_at": "2026-12-03T03:14:52.154Z",
   "summary": {
     "passed": 35,
     "failed": 0,
@@ -20,7 +20,7 @@
       "observed": "200 DPoP",
       "passed": true,
       "evidence": {
-        "session_id": "32fe22f9-6c5d-4fc0-8c39-2c1a354c737f"
+        "session_id": "7b2e3f49-df5d-4c99-b5a7-c7783feb6c00"
       }
     },
     {
@@ -31,8 +31,8 @@
       "observed": "300 seconds",
       "passed": true,
       "evidence": {
-        "exp": 1794975870,
-        "iat": 1794975570
+        "exp": 1796267986,
+        "iat": 1796267686
       }
     },
     {
@@ -44,9 +44,9 @@
       "passed": true,
       "evidence": {
         "chain": {
-          "head_hash": "455398edb360a54a1cdcbad2f2de49be818d01511230ddcb0b34bae7f560271f",
-          "updated_at": "2026-11-18T04:19:30.19024+00:00",
-          "head_event_id": 440
+          "head_hash": "68362bcc2bd70a62ad277c7e6460cc6c625ed91850121ab40cb7ad38bd8adbac",
+          "updated_at": "2026-12-03T03:14:46.57735+00:00",
+          "head_event_id": 761
         }
       }
     },
@@ -61,7 +61,7 @@
         "error": "dpop_replayed",
         "reason": null,
         "message": "dpop_replayed",
-        "request_id": "be53b8a9-6d6a-440c-ae8b-a42b9e40e966"
+        "request_id": "c13539ec-740a-4c33-995c-a2efc3e4f55e"
       }
     },
     {
@@ -75,7 +75,7 @@
         "error": "dpop_key_mismatch",
         "reason": null,
         "message": "dpop_key_mismatch",
-        "request_id": "43de7b6d-774d-4854-a927-271363b88053"
+        "request_id": "b66419ed-0d35-42d9-95b0-4c4906b89616"
       }
     },
     {
@@ -89,7 +89,7 @@
         "error": "dpop_required",
         "reason": null,
         "message": "dpop_required",
-        "request_id": "ef1df3eb-0b86-45f9-bd50-8eb6253b5136"
+        "request_id": "8b1993c9-bdb1-4a7a-9be2-50a439e618d1"
       }
     },
     {
@@ -102,8 +102,8 @@
       "evidence": {
         "error": "admin_role_required",
         "reason": "non_admin_token_request",
-        "message": "This account is not a CryptoTrust admin.",
-        "request_id": "6c64aecb-5327-4479-b7fe-b67a75caccca"
+        "message": "This account is not an authorized gateway admin.",
+        "request_id": "fb191269-b589-4b6d-8a68-c3e558767a47"
       }
     },
     {
@@ -111,7 +111,7 @@
       "requirement": "SR-08",
       "scenario": "The token endpoint is burst beyond ten requests per minute",
       "expected": "at least one 429",
-      "observed": "200,200,200,200,200,200,429,429,429,429,429,429",
+      "observed": "200,200,200,200,200,200,200,429,429,429,429,429",
       "passed": true,
       "evidence": {
         "statuses": [
@@ -121,7 +121,7 @@
           200,
           200,
           200,
-          429,
+          200,
           429,
           429,
           429,
@@ -140,14 +140,14 @@
       "evidence": {
         "revoke": {
           "ok": true,
-          "session_id": "32fe22f9-6c5d-4fc0-8c39-2c1a354c737f",
+          "session_id": "7b2e3f49-df5d-4c99-b5a7-c7783feb6c00",
           "result": null
         },
         "after": {
           "error": "not_authorized",
           "reason": "session_ended",
           "message": "session expired",
-          "request_id": "4bdfec3d-6c83-481f-bbbb-2dee269201de"
+          "request_id": "9f6bb699-8ae9-4693-a810-20d1606d8ffd"
         }
       }
     },
@@ -162,7 +162,7 @@
         "error": "crypto_route_not_found",
         "reason": null,
         "message": "crypto_route_not_found",
-        "request_id": "7ef3255e-6450-463d-879a-bb37c0852883"
+        "request_id": "a12e75cb-17a1-4479-a8bc-8547aca196c9"
       }
     },
     {
@@ -174,11 +174,11 @@
       "passed": true,
       "evidence": {
         "ok": true,
-        "checked": 260,
-        "stored_head": "455398edb360a54a1cdcbad2f2de49be818d01511230ddcb0b34bae7f560271f",
-        "verified_at": "2026-11-18T04:19:30.387325+00:00",
-        "computed_head": "455398edb360a54a1cdcbad2f2de49be818d01511230ddcb0b34bae7f560271f",
-        "head_event_id": 440,
+        "checked": 351,
+        "stored_head": "68362bcc2bd70a62ad277c7e6460cc6c625ed91850121ab40cb7ad38bd8adbac",
+        "verified_at": "2026-12-03T03:14:46.758224+00:00",
+        "computed_head": "68362bcc2bd70a62ad277c7e6460cc6c625ed91850121ab40cb7ad38bd8adbac",
+        "head_event_id": 761,
         "first_bad_event_id": null
       }
     },
@@ -191,9 +191,9 @@
       "passed": true,
       "evidence": {
         "counts": {
-          "keys": 6,
-          "events": 260,
-          "batches": 5
+          "keys": 8,
+          "events": 351,
+          "batches": 8
         }
       }
     },
@@ -209,7 +209,7 @@
           {
             "step": "guard",
             "result": "pass",
-            "ms": 8
+            "ms": 2
           },
           {
             "step": "token",
@@ -219,12 +219,12 @@
           {
             "step": "proof",
             "result": "pass",
-            "ms": 8
+            "ms": 4
           },
           {
             "step": "quota",
             "result": "pass",
-            "ms": 6
+            "ms": 8
           },
           {
             "step": "policy",
@@ -275,7 +275,7 @@
         "error": "admin_token_required",
         "reason": null,
         "message": "admin_token_required",
-        "request_id": "530cedaf-19ea-41c7-af0e-ed4647d58c4e"
+        "request_id": "2920e9ee-0ead-43ea-8232-e29533da33ac"
       }
     },
     {
@@ -289,7 +289,7 @@
         "error": "admin_token_invalid",
         "reason": "algorithm_not_allowed",
         "message": "The access token was refused.",
-        "request_id": "83175deb-b271-40fd-bb34-eb04efba3d5f"
+        "request_id": "7647ef15-a532-49c5-b3ba-8d38d6451ac3"
       }
     },
     {
@@ -303,7 +303,7 @@
         "error": "admin_token_invalid",
         "reason": "algorithm_key_mismatch",
         "message": "The access token was refused.",
-        "request_id": "5a729167-0c5d-411d-9f22-f22d0405a7bb"
+        "request_id": "f078db53-cbaa-46b1-ae36-7ff58cd39dfe"
       }
     },
     {
@@ -317,7 +317,7 @@
         "error": "admin_token_invalid",
         "reason": "unknown_kid",
         "message": "The access token was refused.",
-        "request_id": "6e93fd34-17ec-4987-89ef-bfeb23a376dd"
+        "request_id": "8908d58f-b67a-4662-8281-27e933f34284"
       }
     },
     {
@@ -331,7 +331,7 @@
         "error": "admin_token_invalid",
         "reason": "bad_signature",
         "message": "The access token was refused.",
-        "request_id": "7e65f5bf-c10c-46dc-8995-bfbaa955ebab"
+        "request_id": "e0da0b67-5235-49ee-8b13-47ea8ee37e9b"
       }
     },
     {
@@ -346,18 +346,18 @@
           "error": "object_access_denied",
           "reason": "backend_not_owner_or_shared",
           "message": "The resource server refused this object.",
-          "request_id": "d1eb14c1-0e6c-4cd4-86e4-ae43b73bc691"
+          "request_id": "abfb80a6-3ea2-4afe-ae06-c677c3a4a1e6"
         },
         "trace": [
           {
             "step": "guard",
             "result": "pass",
-            "ms": 3
+            "ms": 2
           },
           {
             "step": "token",
             "result": "pass",
-            "ms": 1
+            "ms": 0
           },
           {
             "step": "proof",
@@ -367,7 +367,7 @@
           {
             "step": "quota",
             "result": "pass",
-            "ms": 3
+            "ms": 2
           },
           {
             "step": "policy",
@@ -395,13 +395,13 @@
           "error": "policy_denied",
           "reason": "not_owner_or_shared",
           "message": "The policy does not allow this request.",
-          "request_id": "cbe713f0-b4c0-444f-aeb8-5d66fdd1d2e5"
+          "request_id": "106dff55-af71-4e8d-a156-2774e9f07f65"
         },
         "trace": [
           {
             "step": "guard",
             "result": "pass",
-            "ms": 2
+            "ms": 1
           },
           {
             "step": "token",
@@ -411,12 +411,12 @@
           {
             "step": "proof",
             "result": "pass",
-            "ms": 9
+            "ms": 5
           },
           {
             "step": "quota",
             "result": "pass",
-            "ms": 4
+            "ms": 5
           },
           {
             "step": "policy",
@@ -427,7 +427,7 @@
           {
             "step": "backend",
             "result": "skip",
-            "ms": 1,
+            "ms": 0,
             "reason": "not_reached"
           }
         ]
@@ -444,7 +444,7 @@
         "error": "policy_denied",
         "reason": "zone_mismatch",
         "message": "The policy does not allow this request.",
-        "request_id": "8dfcb5c5-01a6-4a02-b5ce-6cdb4c6a9ce2"
+        "request_id": "a7473559-faf7-4d3f-bf54-b4299a48fe9f"
       }
     },
     {
@@ -468,11 +468,11 @@
       "passed": true,
       "evidence": {
         "block": {
-          "key": "sandbox:7751f4930866ea63",
+          "key": "sandbox:54471d4606afd01c",
           "reason": "auto_failed_checks",
-          "until": 1794975632,
+          "until": 1796267748,
           "level": 1,
-          "created": 1794975572,
+          "created": 1796267688,
           "by": "gateway",
           "refused": 14
         }
@@ -483,18 +483,18 @@
       "requirement": "T9-SR-08",
       "scenario": "The signing key is rotated to EdDSA",
       "expected": "200; the old token still verifies; both keys are published without private parts",
-      "observed": "200 kid=gw-eddsa-20261118041932; old token 200; published=gw-eddsa-20261118041932,gw-es256-20261118040530",
+      "observed": "200 kid=gw-eddsa-20261203031448; old token 200; published=gw-eddsa-20261203031448,gw-es256-20261203031355",
       "passed": true,
       "evidence": {
         "rotated": {
           "ok": true,
-          "kid": "gw-eddsa-20261118041932",
+          "kid": "gw-eddsa-20261203031448",
           "alg": "EdDSA",
-          "verify_until": 1794975932
+          "verify_until": 1796268048
         },
         "published": [
-          "gw-eddsa-20261118041932",
-          "gw-es256-20261118040530"
+          "gw-eddsa-20261203031448",
+          "gw-es256-20261203031355"
         ]
       }
     },
@@ -509,7 +509,7 @@
         "error": "block_self",
         "reason": null,
         "message": "This is the address this console uses; blocking it would lock you out.",
-        "request_id": "58e15d7a-27b2-455c-b833-c15c7efe9b44"
+        "request_id": "15f0f6f2-1baf-46e3-9a51-9c62b1719725"
       }
     },
     {
@@ -517,21 +517,22 @@
       "requirement": "T9-SR-16",
       "scenario": "One sweep over the gateway log after this run's misuse",
       "expected": "rules H1, H3, H4, H5, H11, H12, H13 match",
-      "observed": "200 matched=H1,H3,H4,H5,H11,H12,H13 inserted=4 edge=811",
+      "observed": "200 matched=H1,H2,H3,H4,H5,H11,H12,H13 inserted=4 edge=319",
       "passed": true,
       "evidence": {
         "sweep": {
-          "swept_at": "2026-11-18T04:19:35.301Z",
+          "swept_at": "2026-12-03T03:14:51.391Z",
           "edge_available": true,
           "scanned": {
-            "edge_events": 811,
+            "edge_events": 319,
             "edge_truncated": false,
-            "chain_events": 108,
+            "chain_events": 49,
             "window_seconds": 86400
           },
-          "found": 21,
+          "found": 17,
           "matched": [
             "H1",
+            "H2",
             "H3",
             "H4",
             "H5",
@@ -540,23 +541,23 @@
             "H13"
           ],
           "inserted": 4,
-          "updated": 4,
-          "skipped": 17,
+          "updated": 5,
+          "skipped": 13,
           "rules": [
-            "H1",
-            "H5",
+            "H2",
+            "H3",
             "H12",
             "H13"
           ],
           "ids": [
-            728,
-            734,
-            740,
-            746
+            1036,
+            1038,
+            1046,
+            1050
           ],
           "chain": {
             "ok": true,
-            "checked": 273,
+            "checked": 365,
             "first_bad_event_id": null
           },
           "sealed": 0
@@ -572,17 +573,18 @@
       "passed": true,
       "evidence": {
         "sweep": {
-          "swept_at": "2026-11-18T04:19:35.399Z",
+          "swept_at": "2026-12-03T03:14:51.456Z",
           "edge_available": true,
           "scanned": {
-            "edge_events": 812,
+            "edge_events": 320,
             "edge_truncated": false,
-            "chain_events": 109,
+            "chain_events": 50,
             "window_seconds": 86400
           },
-          "found": 21,
+          "found": 17,
           "matched": [
             "H1",
+            "H2",
             "H3",
             "H4",
             "H5",
@@ -592,12 +594,12 @@
           ],
           "inserted": 0,
           "updated": 0,
-          "skipped": 21,
+          "skipped": 17,
           "rules": [],
           "ids": [],
           "chain": {
             "ok": true,
-            "checked": 274,
+            "checked": 366,
             "first_bad_event_id": null
           },
           "sealed": 0
@@ -613,17 +615,17 @@
       "passed": true,
       "evidence": {
         "batch": {
-          "id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
+          "id": "6374c005-a022-4fdc-a1e3-9be6cacda18d",
           "kid": "audit-es256-20261118040411",
-          "count": 19,
-          "root_hash": "1bb8caa1d1aebac97385cbb73502af38cbb5d6f8cbaf7aab32f112d2c455c6ac",
-          "to_event_id": 454,
-          "from_event_id": 436
+          "count": 28,
+          "root_hash": "f8147b5ef0261a6ff1db7fce018cac8cb0b7582247ff8b3d95b2156c67cfa92a",
+          "to_event_id": 776,
+          "from_event_id": 749
         },
         "check": {
-          "batch_id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
-          "from_event_id": 436,
-          "to_event_id": 454,
+          "batch_id": "6374c005-a022-4fdc-a1e3-9be6cacda18d",
+          "from_event_id": 749,
+          "to_event_id": 776,
           "kid": "audit-es256-20261118040411",
           "ok": true,
           "checks": {
@@ -633,7 +635,7 @@
             "head": true
           },
           "problem": null,
-          "count": 19,
+          "count": 28,
           "detection_id": null
         }
       }
@@ -643,13 +645,13 @@
       "requirement": "T9-SR-14",
       "scenario": "One stored event hash in the batch is replaced, then restored",
       "expected": "verify fails on the Merkle root and raises H6; passes again once restored",
-      "observed": "tampered ok=false root=false detection=768; restored ok=true",
+      "observed": "tampered ok=false root=false detection=1068; restored ok=true",
       "passed": true,
       "evidence": {
         "tampered": {
-          "batch_id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
-          "from_event_id": 436,
-          "to_event_id": 454,
+          "batch_id": "6374c005-a022-4fdc-a1e3-9be6cacda18d",
+          "from_event_id": 749,
+          "to_event_id": 776,
           "kid": "audit-es256-20261118040411",
           "ok": false,
           "checks": {
@@ -659,13 +661,13 @@
             "head": true
           },
           "problem": null,
-          "count": 19,
-          "detection_id": 768
+          "count": 28,
+          "detection_id": 1068
         },
         "restored": {
-          "batch_id": "0b71eef5-0b00-44b8-b314-d2ea26e3a7a5",
-          "from_event_id": 436,
-          "to_event_id": 454,
+          "batch_id": "6374c005-a022-4fdc-a1e3-9be6cacda18d",
+          "from_event_id": 749,
+          "to_event_id": 776,
           "kid": "audit-es256-20261118040411",
           "ok": true,
           "checks": {
@@ -675,7 +677,7 @@
             "head": true
           },
           "problem": null,
-          "count": 19,
+          "count": 28,
           "detection_id": null
         }
       }
@@ -685,10 +687,10 @@
       "requirement": "T9-SR-15",
       "scenario": "The chained event written by the seal carries the gateway's request id",
       "expected": "audit_batch_sealed.request_id = X-Request-Id of the seal",
-      "observed": "header=1e98cd9b-5676-40c0-aee7-24c3bb7ff5f1 chained=1e98cd9b-5676-40c0-aee7-24c3bb7ff5f1",
+      "observed": "header=2e9a7fb7-d982-483d-9a0a-d656838691d6 chained=2e9a7fb7-d982-483d-9a0a-d656838691d6",
       "passed": true,
       "evidence": {
-        "event_id": 455
+        "event_id": 777
       }
     },
     {
@@ -696,14 +698,14 @@
       "requirement": "T9-SR-14",
       "scenario": "A report's SHA-256 is recorded through the gateway; a malformed digest is refused",
       "expected": "200 with a chained event id; 400 evidence_checksum_invalid",
-      "observed": "200 event=459; 400 evidence_checksum_invalid",
+      "observed": "200 event=781; 400 evidence_checksum_invalid",
       "passed": true,
       "evidence": {
         "recorded": {
-          "id": "9667ea70-1290-40c9-b415-233c2050a678",
-          "event_id": 459
+          "id": "6fc08225-94c0-4b10-a8d7-4b188d42f45b",
+          "event_id": 781
         },
-        "sha256": "826ee4f55ad05920f21eb094eddf30e1cbf2f5cb2285f52fc25f5adb55629ef6"
+        "sha256": "9af65944e16dc7ddbd38fb2f54b9976abcde0d391d4f749d102c95521b94d08f"
       }
     },
     {
@@ -716,7 +718,7 @@
       "evidence": {
         "retired": {
           "ok": true,
-          "kid": "gw-es256-20261118040530"
+          "kid": "gw-es256-20261203031355"
         }
       }
     },
@@ -725,10 +727,10 @@
       "requirement": "T9-SR-03",
       "scenario": "End every other admin session from one console",
       "expected": "the other session is refused (session_ended); this one still works",
-      "observed": "revoked=10; other 403 not_authorized:session_ended; this 200",
+      "observed": "revoked=9; other 403 not_authorized:session_ended; this 200",
       "passed": true,
       "evidence": {
-        "revoked": 10
+        "revoked": 9
       }
     },
     {
@@ -761,7 +763,7 @@
     200,
     200,
     200,
-    429,
+    200,
     429,
     429,
     429,

@@ -61,9 +61,18 @@ describe("module registry", () => {
     const ids = registry.modules.map(module => module.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it("registers CryptoTrust as a separate route behind the database-granted admin capability", () => {
-    const entry = registry.navigation.find(item => item.to === "/crypto");
-    expect(entry?.feature).toBe("crypto_admin");
+  it("registers Admin and CryptoTrust as standalone routes outside the consumer Menu", () => {
+    const cryptoEntry = registry.navigation.find(item => item.to === "/crypto");
+    expect(cryptoEntry?.feature).toBe("crypto_admin");
+    expect(cryptoEntry?.tab).toBe("me");
     expect(registry.routes.find(route => route.path === "crypto/*")?.layout).toBe("standalone");
+
+    const adminEntry = registry.navigation.find(item => item.to === "/admin");
+    expect(adminEntry?.feature).toBe("app_admin");
+    expect(adminEntry?.tab).toBe("me");
+    expect(registry.routes.find(route => route.path === "admin/*")?.layout).toBe("standalone");
+    const listed = directory(registry.navigation).flatMap(part => part.items).map(item => item.to);
+    expect(listed).not.toContain("/admin");
+    expect(listed).not.toContain("/crypto");
   });
 });

@@ -112,3 +112,16 @@ test("H10 leaves alone what has not settled, what predates correlation, and what
 test("without the edge log nothing is concluded", () => {
   expect(evaluate({ edge: null, chain: [{ id: 1, event_time: new Date(NOW - 600_000).toISOString(), request_id: null }], now: NOW })).toEqual([]);
 });
+
+test("H10 correlates /admin writes and sensitive member views with the database hash chain", () => {
+  const old = NOW - SETTLE_MS - 60_000;
+  for (const name of ["app_admin_write", "app_admin_delete_account", "app_admin_member_viewed", "audit_sealed", "detections_closed"]) {
+    expect(CHAINED_WRITES.has(name)).toBe(true);
+  }
+  const okWrite = edge({ plane: "app_admin", event_type: "app_admin_write", route: "/crypto/api/app-admin/rpc/admin_account_action", request_id: "req-adm-ok", event_time: old });
+  const missingWrite = edge({ plane: "app_admin", event_type: "app_admin_delete_account", route: "/crypto/api/app-admin/delete-account", request_id: "req-adm-miss", event_time: old });
+  const chain = [{ id: 50, event_time: new Date(old).toISOString(), event_type: "account_profile.update", request_id: "req-adm-ok" }];
+  const found = evaluate({ edge: [okWrite, missingWrite], chain, coveredFrom: 0, since: 0, now: NOW });
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatchObject({ rule_id: "H10", evidence: { kind: "missing", request_ids: ["req-adm-miss"] } });
+});
