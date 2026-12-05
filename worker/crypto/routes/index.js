@@ -1,5 +1,4 @@
 import { jwks } from "../tokens.js";
-import { accountRoutes } from "./accounts.js";
 import { adminRoutes } from "./admin.js";
 import { appAdminRoutes } from "./appAdmin.js";
 import { auditKeysRoute, responseRoutes } from "./response.js";
@@ -15,7 +14,7 @@ const publicRoutes = [
 ];
 
 /** Every endpoint of the gateway. A new group of endpoints is one file and one line here. */
-export const routes = [...publicRoutes, ...adminRoutes, ...appAdminRoutes, ...responseRoutes, ...reviewRoutes, ...accountRoutes, ...sandboxRoutes];
+export const routes = [...publicRoutes, ...adminRoutes, ...appAdminRoutes, ...responseRoutes, ...reviewRoutes, ...sandboxRoutes];
 
 export function findRoute(method, path) {
   for (const candidate of routes) {

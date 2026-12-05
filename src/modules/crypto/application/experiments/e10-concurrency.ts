@@ -13,7 +13,7 @@ export const e10: Experiment = {
   title: "Concurrency: latency as connections rise",
   goal: "Send the same valid, proof-carrying request at 1, 5 and 25 connections at once and compare the round-trip time.",
   where: "console",
-  requirements: ["T9-SR-11"],
+  requirements: ["SR-11"],
   collect: true,
   limits: `A pilot of ${REQUESTS} requests per level from one browser, kept under the sandbox budget; with so few samples p99 is only the slowest request. The 10 000-request runs for p99 belong to the lab.`,
   async run(api, say) {
@@ -36,7 +36,7 @@ export const e10: Experiment = {
       metadata: { levels, requests_per_level: REQUESTS },
       samples,
       benchmarks,
-      checks: [{ test_id: "scale.valid_requests_served", requirement_id: "T9-SR-11", status: allAccepted ? "pass" : "fail", expected: "every valid request within the budget is served at each level", observed: levels.map(level => `${level.concurrency}: ${level.accepted}/${level.sent}`).join(", ") }],
+      checks: [{ test_id: "scale.valid_requests_served", requirement_id: "SR-11", status: allAccepted ? "pass" : "fail", expected: "every valid request within the budget is served at each level", observed: levels.map(level => `${level.concurrency}: ${level.accepted}/${level.sent}`).join(", ") }],
     });
   },
 };

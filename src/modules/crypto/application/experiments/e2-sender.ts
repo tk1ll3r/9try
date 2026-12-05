@@ -13,7 +13,7 @@ export const e2: Experiment = {
   title: "Sender constraint: bearer against DPoP",
   goal: "Count how often a stolen token is accepted under each profile, and what the proof adds to a request.",
   where: "console",
-  requirements: ["T9-SR-04"],
+  requirements: ["SR-04"],
   collect: true,
   limits: "Round-trip time from this browser, network included; under DPoP it also contains making the proof here. The certificate-bound profile (RFC 8705) is measured in the lab.",
   async run(api, say) {
@@ -65,7 +65,7 @@ export const e2: Experiment = {
       ],
       checks: [
         { test_id: "sender.bearer_replay_accepted", requirement_id: null, status: "skip", expected: "shown, not required: a bearer token is accepted from anyone who holds it", observed: `${accepted.p0} of ${REPLAYS} replays accepted under p0` },
-        { test_id: "sender.dpop_replay_refused", requirement_id: "T9-SR-04", status: p1Accepted === 0 ? "pass" : "fail", expected: "0 replays accepted under p1", observed: `${p1Accepted} of ${REPLAYS * 3} accepted (token only ${accepted.p1_token_only}, other key ${accepted.p1_other_key}, captured request ${accepted.p1_captured_request})` },
+        { test_id: "sender.dpop_replay_refused", requirement_id: "SR-04", status: p1Accepted === 0 ? "pass" : "fail", expected: "0 replays accepted under p1", observed: `${p1Accepted} of ${REPLAYS * 3} accepted (token only ${accepted.p1_token_only}, other key ${accepted.p1_other_key}, captured request ${accepted.p1_captured_request})` },
       ],
     });
   },

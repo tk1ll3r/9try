@@ -59,7 +59,7 @@ export default {
   id: "E12",
   title: "Threat hunting: precision, recall and F1 of the ten hunts",
   repeats: false,
-  requirements: ["T9-SR-09"],
+  requirements: ["SR-09"],
   needs: ["opensearch"],
   async run() {
     const run = newRun("E12", {
@@ -117,8 +117,8 @@ export default {
 
     const dev = summary.macro.development;
     const held = summary.macro["held-out"];
-    run.check("e12.development_recall", "T9-SR-09", dev.recall === 1, "every hunt finds every attack event of the corpus it was written for", `macro recall ${dev.recall}, precision ${dev.precision}`);
-    run.check("e12.held_out_scored", "T9-SR-09", held.recall !== null && held.f1 !== null, "the hunts are scored on corpora they were not written against", `macro precision ${held.precision}, recall ${held.recall}, F1 ${held.f1} over ${held.events} events`);
+    run.check("e12.development_recall", "SR-09", dev.recall === 1, "every hunt finds every attack event of the corpus it was written for", `macro recall ${dev.recall}, precision ${dev.precision}`);
+    run.check("e12.held_out_scored", "SR-09", held.recall !== null && held.f1 !== null, "the hunts are scored on corpora they were not written against", `macro precision ${held.precision}, recall ${held.recall}, F1 ${held.f1} over ${held.events} events`);
     const weak = Object.entries(summary.scores["held-out"]).filter(([, item]) => (item.f1 ?? 0) < 0.8).map(([id, item]) => `${id} F1 ${item.f1}`);
     run.check("e12.held_out_quality", null, weak.length === 0, "every hunt keeps F1 ≥ 0.8 on held-out data", weak.length ? `below: ${weak.join(", ")}` : "all at or above 0.8");
     return run.finish(summary);

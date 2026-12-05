@@ -4,6 +4,7 @@ import { handleGanRequest, handleSiemRequest, isGanRoute, isSiemRoute, SiemError
 import { query } from "../telemetry.js";
 import { describeKeys, publicKeys, rotate, signToken, SANDBOX_TTL_SECONDS, TOKEN_TTL_SECONDS, activeKid } from "../tokens.js";
 import { route } from "./route.js";
+import { scopeFor } from "../policy.js";
 
 // The admin plane: the CryptoTrust console. Every handler runs after the guard, the token, the
 // proof, the quota and the policy, and the database checks the role and session once more.
@@ -50,7 +51,7 @@ function telemetryOrFail(result) {
   return result;
 }
 
-const EVENT_TYPE_RE = /^[a-z][a-z0-9._-]{1,80}$/;
+const CLIENT_EVENT_RE = /^client\.[a-z0-9][a-z0-9._-]{0,60}$/;
 
 function finiteParam(value, fallback, { min = -Infinity, max = Infinity } = {}) {
   if (value === null || value === undefined || value === "") return fallback;
@@ -64,9 +65,9 @@ async function mintAdminToken(call) {
   const requestId = event.request_id;
   const roles = await rpc(env, supabaseToken, "my_gateway_roles", {}, { requestId, subject });
   const names = Array.isArray(roles) ? [...new Set(roles.map(item => item?.role).filter(Boolean))] : [];
-  const hasCrypto = names.includes("crypto_admin");
-  const hasAppAdmin = names.includes("app_admin");
-  if (!hasCrypto && !hasAppAdmin) {
+  // The token carries capabilities, not role names to compare with "*" (policy.js ROLE_CAPABILITIES).
+  const scope = scopeFor(names);
+  if (!scope) {
     throw new HttpError(403, "admin_role_required", "This account is not an authorized gateway admin.", { reason: "non_admin_token_request" });
   }
   const sessionId = crypto.randomUUID();
@@ -75,7 +76,6 @@ async function mintAdminToken(call) {
     p_jkt: proof.jkt,
     p_expires_at: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000).toISOString(),
   }, { requestId, subject });
-  const scope = hasCrypto ? "crypto" : "app_admin";
   const token = await signToken(env, "admin", { sub: subject, sid: sessionId, jkt: proof.jkt, roles: names, scope });
   event.session_id = sessionId;
   event.token_kid = await activeKid(env);
@@ -204,8 +204,9 @@ export const adminRoutes = [
     ...operate,
     handler: async call => {
       const body = await jsonBody(call);
-      if (!body.event_type || typeof body.event_type !== "string" || !EVENT_TYPE_RE.test(body.event_type)) {
-        throw new HttpError(400, "event_type_invalid", "event_type must match ^[a-z][a-z0-9._-]{1,80}$.");
+      // The console writes client.* only; the gateway's own event names cannot be forged from here.
+      if (!body.event_type || typeof body.event_type !== "string" || !CLIENT_EVENT_RE.test(body.event_type)) {
+        throw new HttpError(400, "event_type_invalid", "event_type must match ^client\\.[a-z0-9][a-z0-9._-]{0,60}$.");
       }
       const scope = body.scope === "operate" || body.scope === "audit" ? body.scope : "read";
       const result = await db(call, "crypto_log_event", { p_event_type: body.event_type, p_metadata: body.metadata ?? {}, p_scope: scope });

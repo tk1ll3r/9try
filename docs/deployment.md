@@ -8,6 +8,7 @@ The cloud is at 0129. Steps, in order, are in `docs/topic09-runbook.md` §2a:
 3. `functions deploy admin-delete-account`.
 4. `npm run deploy` (Worker and site together: the console now mints with `ath`, uses sandbox tokens, and reads the bare `unauthorized`).
 5. After a clean day (`private.gw_stats`), `db push` 0131.
+6. **0132** (capabilities, approval tiers, catalogue, dead code) goes with step 1 or any time after it: push 0130 + 0132 together (0131 still aside). The Worker of step 4 already sends capability scopes and needs 0132's `crypto_request_approval`; deploy it after 0132.
 
 Also in this release: the Worker checks sign-in tokens only against the project's JWKS (ES256; no `/auth/v1/user` fallback), separate audiences for the admin and sandbox planes (sandbox tokens from `POST /crypto/api/sandbox/token`, 120 s), required claims and maximum age, a refused credential outside the sandbox is answered with `unauthorized` only, development origins left the production CORS list, the chat's mute goes through the gateway.
 

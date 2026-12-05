@@ -50,9 +50,9 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009001'
 
 -- ---- correlation: the gateway's request id lands in the chain ----
 select set_config('request.headers','{"x-crypto-request-id":"ops-test-request-1"}',true);
-select public.crypto_log_event('00000000-0000-4000-8000-000000009101','ops_probe','{}'::jsonb,'operate');
+select public.crypto_log_event('00000000-0000-4000-8000-000000009101','client.ops_probe','{}'::jsonb,'operate');
 select set_config('request.headers','',true);
-select is((select e->>'request_id' from jsonb_array_elements(public.crypto_sweep_input('00000000-0000-4000-8000-000000009101', now() - interval '1 hour', now() + interval '1 hour')->'events') e where e->>'event_type' = 'ops_probe'),'ops-test-request-1','a chained event carries the gateway request id');
+select is((select e->>'request_id' from jsonb_array_elements(public.crypto_sweep_input('00000000-0000-4000-8000-000000009101', now() - interval '1 hour', now() + interval '1 hour')->'events') e where e->>'event_type' = 'client.ops_probe'),'ops-test-request-1','a chained event carries the gateway request id');
 select is((select (public.crypto_verify_chain('00000000-0000-4000-8000-000000009101')->>'ok')::boolean),true,'the request id is part of the hashed payload, so the chain still verifies');
 
 -- ---- signed audit batches ----
@@ -115,7 +115,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009001'
 select throws_ok($$ select public.crypto_overview('00000000-0000-4000-8000-000000009101') $$,'42501','not authorized: gateway attestation missing','an attestation older than a minute is refused');
 reset role;
 
-select is((select count(*) from public.crypto_requirements where id like 'T9-SR-%'),17::bigint,'requirements 14 to 17 (signed batches, no bypass, detection, app admin) are seeded');
+select is((select count(*) from public.crypto_requirements where id ~ '^(SR-(0[1-9]|1[0-2])|CR-0[4-8])$'),17::bigint,'the brief''s SR-01..12 and the product controls CR-04..08 (signed batches, no bypass, detection, app admin) are seeded');
 
 select * from finish();
 rollback;

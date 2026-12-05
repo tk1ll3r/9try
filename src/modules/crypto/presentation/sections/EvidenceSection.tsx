@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileCheck2, FilePlus2, Hash, ShieldAlert, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { t } from "../../../../kernel/i18n";
 import {
   buildNoteArtifact,
@@ -27,13 +26,10 @@ import {
   Row,
   short,
   Table,
-  Tabs,
   When,
 } from "../ui";
-import TraceabilityView from "./TraceabilitySection";
 import type { SectionProps } from ".";
 
-type TabId = "matrix" | "files" | "record";
 type LoggerMode = "file" | "note";
 
 interface HashedFile {
@@ -817,44 +813,6 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
           ))}
         </Table>
       </Card>
-    </div>
-  );
-}
-
-export default function EvidenceSection({ api }: SectionProps) {
-  const [params, setParams] = useSearchParams();
-  const evidence = useQuery({ queryKey: key("evidence"), queryFn: () => api.evidence() });
-  const rawTab = params.get("tab");
-  const tab: TabId = rawTab === "files" || rawTab === "record" || rawTab === "matrix" ? rawTab : "matrix";
-
-  const setTab = (next: TabId) => {
-    const updated = new URLSearchParams(params);
-    if (next === "matrix") updated.delete("tab");
-    else updated.set("tab", next);
-    setParams(updated, { replace: true });
-  };
-
-  const count = evidence.data?.items.length ?? null;
-
-  return (
-    <div className="space-y-4">
-      <Tabs
-        label={t("Chế độ sổ cái bằng chứng")}
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "matrix", label: t("Ma trận Kiểm soát") },
-          { id: "files", label: t("Sổ cái Bằng chứng"), count },
-          { id: "record", label: t("Ghi nhận & Đối chiếu") },
-        ]}
-      />
-      {tab === "matrix" ? (
-        <TraceabilityView api={api} />
-      ) : tab === "files" ? (
-        <EvidenceFilesView api={api} onLogNew={() => setTab("record")} />
-      ) : (
-        <EvidenceRecordView api={api} />
-      )}
     </div>
   );
 }

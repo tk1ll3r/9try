@@ -125,7 +125,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
       <LabModule
         code="EDGE · HMAC"
         title={t("Xác thực Gateway → PostgreSQL (DB Attestation)")}
-        subtitle={t("Chữ ký HMAC-SHA256 kèm dấu thời gian 60 giây trên từng lời gọi RPC (X-Crypto-Gateway · SR-15).")}
+        subtitle={t("Chữ ký HMAC-SHA256 kèm dấu thời gian 60 giây trên từng lời gọi RPC (X-Crypto-Gateway · CR-06).")}
         icon={<SectionGlyph id="keys" size={20} />}
         badge={<Badge tone={attestation === "enforced" ? "quiet" : attestation === "off" ? "alert" : "quiet"}>{attestation ?? "…"}</Badge>}
         defaultOpen={true}

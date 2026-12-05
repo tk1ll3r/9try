@@ -16,7 +16,7 @@ export const e8: Experiment = {
   title: "Object-level authorization: gateway against backend",
   goal: "For every person, object and policy mode, compare the gateway's decision with the backend's own check.",
   where: "console",
-  requirements: ["T9-SR-06"],
+  requirements: ["SR-06"],
   collect: true,
   limits: "Invented people and objects in the sandbox. The same split between a coarse gateway decision and the resource server's object check protects the real user flow through row-level security.",
   async run(api, say) {
@@ -46,9 +46,9 @@ export const e8: Experiment = {
       metadata: { personas, items, modes, requests_per_mode: total, gateway_allowed_backend_refused: gaps, wrong_final_answers: wrongFinal },
       samples,
       checks: [
-        { test_id: "authz.final_answer_correct", requirement_id: "T9-SR-06", status: wrongFinal === 0 ? "pass" : "fail", expected: "in every mode, data is returned only to the owner or a person it is shared with", observed: `${wrongFinal} wrong answers in ${total * modes.length} requests` },
-        { test_id: "authz.backend_needed_under_rbac", requirement_id: "T9-SR-06", status: gaps.rbac > 0 ? "pass" : "fail", expected: "a role-only gateway lets object requests through that only the backend stops", observed: `${gaps.rbac} of ${total} under rbac, ${gaps.abac} under abac` },
-        { test_id: "authz.relationship_policy_closes_gap", requirement_id: "T9-SR-06", status: gaps.rebac === 0 ? "pass" : "fail", expected: "with the relationship rule the gateway refuses them itself", observed: `${gaps.rebac} of ${total} under rebac` },
+        { test_id: "authz.final_answer_correct", requirement_id: "SR-06", status: wrongFinal === 0 ? "pass" : "fail", expected: "in every mode, data is returned only to the owner or a person it is shared with", observed: `${wrongFinal} wrong answers in ${total * modes.length} requests` },
+        { test_id: "authz.backend_needed_under_rbac", requirement_id: "SR-06", status: gaps.rbac > 0 ? "pass" : "fail", expected: "a role-only gateway lets object requests through that only the backend stops", observed: `${gaps.rbac} of ${total} under rbac, ${gaps.abac} under abac` },
+        { test_id: "authz.relationship_policy_closes_gap", requirement_id: "SR-06", status: gaps.rebac === 0 ? "pass" : "fail", expected: "with the relationship rule the gateway refuses them itself", observed: `${gaps.rebac} of ${total} under rebac` },
       ],
     });
   },

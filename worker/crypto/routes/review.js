@@ -103,6 +103,22 @@ export const reviewRoutes = [
     },
   }),
 
+  // A two-person request from the console: switching off H6, H10 or H14 (0132 tiers).
+  route("POST", "/crypto/api/approvals/request", {
+    ...operate,
+    event: "approval_requested",
+    handler: async call => {
+      const { kind, target, reason } = await body(call);
+      if (kind !== "rule_disable") throw new HttpError(400, "approval_kind_invalid");
+      if (typeof target !== "string" || !/^H[0-9]{1,2}$/.test(target)) throw new HttpError(400, "approval_target_invalid");
+      const trimmed = typeof reason === "string" ? reason.trim() : "";
+      if (trimmed.length < 3 || trimmed.length > 300) {
+        throw new HttpError(400, "reason_required", "Write a reason of 3 to 300 characters.");
+      }
+      return callDb(call, "crypto_request_approval", { p_kind: kind, p_target: target, p_reason: trimmed });
+    },
+  }),
+
   route("POST", /^\/crypto\/api\/keys\/([A-Za-z0-9._-]{1,120})\/retire\/request$/, {
     ...operate,
     event: "approval_requested",

@@ -123,7 +123,7 @@ export const cryptoData = {
     events: [chainEvent(410, 2, "token_issued")], policy: { token_ttl_seconds: 300, session_ttl_seconds: 300, dpop_required: true, scopes: ["read", "operate", "audit"], admin_role: "crypto_admin" } },
   runs: { generated_at: iso(0), items: [{ id: "8daa892e-1111-4111-8111-111111111111", experiment: "F6", title: "F6 · Detection and response", environment: "127.0.0.1", commit_sha: null, started_at: iso(60), finished_at: iso(59), passed: 4, failed: 0, total: 4, notes: null, sample_count: 8, settings: {} }] },
   traceability: { generated_at: iso(0), coverage: { total: 31, pass: 27, fail: 0, pending: 4, blocked: 0, with_test: 27 }, items: [
-    { id: "T9-SR-14", title: "Signed audit batches", threat: "T9 Telemetry tampering", security_requirement: "Runs of chained events are sealed under a signed Merkle root.", control: "audit.js", test_method: "Seal, verify, change an event.", status: "pass", last_result: "4 of 4", evidence: {}, updated_at: iso(60), latest_test: null },
+    { id: "CR-05", title: "Signed audit batches", threat: "T9 Telemetry tampering", security_requirement: "Runs of chained events are sealed under a signed Merkle root.", control: "audit.js", test_method: "Seal, verify, change an event.", status: "pass", last_result: "4 of 4", evidence: {}, updated_at: iso(60), latest_test: null },
   ] },
   evidence: { generated_at: iso(0), counts: [{ kind: "bundle", total: 1 }], items: [{ id: "e1", kind: "bundle", title: "Evidence bundle", path: "bundle:cryptotrust-evidence-20261118.zip", checksum: "e".repeat(64), metadata: { files: 31, runs: 9 }, created_at: iso(50) }] },
   accounts: { generated_at: iso(0), total: 2, totals: { accounts: 2, admins: 1, suspended: 0, new: 1 }, items: [

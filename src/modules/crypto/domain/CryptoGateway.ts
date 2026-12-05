@@ -1,6 +1,5 @@
 /** Shapes returned by the CryptoTrust Worker RPC bridge. Only the fields the console draws are listed. */
 
-import type { AccountActionName, AccountActionResult, AccountDetail, AccountFilter, AccountList } from "./Account";
 import type { GuardState, KeyState, RequestPort } from "./Exchange";
 import type { RunDetail, RunDraft, RunList } from "./Run";
 
@@ -318,9 +317,6 @@ export interface CryptoConsoleApi extends RequestPort {
   recordRun(run: RunDraft): Promise<{ run_id: string }>;
   runs(): Promise<RunList>;
   run(id: string): Promise<RunDetail>;
-  accounts(filters?: { query?: string; filter?: AccountFilter; limit?: number; offset?: number }): Promise<AccountList>;
-  account(id: string): Promise<AccountDetail>;
-  accountAction(id: string, action: AccountActionName, args: Record<string, unknown>, reason: string): Promise<AccountActionResult>;
   edgeEvents(filters?: { requestId?: string; plane?: string; decision?: string; limit?: number }): Promise<{ items: SecurityEvent[] }>;
   sweepDetections(options?: { windowSeconds?: number; seal?: boolean }): Promise<SweepResult>;
   closeDetections(ids: number[], resolution: string): Promise<{ closed: number; ids: number[] }>;

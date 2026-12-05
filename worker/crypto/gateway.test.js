@@ -229,7 +229,7 @@ test("an admin gets a five-minute token bound to the proof key, and a normal acc
   const key = await newKey();
   const issued = await mint(key);
   expect(issued.status).toBe(200);
-  expect(issued.body).toMatchObject({ token_type: "DPoP", expires_in: 300, scope: "crypto" });
+  expect(issued.body).toMatchObject({ token_type: "DPoP", expires_in: 300, scope: "soc:read soc:operate soc:approve soc:audit" });
   const header = decodeProtectedHeader(issued.body.token);
   expect(header).toMatchObject({ alg: "ES256", typ: "at+jwt", kid: env.CRYPTO_ADMIN_KID });
   expect(JSON.parse(atob(issued.body.token.split(".")[1])).cnf.jkt).toBe(await calculateJwkThumbprint(key.jwk));
@@ -465,44 +465,6 @@ test("rotation signs with a new key and algorithm while the previous key still v
   expect(described.body.items.find(item => item.kid === env.CRYPTO_ADMIN_KID).status).toBe("verify");
 });
 
-test("account administration reaches the database only with a known action, known fields and a reason", async () => {
-  const key = await newKey();
-  const { token, session_id: sessionId } = (await mint(key)).body;
-  const target = "33333333-3333-4333-8333-333333333333";
-  const act = body => asAdmin(key, token, `/crypto/api/accounts/${target}/actions`, { method: "POST", body: JSON.stringify(body) });
-
-  const listed = await asAdmin(key, token, "/crypto/api/accounts?q=ali&filter=admins&limit=999");
-  expect(listed.status).toBe(200);
-  expect(rpcCalls.at(-1)).toEqual({ name: "crypto_accounts", args: { p_session_id: sessionId, p_query: "ali", p_filter: "admins", p_limit: 200, p_offset: 0 } });
-  expect((await asAdmin(key, token, "/crypto/api/accounts?filter=everyone")).body.error).toBe("account_filter_unknown");
-
-  await asAdmin(key, token, `/crypto/api/accounts/${target}`);
-  expect(rpcCalls.at(-1)).toEqual({ name: "crypto_account", args: { p_session_id: sessionId, p_user_id: target } });
-
-  const before = rpcCalls.length;
-  const refused = {
-    account_action_unknown: { action: "account.delete_everything", reason: "test" },
-    account_action_field_unknown: { action: "profile.update", args: { email: "x@y.z" }, reason: "test" },
-    account_action_field_invalid: { action: "friend.add", args: { other_id: "not-a-uuid" }, reason: "test" },
-    account_reason_required: { action: "account.sign_out", reason: " " },
-  };
-  for (const [code, body] of Object.entries(refused)) {
-    const answer = await act(body);
-    expect([answer.status, answer.body.error]).toEqual([400, code]);
-  }
-  expect(rpcCalls.length).toBe(before);
-
-  const done = await act({ action: "account.suspend", args: { hours: 24 }, reason: "  repeated spam  " });
-  expect(done.status).toBe(200);
-  expect(rpcCalls.at(-1)).toEqual({ name: "crypto_account_action", args: { p_session_id: sessionId, p_user_id: target, p_action: "account.suspend", p_args: { hours: 24 }, p_reason: "repeated spam" } });
-  expect(done.trace.find(step => step.step === "policy").result).toBe("pass");
-
-  await exec.settle();
-  const events = await asAdmin(key, token, "/crypto/api/edge-events?limit=50");
-  // The log names the route, not the account it touched.
-  expect(events.body.items.find(item => item.event_type === "account_changed").route).toBe("/crypto/api/accounts/{id}/actions");
-});
-
 test("a sweep turns replayed proofs and forged tokens into detections once, and seals the log when due", async () => {
   const key = await newKey();
   const { token } = (await mint(key)).body;
@@ -670,7 +632,7 @@ test("app_admin plane: full 6-stage PEP, v2 HMAC attestation, strict plane isola
   // 1. app_admin-only principal mints a scoped DPoP token
   const minted = await mint(appKey, APP_ADMIN);
   expect(minted.status).toBe(200);
-  expect(minted.body).toMatchObject({ token_type: "DPoP", scope: "app_admin", roles: ["app_admin"] });
+  expect(minted.body).toMatchObject({ token_type: "DPoP", scope: "admin:app", roles: ["app_admin"] });
   const { token: appToken, session_id: appSid } = minted.body;
 
   // 2. Allowed /admin read walks all 6 PEP stages and carries v2 attestation
@@ -689,7 +651,7 @@ test("app_admin plane: full 6-stage PEP, v2 HMAC attestation, strict plane isola
 
   const cryptoMinted = (await mint(cryptoKey, ADMIN)).body;
   const cryptoToApp = await asAdmin(cryptoKey, cryptoMinted.token, "/crypto/api/app-admin/rpc/admin_health", { method: "POST", body: "{}", account: ADMIN });
-  expect([cryptoToApp.status, cryptoToApp.body.error, cryptoToApp.body.reason]).toEqual([403, "policy_denied", "role_not_granted"]);
+  expect([cryptoToApp.status, cryptoToApp.body.error, cryptoToApp.body.reason]).toEqual([403, "policy_denied", "scope_not_granted"]);
 
   // 4. Unknown RPC is refused at 404 before token/proof; unknown parameter key is refused at 400
   const unknownRpc = await asAdmin(appKey, appToken, "/crypto/api/app-admin/rpc/drop_everything", { method: "POST", body: "{}", account: APP_ADMIN });

@@ -42,7 +42,7 @@ function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }
     checksum: batch?.root_hash ?? null,
     created_at: verifiedAt,
     metadata: {
-      requirements: [rawControlId("SR-09"), rawControlId("SR-14")],
+      requirements: [rawControlId("SR-09"), rawControlId("CR-05")],
       notes: `Events #${result.from_event_id}–#${result.to_event_id} (${result.count} events) · kid ${result.kid ?? "—"} · checks: signature=${result.checks.signature}, range=${result.checks.range}, root=${result.checks.root}, head=${result.checks.head}`,
     },
   });

@@ -43,15 +43,15 @@ export async function rotationRun(api: CryptoConsoleApi, alg: string, { retirePr
       ...(retired ? [{ token: "issued before, after retirement", kid: previous.kid ?? null, alg: previous.alg ?? null, status: retired.status, code: retired.code, round_trip_ms: Math.round(retired.ms * 100) / 100 }] : []),
     ],
     checks: [
-      { test_id: "rotation.previous_key_verifies", requirement_id: "T9-SR-08", status: oldAfter.status === 200 ? "pass" : "fail", expected: "A token of the previous key is still accepted", observed: `${oldAfter.status}${oldAfter.code ? ` ${oldAfter.code}` : ""} with kid ${previous.kid}` },
-      { test_id: "rotation.new_key_signs", requirement_id: "T9-SR-08", status: current.kid === rotated.kid && current.alg === alg && newAfter.status === 200 ? "pass" : "fail", expected: "A new token is signed by the new key", observed: `kid ${current.kid}, ${current.alg}, answer ${newAfter.status}` },
+      { test_id: "rotation.previous_key_verifies", requirement_id: "SR-08", status: oldAfter.status === 200 ? "pass" : "fail", expected: "A token of the previous key is still accepted", observed: `${oldAfter.status}${oldAfter.code ? ` ${oldAfter.code}` : ""} with kid ${previous.kid}` },
+      { test_id: "rotation.new_key_signs", requirement_id: "SR-08", status: current.kid === rotated.kid && current.alg === alg && newAfter.status === 200 ? "pass" : "fail", expected: "A new token is signed by the new key", observed: `kid ${current.kid}, ${current.alg}, answer ${newAfter.status}` },
       ...(retired ? [
-        { test_id: "rotation.retired_key_refused", requirement_id: "T9-SR-08", status: retired.status === 401 && retired.code === "admin_token_invalid:unknown_kid" ? "pass" as const : "fail" as const, expected: "After retirement, a token of the previous key is refused at once", observed: `${retired.status}${retired.code ? ` ${retired.code}` : ""}` },
-        { test_id: "rotation.retired_key_withdrawn", requirement_id: "T9-SR-08", status: !kids.includes(previous.kid ?? "") && kids.includes(rotated.kid) ? "pass" as const : "fail" as const, expected: "The retired key is no longer published", observed: kids.join(", ") },
+        { test_id: "rotation.retired_key_refused", requirement_id: "SR-08", status: retired.status === 401 && retired.code === "admin_token_invalid:unknown_kid" ? "pass" as const : "fail" as const, expected: "After retirement, a token of the previous key is refused at once", observed: `${retired.status}${retired.code ? ` ${retired.code}` : ""}` },
+        { test_id: "rotation.retired_key_withdrawn", requirement_id: "SR-08", status: !kids.includes(previous.kid ?? "") && kids.includes(rotated.kid) ? "pass" as const : "fail" as const, expected: "The retired key is no longer published", observed: kids.join(", ") },
       ] : [
-        { test_id: "rotation.both_published", requirement_id: "T9-SR-08", status: kids.includes(previous.kid ?? "") && kids.includes(rotated.kid) ? "pass" as const : "fail" as const, expected: "Both public keys are published", observed: kids.join(", ") },
+        { test_id: "rotation.both_published", requirement_id: "SR-08", status: kids.includes(previous.kid ?? "") && kids.includes(rotated.kid) ? "pass" as const : "fail" as const, expected: "Both public keys are published", observed: kids.join(", ") },
       ]),
-      { test_id: "rotation.no_private_material", requirement_id: "T9-SR-08", status: published.keys.every(item => !("d" in item)) ? "pass" : "fail", expected: "The published keys hold no private part", observed: `${published.keys.length} keys checked` },
+      { test_id: "rotation.no_private_material", requirement_id: "SR-08", status: published.keys.every(item => !("d" in item)) ? "pass" : "fail", expected: "The published keys hold no private part", observed: `${published.keys.length} keys checked` },
     ],
     benchmarks: [],
   };

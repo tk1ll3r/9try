@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { loadProgress, subscribeDemo } from "../application/demoProgress";
+import { useEffect, useState } from "react";
 import type { CryptoConsoleApi, SweepResult } from "../domain/CryptoGateway";
 import { key } from "./ui";
 
@@ -42,10 +41,6 @@ export function useNow(everyMs = 1000) {
     };
   }, [everyMs]);
   return now;
-}
-
-export function useDemoProgress() {
-  return useSyncExternalStore(subscribeDemo, loadProgress, loadProgress);
 }
 
 export const SWEEP_EVERY_MS = 60_000;

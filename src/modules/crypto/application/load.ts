@@ -191,7 +191,7 @@ export function loadRun(progress: LoadProgress, samples: readonly LoadSample[], 
   const latencyOf = (outcomes: Outcome[]) => stats(samples.filter(sample => outcomes.includes(sample.outcome)).map(sample => sample.round_trip_ms));
   const checks: RunDraft["checks"] = [{
     test_id: `load.${plan.scenario}.guard_engages`,
-    requirement_id: "T9-SR-11",
+    requirement_id: "SR-11",
     status: !mustStop ? "skip" : stopped > 0 ? "pass" : "fail",
     expected: "the guard answers 429 before the run ends",
     observed: `${stopped} of ${progress.sent} answered 429; first after ${progress.firstRefusalMs ?? "—"} ms`,
@@ -199,7 +199,7 @@ export function loadRun(progress: LoadProgress, samples: readonly LoadSample[], 
   if (plan.scenario !== "valid") {
     checks.push({
       test_id: `load.${plan.scenario}.none_accepted`,
-      requirement_id: plan.scenario === "replay" ? "T9-SR-04" : "T9-SR-02",
+      requirement_id: plan.scenario === "replay" ? "SR-04" : "SR-02",
       status: totals.accepted <= (plan.scenario === "replay" ? 1 : 0) ? "pass" : "fail",
       expected: plan.scenario === "replay" ? "at most the first request is accepted" : "no request is accepted",
       observed: `${totals.accepted} accepted`,

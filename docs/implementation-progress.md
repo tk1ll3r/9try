@@ -2,6 +2,17 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-05 23:10 +07: P1b — capabilities, approval rules, the log, one requirement catalogue, dead code (0132)
+
+**Not released when written** (after 0130; independent of 0131).
+
+- **Capabilities:** `private.crypto_capabilities` (crypto_admin → read/operate/approve/audit; security_auditor → read/audit); `assert_crypto_admin` checks the capability, not `admin_roles.scope` (always `*`). Tokens carry `soc:read soc:operate soc:approve soc:audit` / `admin:app` (`policy.js` `scopeFor`, policy version `crypto-gateway-v3`); a security auditor can open the console read-only.
+- **Approvals:** only the requester cancels; an approver needs a 7-day role, a 30-day account, and must not have been granted by the requester in 30 days (the second-account loophole is closed; a solo admin's self-approval counts only eligible others). `private.crypto_action_tiers`: tightening is one person (early key retirement, blocks, revokes), loosening two (H6/H10/H14 off, grants, deletion). `crypto_request_approval` + `POST /crypto/api/approvals/request` for a critical rule switch-off.
+- **Log:** `crypto_log_event` accepts the gateway's seven event names and `client.*` only (checked after the caller's rights); `/crypto/api/log` takes `client.*`.
+- **Catalogue:** the brief's SR-01..SR-12 (were T9-SR-01..12), product controls CR-01..CR-08 (CR-04..08 were T9-SR-13..17), first gateway list GW-01..GW-12; `crypto_requirement_aliases` resolves old ids for stored and new runs. Code, tests, lab and the gateway check use the new ids.
+- **Dead code gone:** `/crypto` account routes and their client methods and `domain/Account.ts`, `crypto_accounts`/`crypto_account`/`crypto_account_action`/`crypto_ingest_events` (and `crypto_accounts.test.sql`), the unused feedback hooks, `EvidenceSection`'s default export, `useDemoProgress`, `.ops-lane`.
+- **Checks:** typecheck clean; vitest 72 files 538/538; test:db 72/72 on PGlite (new `crypto_capabilities_approvals.test.sql` 21/21); on local Postgres every crypto/admin/gateway file passes; `crypto-gateway-check.mjs` **37/37** against `wrangler dev` with v3 keys (the early-retire check passes now); e2e crypto-workspace + admin 13 passed; bundle 297.9 kB.
+
 ## 2026-12-05 22:36 +07: P1a — gateway → database attestation v3 (RFC 9421 + RFC 9530), strict tokens, separate planes (0130, 0131)
 
 **Not released when written.** Release steps: `docs/deployment.md` → "Prepared 2026-12-05", runbook §2a.

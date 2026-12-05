@@ -30,7 +30,6 @@ import type {
   Traceability,
 } from "../domain/CryptoGateway";
 import { STEPS, type Exchange, type GuardState, type KeyState, type RawRequest, type RequestPort, type StepName, type TraceStep } from "../domain/Exchange";
-import type { AccountActionName, AccountActionResult, AccountDetail, AccountFilter, AccountList } from "../domain/Account";
 import type { RunDetail, RunDraft, RunList } from "../domain/Run";
 import { DpopSession } from "./DpopSession";
 
@@ -214,24 +213,6 @@ export class CryptoGatewayClient implements RequestPort {
   runs() { return this.request<RunList>("/crypto/api/runs"); }
 
   run(id: string) { return this.request<RunDetail>(`/crypto/api/runs/${encodeURIComponent(id)}`); }
-
-  accounts(filters: { query?: string; filter?: AccountFilter; limit?: number; offset?: number } = {}) {
-    return this.request<AccountList>(this.withQuery("/crypto/api/accounts", {
-      q: filters.query,
-      filter: filters.filter,
-      limit: filters.limit === undefined ? undefined : String(filters.limit),
-      offset: filters.offset ? String(filters.offset) : undefined,
-    }));
-  }
-
-  account(id: string) { return this.request<AccountDetail>(`/crypto/api/accounts/${encodeURIComponent(id)}`); }
-
-  accountAction(id: string, action: AccountActionName, args: Record<string, unknown>, reason: string) {
-    return this.request<AccountActionResult>(`/crypto/api/accounts/${encodeURIComponent(id)}/actions`, {
-      method: "POST",
-      body: JSON.stringify({ action, args, reason }),
-    });
-  }
 
   edgeEvents(filters: { requestId?: string; plane?: string; decision?: string; limit?: number } = {}) {
     return this.request<{ items: SecurityEvent[] }>(this.withQuery("/crypto/api/edge-events", {

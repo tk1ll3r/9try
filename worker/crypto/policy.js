@@ -8,7 +8,7 @@
 // to CHECKS and name it in the rule.
 
 export const POLICY_ID = "crypto-gateway";
-export const POLICY_VERSION = "crypto-gateway-v2";
+export const POLICY_VERSION = "crypto-gateway-v3";
 
 /** How much of the model is evaluated. The sandbox lets the three be compared on the same requests. */
 export const MODES = ["rbac", "abac", "rebac"];
@@ -34,17 +34,31 @@ const CHECKS = {
   },
 };
 
+// A token's scope lists capabilities (space-separated, as OAuth scopes): soc:read, soc:operate,
+// soc:approve, soc:audit come from crypto_admin / security_auditor, admin:app from app_admin.
 const RULES = [
-  { action: "admin.read", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
-  { action: "admin.operate", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
-  { action: "admin.accounts.read", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
-  { action: "admin.accounts.write", plane: "admin", scopes: ["crypto"], roles: ["crypto_admin"] },
-  { action: "app_admin.read", plane: "app_admin", scopes: ["app_admin", "crypto"], roles: ["app_admin"] },
-  { action: "app_admin.write", plane: "app_admin", scopes: ["app_admin", "crypto"], roles: ["app_admin"] },
-  { action: "app_admin.delete_account", plane: "app_admin", scopes: ["app_admin", "crypto"], roles: ["app_admin"] },
-  { action: "sandbox.read", plane: "sandbox", scopes: ["crypto"], roles: ["reader", "operator"], checks: ["same_zone", "owner_or_shared"] },
-  { action: "sandbox.write", plane: "sandbox", scopes: ["crypto"], roles: ["operator"], checks: ["same_zone", "owner"] },
+  { action: "admin.read", plane: "admin", capability: "soc:read" },
+  { action: "admin.operate", plane: "admin", capability: "soc:operate" },
+  { action: "app_admin.read", plane: "app_admin", capability: "admin:app" },
+  { action: "app_admin.write", plane: "app_admin", capability: "admin:app" },
+  { action: "app_admin.delete_account", plane: "app_admin", capability: "admin:app" },
+  { action: "sandbox.read", plane: "sandbox", capability: "soc:read", roles: ["reader", "operator"], checks: ["same_zone", "owner_or_shared"] },
+  { action: "sandbox.write", plane: "sandbox", capability: "soc:read", roles: ["operator"], checks: ["same_zone", "owner"] },
 ];
+
+/** The capabilities each role brings (the database has the same list in private.crypto_capabilities). */
+export const ROLE_CAPABILITIES = {
+  crypto_admin: ["soc:read", "soc:operate", "soc:approve", "soc:audit"],
+  security_auditor: ["soc:read", "soc:audit"],
+  app_admin: ["admin:app"],
+};
+
+/** The scope string of a token for these roles, or "" when none of them opens the gateway. */
+export function scopeFor(roles) {
+  const caps = new Set();
+  for (const role of roles ?? []) for (const cap of ROLE_CAPABILITIES[role] ?? []) caps.add(cap);
+  return [...caps].join(" ");
+}
 
 function modeIncludes(mode, required) {
   return MODES.indexOf(mode) >= MODES.indexOf(required);
@@ -61,8 +75,8 @@ export function decide(input, mode = "rebac") {
   const rule = RULES.find(item => item.action === input.action && item.plane === input.plane);
   // Anything the policy does not name is refused.
   if (!rule) return decision(false, "no_matching_rule");
-  if (!rule.scopes.includes(input.scope)) return decision(false, "scope_not_granted");
-  if (rule.roles.length && !rule.roles.some(role => (input.roles ?? []).includes(role))) return decision(false, "role_not_granted");
+  if (!String(input.scope ?? "").split(" ").includes(rule.capability)) return decision(false, "scope_not_granted");
+  if (rule.roles?.length && !rule.roles.some(role => (input.roles ?? []).includes(role))) return decision(false, "role_not_granted");
   for (const name of rule.checks ?? []) {
     const check = CHECKS[name];
     if (modeIncludes(mode, check.mode) && !check.test(input)) return decision(false, check.reason);

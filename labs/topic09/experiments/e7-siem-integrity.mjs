@@ -90,7 +90,7 @@ const attacks = {
 export default {
   id: "E7",
   title: "SIEM evidence integrity: sequence, chain, keyed chain and signed batches",
-  requirements: ["T9-SR-09", "T9-SR-10"],
+  requirements: ["SR-09", "SR-10"],
   async run({ reps, seed }) {
     const run = newRun("E7", {
       title: "SIEM evidence integrity: sequence, chain, keyed chain and signed batches",
@@ -103,7 +103,7 @@ export default {
     const keys = { secret: randomBytes(32), signing: generateKeyPairSync("ed25519") };
     const modes = ["plain", "sequence", "chain", "hmac", "signed"];
     const leak = /eyJ[A-Za-z0-9_-]{10,}\.|-----BEGIN|Bearer /;
-    run.check("e7.no_secrets_in_events", "T9-SR-10", !events.some(event => leak.test(canonical(event))), "events carry hashes and decisions, never a token or key", `${events.length} events scanned`);
+    run.check("e7.no_secrets_in_events", "SR-10", !events.some(event => leak.test(canonical(event))), "events carry hashes and decisions, never a token or key", `${events.length} events scanned`);
 
     const detected = {};
     for (const mode of modes) {
@@ -144,8 +144,8 @@ export default {
     const all = row => Object.values(row).every(Boolean);
     run.check("e7.plain_detects_nothing", null, !Object.values(detected.plain).some(Boolean), "a log without evidence shows no tampering (shown, not required)", `${Object.values(detected.plain).filter(Boolean).length}/7 detected`);
     run.check("e7.unkeyed_chain_rewritable", null, !detected.chain["rewrite the whole log consistently"], "an unkeyed chain can be recomputed by whoever rewrites the log (shown, not required)", detected.chain["rewrite the whole log consistently"] ? "detected" : "not detected");
-    run.check("e7.hmac_detects_all", "T9-SR-09", all(detected.hmac), "a keyed chain detects every attack", `${Object.values(detected.hmac).filter(Boolean).length}/7`);
-    run.check("e7.signed_detects_all", "T9-SR-09", all(detected.signed), "signed batches detect every attack, with a verifier that holds no secret", `${Object.values(detected.signed).filter(Boolean).length}/7`);
+    run.check("e7.hmac_detects_all", "SR-09", all(detected.hmac), "a keyed chain detects every attack", `${Object.values(detected.hmac).filter(Boolean).length}/7`);
+    run.check("e7.signed_detects_all", "SR-09", all(detected.signed), "signed batches detect every attack, with a verifier that holds no secret", `${Object.values(detected.signed).filter(Boolean).length}/7`);
     return run.finish({ detected, cost });
   },
 };

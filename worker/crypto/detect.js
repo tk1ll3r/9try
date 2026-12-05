@@ -1,4 +1,4 @@
-// Runtime detection over the gateway's own log (threat T9/T10 response, requirement T9-SR-16).
+// Runtime detection over the gateway's own log (threat T9/T10 response, requirement CR-07).
 //
 // `evaluate` is a pure function: the edge events of a window, the chained database events of the
 // same window and the rule settings in, the detections out. It reads reason codes the gateway

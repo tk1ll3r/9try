@@ -62,6 +62,16 @@ redeploy, or `npx wrangler rollback`. After 0131, break-glass (chained, visible 
 `select public.crypto_set_attestation_mode('dual');` — then an older Worker works again; switch back with
 `'v3'` once fixed. Retire a leaked key with `select public.crypto_retire_gw_key('<keyid>');` and install a new one.
 
+### 2b. Who may do what (0132)
+
+Roles give capabilities: `crypto_admin` reads, operates, approves and audits; `security_auditor` reads and audits.
+Actions have a tier in `private.crypto_action_tiers`: **tightening** (retire a key early, block, revoke a session,
+suspend for a day or less) is one operator with a reason, reviewed afterwards in the audit chain; **loosening**
+(switch off H6/H10/H14, grant a role or feature, delete an account, change attestation, activate a source) needs a
+second, eligible admin (role held 7 days, account 30 days old, not granted by the requester in 30 days). A solo
+admin may self-approve after 30 minutes, which raises H14. Change a tier with
+`update private.crypto_action_tiers set tier = 'dual' where action = '<action>';` (chained by the next action).
+
 ## 3. Local stack
 
 ```sh

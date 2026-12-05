@@ -13,7 +13,7 @@ export const f6: Experiment = {
   title: "Detection and response: sweep, seal, verify",
   goal: "Replay a proof and present forged tokens; one sweep must raise H11 and H13 and a second must add nothing; then seal the log and verify the signed batch.",
   where: "console",
-  requirements: ["T9-SR-16", "T9-SR-14"],
+  requirements: ["CR-07", "CR-05"],
   collect: true,
   section: { to: "/crypto/detections", label: "Detections" },
   limits: "The drill raises detections from this console's own requests: close them afterwards with a note. That an edited event breaks a batch is tested where a stored row may be changed: the database tests and the gateway check.",
@@ -53,10 +53,10 @@ export const f6: Experiment = {
       metadata: { first_sweep: first, second_sweep: { matched: second.matched, inserted: second.inserted, rules: second.rules }, batch: verified },
       samples,
       checks: [
-        { test_id: "detect.replay", requirement_id: "T9-SR-16", status: replay.code === "dpop_replayed" && first.matched.includes("H11") ? "pass" : "fail", expected: "a replayed proof is refused and raises H11", observed: `${replay.status} ${replay.code ?? ""}; matched ${first.matched.join(", ") || "nothing"}` },
-        { test_id: "detect.forgery", requirement_id: "T9-SR-16", status: first.matched.includes("H13") ? "pass" : "fail", expected: "three forged tokens from one address raise H13", observed: `matched ${first.matched.join(", ") || "nothing"}` },
-        { test_id: "detect.recorded_once", requirement_id: "T9-SR-16", status: !second.rules.includes("H11") && !second.rules.includes("H13") ? "pass" : "fail", expected: "a second sweep records nothing twice", observed: `second sweep recorded ${second.rules.join(", ") || "nothing new"}` },
-        { test_id: "seal.verify", requirement_id: "T9-SR-14", status: verified?.ok ? "pass" : "fail", expected: "the sealed batch verifies: signature, range, Merkle root and head", observed: verified ? `${Object.entries(verified.checks).map(([name, ok]) => `${name} ${ok ? "ok" : "failed"}`).join(", ")}` : "no batch to verify" },
+        { test_id: "detect.replay", requirement_id: "CR-07", status: replay.code === "dpop_replayed" && first.matched.includes("H11") ? "pass" : "fail", expected: "a replayed proof is refused and raises H11", observed: `${replay.status} ${replay.code ?? ""}; matched ${first.matched.join(", ") || "nothing"}` },
+        { test_id: "detect.forgery", requirement_id: "CR-07", status: first.matched.includes("H13") ? "pass" : "fail", expected: "three forged tokens from one address raise H13", observed: `matched ${first.matched.join(", ") || "nothing"}` },
+        { test_id: "detect.recorded_once", requirement_id: "CR-07", status: !second.rules.includes("H11") && !second.rules.includes("H13") ? "pass" : "fail", expected: "a second sweep records nothing twice", observed: `second sweep recorded ${second.rules.join(", ") || "nothing new"}` },
+        { test_id: "seal.verify", requirement_id: "CR-05", status: verified?.ok ? "pass" : "fail", expected: "the sealed batch verifies: signature, range, Merkle root and head", observed: verified ? `${Object.entries(verified.checks).map(([name, ok]) => `${name} ${ok ? "ok" : "failed"}`).join(", ")}` : "no batch to verify" },
       ],
     });
   },

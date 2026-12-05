@@ -12,7 +12,7 @@ values
  ('00000000-0000-4000-8000-000000008702','00000000-0000-0000-0000-000000000000','authenticated','authenticated','runs-user@example.invalid');
 insert into public.admin_roles(user_id, role, scope) values ('00000000-0000-4000-8000-000000008701', 'crypto_admin', '*');
 
-select is((select count(*) from public.crypto_requirements where id like 'T9-SR-%'),17::bigint,'the requirements of the brief, account administration and operations are seeded');
+select is((select count(*) from public.crypto_requirements where id ~ '^(SR-(0[1-9]|1[0-2])|CR-0[4-8])$'),17::bigint,'the requirements of the brief (SR-01..12) and the product controls CR-04..08 are seeded (renamed by 0132)');
 select is(has_function_privilege('authenticated','public.crypto_import_run(jsonb)','EXECUTE'),false,'a signed-in user cannot import a lab run');
 select is(has_function_privilege('service_role','public.crypto_import_run(jsonb)','EXECUTE'),true,'a lab script may import a run');
 select is(has_function_privilege('anon','public.crypto_record_run(uuid, jsonb)','EXECUTE'),false,'anonymous callers cannot record a run');
@@ -38,9 +38,9 @@ select lives_ok($$ select public.crypto_record_run('00000000-0000-4000-8000-0000
 }'::jsonb) $$,'an admin records a run');
 
 reset role;
-select is((select status from public.crypto_requirements where id = 'T9-SR-04'),'pass','a requirement whose checks all passed is marked pass');
-select is((select status from public.crypto_requirements where id = 'T9-SR-02'),'fail','a requirement with a failed check is marked fail');
-select is((select status from public.crypto_requirements where id = 'T9-SR-01'),'pending','a requirement the run did not test is untouched');
+select is((select status from public.crypto_requirements where id = 'SR-04'),'pass','a requirement whose checks all passed is marked pass, its old id T9-SR-04 resolved through the aliases');
+select is((select status from public.crypto_requirements where id = 'SR-02'),'fail','a requirement with a failed check is marked fail');
+select is((select status from public.crypto_requirements where id = 'SR-01'),'pending','a requirement the run did not test is untouched');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008701',true);

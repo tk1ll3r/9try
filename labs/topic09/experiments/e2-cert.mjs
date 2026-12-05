@@ -125,7 +125,7 @@ function send({ port, agent, path, method = "GET", headers = {} }) {
 export default {
   id: "E2-cert",
   title: "Sender constraint: bearer, DPoP, certificate-bound and both",
-  requirements: ["T9-SR-04"],
+  requirements: ["SR-04"],
   async run({ reps, seed }) {
     const run = newRun("E2-cert", {
       title: "Sender constraint: bearer, DPoP, certificate-bound and both",
@@ -215,7 +215,7 @@ export default {
     const attemptsPerMode = reps * Object.keys(attempts).length;
     run.check("e2c.bearer_accepts_thief", null, accepted.bearer.accepted === attemptsPerMode ? true : false, "every theft succeeds under bearer (shown, not required)", `${accepted.bearer.accepted}/${attemptsPerMode}`);
     for (const mode of ["dpop", "cert", "both"]) {
-      run.check(`e2c.${mode}_refuses_thief`, "T9-SR-04", accepted[mode].accepted === 0, `no theft succeeds under ${mode}`, `${accepted[mode].accepted}/${attemptsPerMode} accepted`);
+      run.check(`e2c.${mode}_refuses_thief`, "SR-04", accepted[mode].accepted === 0, `no theft succeeds under ${mode}`, `${accepted[mode].accepted}/${attemptsPerMode} accepted`);
     }
     return run.finish(summary);
   },

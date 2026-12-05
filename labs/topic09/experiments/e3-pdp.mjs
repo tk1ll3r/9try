@@ -55,7 +55,7 @@ async function enforce(input, pdp) {
 export default {
   id: "E3",
   title: "Policy decision point placement: in-process against a PDP service",
-  requirements: ["T9-SR-06", "T9-SR-11"],
+  requirements: ["SR-06", "SR-11"],
   needs: ["opa"],
   async run({ reps, seed }) {
     const run = newRun("E3", {
@@ -75,7 +75,7 @@ export default {
       if (fromOpa === testCase.allow && fromLocal === testCase.allow) agree += 1;
       run.sample({ kind: "decision", case: testCase.name, intended: testCase.allow ? "allow" : "deny", opa: fromOpa ? "allow" : "deny", in_process: fromLocal ? "allow" : "deny" });
     }
-    run.check("e3.decisions_match_policy", "T9-SR-06", agree === CASES.length, "OPA and the in-process rules give the intended answer for every case", `${agree}/${CASES.length}`);
+    run.check("e3.decisions_match_policy", "SR-06", agree === CASES.length, "OPA and the in-process rules give the intended answer for every case", `${agree}/${CASES.length}`);
 
     // 2. Latency, interleaved.
     const workerInput = { plane: "sandbox", action: "sandbox.read", scope: "crypto", subject: "alice", roles: ["reader"], attributes: { zone: "a" }, resource: { owner: "alice", zone: "a", shared_with: [] } };
@@ -118,8 +118,8 @@ export default {
     late.closeAllConnections();
     run.sample({ kind: "failure", pdp: "OPA unreachable", allow: unreachable.allow, failed: unreachable.failed });
     run.sample({ kind: "failure", pdp: "PDP answering allow after 500 ms, budget 100 ms", allow: slow.allow, failed: slow.failed });
-    run.check("e3.fail_closed_unreachable", "T9-SR-11", unreachable.failed && !unreachable.allow, "an unreachable PDP gives a refusal", unreachable.allow ? "allowed" : "refused");
-    run.check("e3.fail_closed_timeout", "T9-SR-11", !slow.allow, "a PDP that answers too late gives a refusal", slow.allow ? "allowed" : `refused${slow.failed ? " (timed out)" : ""}`);
+    run.check("e3.fail_closed_unreachable", "SR-11", unreachable.failed && !unreachable.allow, "an unreachable PDP gives a refusal", unreachable.allow ? "allowed" : "refused");
+    run.check("e3.fail_closed_timeout", "SR-11", !slow.allow, "a PDP that answers too late gives a refusal", slow.allow ? "allowed" : `refused${slow.failed ? " (timed out)" : ""}`);
     return run.finish(summary);
   },
 };

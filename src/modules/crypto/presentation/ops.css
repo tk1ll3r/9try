@@ -519,21 +519,6 @@
 .ops-kpi:hover { border-color: var(--q-line-strong); }
 .ops-kpi[data-rail="danger"] { border-left: 3px solid var(--q-sig); }
 
-.ops-lane {
-  border: 1px solid var(--q-line);
-  border-left-width: 3px;
-  border-left-color: var(--q-line-strong);
-  border-radius: 10px;
-  background: var(--q-soft);
-  padding: 0.75rem 0.85rem;
-  transition: border-color 150ms ease-out, background-color 150ms ease-out;
-}
-.ops-lane:hover { border-color: var(--q-line-strong); background: var(--q-hover); }
-.ops-lane[data-alert="true"] {
-  border-left-color: var(--q-sig);
-  background: color-mix(in srgb, var(--q-sig-soft) 50%, var(--q-panel));
-}
-
 [data-surface="ops"] .app-card,
 [data-surface="ops"] .ops-card,
 [data-surface="ops"] .ops-lab-module {

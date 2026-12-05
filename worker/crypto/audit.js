@@ -3,7 +3,7 @@ import { AUDIT_TYP, auditKeys, auditSign } from "./guard.js";
 import { HttpError, callDb } from "./http.js";
 import { ISSUER } from "./tokens.js";
 
-// Signed audit batches (requirement T9-SR-14).
+// Signed audit batches (requirement CR-05).
 //
 // The hash chain shows that an event was changed only to someone who trusts the stored head: a
 // person who can write the database can recompute every hash after an edit (experiment E7). A

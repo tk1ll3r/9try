@@ -23,8 +23,8 @@ function conformance(run) {
   };
   const key = createPrivateKey(RFC_ED25519_PRIVATE);
   const signed = signRequest(request, { label: "sig-b26", components: ["date", "@method", "@path", "@authority", "content-type", "content-length"], keyid: "test-key-ed25519", alg: "ed25519", key, created: 1618884473, includeAlg: false });
-  run.check("e4.rfc9421_b26_vector", "T9-SR-07", signed.signature === `sig-b26=:${RFC_B26_SIGNATURE}:`, "the Ed25519 signature equals RFC 9421 Appendix B.2.6", signed.signature.slice(0, 40) + "…");
-  run.check("e4.rfc9530_digest_vector", "T9-SR-07", contentDigest(RFC_9530_BODY) === RFC_9530_DIGEST, "the Content-Digest equals the RFC 9530 example", contentDigest(RFC_9530_BODY));
+  run.check("e4.rfc9421_b26_vector", "SR-07", signed.signature === `sig-b26=:${RFC_B26_SIGNATURE}:`, "the Ed25519 signature equals RFC 9421 Appendix B.2.6", signed.signature.slice(0, 40) + "…");
+  run.check("e4.rfc9530_digest_vector", "SR-07", contentDigest(RFC_9530_BODY) === RFC_9530_DIGEST, "the Content-Digest equals the RFC 9530 example", contentDigest(RFC_9530_BODY));
 }
 
 function makeRequest(body, headers = {}) {
@@ -34,7 +34,7 @@ function makeRequest(body, headers = {}) {
 export default {
   id: "E4",
   title: "End-to-end request integrity: RFC 9421 + RFC 9530",
-  requirements: ["T9-SR-07"],
+  requirements: ["SR-07"],
   async run({ reps, seed }) {
     const run = newRun("E4", {
       title: "End-to-end request integrity: RFC 9421 + RFC 9530",
@@ -121,7 +121,7 @@ export default {
       run.sample({ kind: "tamper", case: name, expected: expected ? "accept" : "refuse", observed: result.ok ? "accept" : "refuse", reason: result.reason ?? null, as_expected: result.ok === expected });
       console.log(`    ${result.ok === expected ? "ok " : "BAD"} ${name}: ${result.ok ? "accepted" : result.reason}`);
     }
-    run.check("e4.tamper_cases", "T9-SR-07", correct === cases.length, "every covered change is refused; an uncovered header passes (the signature covers what it names)", `${correct}/${cases.length} as expected`);
+    run.check("e4.tamper_cases", "SR-07", correct === cases.length, "every covered change is refused; an uncovered header passes (the signature covers what it names)", `${correct}/${cases.length} as expected`);
     const big = summary.cost_us[`ed25519 ${SIZES.at(-1)} B`];
     run.check("e4.digest_dominates_large_bodies", null, big.verify_p50 > summary.cost_us["ed25519 256 B"].verify_p50 * 2 ? true : false, "for a large body the SHA-256 digest, not the signature, is most of the cost", `ed25519 verify p50: ${summary.cost_us["ed25519 256 B"].verify_p50} µs at 256 B, ${big.verify_p50} µs at 1 MiB`);
     return run.finish(summary);

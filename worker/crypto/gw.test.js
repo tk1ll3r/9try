@@ -64,8 +64,10 @@ test("the route allow-list seeded by the migrations is exactly what the Worker c
   const seeded = new Set();
   for (const file of readdirSync(dir).filter(name => name.endsWith(".sql")).sort()) {
     const sql = readFileSync(new URL(file, dir), "utf8");
-    for (const block of sql.matchAll(/insert into private\.gw_routes\(fn(?:, kind)?\) values([\s\S]*?)on conflict/g)) {
-      for (const match of block[1].matchAll(/\('([a-z][a-z0-9_]+)'/g)) seeded.add(match[1]);
+    // Inserts and deletes in file order, as the database applies them.
+    for (const statement of sql.matchAll(/(insert into private\.gw_routes\(fn(?:, kind)?\) values|delete from private\.gw_routes where fn in)([\s\S]*?)(?:on conflict|;)/g)) {
+      const names = [...statement[2].matchAll(/'([a-z][a-z0-9_]+)'/g)].map(match => match[1]).filter(name => !["user", "service", "both"].includes(name));
+      for (const name of names) statement[1].startsWith("insert") ? seeded.add(name) : seeded.delete(name);
     }
   }
   expect([...seeded].sort()).toEqual(workerRpcNames());

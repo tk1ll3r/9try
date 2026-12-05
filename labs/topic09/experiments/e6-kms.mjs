@@ -26,7 +26,7 @@ const b64 = buffer => Buffer.from(buffer).toString("base64");
 export default {
   id: "E6",
   title: "Key management: software keys against Vault Transit",
-  requirements: ["T9-SR-08"],
+  requirements: ["SR-08"],
   needs: ["vault"],
   async run({ reps, seed }) {
     const run = newRun("E6", {
@@ -83,7 +83,7 @@ export default {
     const published = await vault(`transit/keys/${signKey}`);
     const publicPem = published.data.data.keys["1"].public_key;
     const der = Buffer.from(signed.data.data.signature.split(":")[2], "base64");
-    run.check("e6.signature_interoperable", "T9-SR-08", verify("sha256", PAYLOAD, publicPem, der), "a Vault signature verifies with the public key alone, outside Vault", "verified in Node with the published key");
+    run.check("e6.signature_interoperable", "SR-08", verify("sha256", PAYLOAD, publicPem, der), "a Vault signature verifies with the public key alone, outside Vault", "verified in Node with the published key");
 
     // 3. A caller limited to encryption with one key.
     await ensure("write the limited policy", vault(`sys/policies/acl/e6-encrypt-only-${suffix}`, { method: "PUT", body: { policy: `path "transit/encrypt/${encKey}" { capabilities = ["update"] }` } }));
@@ -95,14 +95,14 @@ export default {
     for (const [name, result, expected] of [["limited token encrypts", allowedOp, 200], ["limited token signs", deniedSign, 403], ["limited token decrypts", deniedDecrypt, 403], ["unknown token encrypts", wrongToken, 403]]) {
       run.sample({ kind: "authorization", case: name, expected, status: result.status });
     }
-    run.check("e6.least_privilege", "T9-SR-08", allowedOp.status === 200 && deniedSign.status === 403 && deniedDecrypt.status === 403 && wrongToken.status === 403, "a caller may do only what its policy names", `encrypt ${allowedOp.status}, sign ${deniedSign.status}, decrypt ${deniedDecrypt.status}, unknown token ${wrongToken.status}`);
+    run.check("e6.least_privilege", "SR-08", allowedOp.status === 200 && deniedSign.status === 403 && deniedDecrypt.status === 403 && wrongToken.status === 403, "a caller may do only what its policy names", `encrypt ${allowedOp.status}, sign ${deniedSign.status}, decrypt ${deniedDecrypt.status}, unknown token ${wrongToken.status}`);
 
     // 4. The key cannot be taken out.
     const exported = await vault(`transit/export/signing-key/${signKey}`);
     const backup = await vault(`transit/backup/${signKey}`);
     run.sample({ kind: "export", request: "export signing key", status: exported.status });
     run.sample({ kind: "export", request: "backup key", status: backup.status });
-    run.check("e6.key_not_exportable", "T9-SR-08", exported.status >= 400 && backup.status >= 400, "neither export nor backup returns the key", `export ${exported.status}, backup ${backup.status}`);
+    run.check("e6.key_not_exportable", "SR-08", exported.status >= 400 && backup.status >= 400, "neither export nor backup returns the key", `export ${exported.status}, backup ${backup.status}`);
 
     // 5. Rotation: old ciphertext stays readable until the minimum version moves past it.
     const before = (await vault(`transit/encrypt/${encKey}`, { method: "POST", body: { plaintext: b64(PAYLOAD) } })).data.data.ciphertext;
@@ -115,8 +115,8 @@ export default {
     run.sample({ kind: "rotation", step: "ciphertext version before / after", value: `${before.split(":")[1]} / ${after.split(":")[1]}` });
     run.sample({ kind: "rotation", step: "decrypt v1 after rotation", value: oldStillReadable.status });
     run.sample({ kind: "rotation", step: "decrypt v1 with minimum version 2", value: oldRefused.status });
-    run.check("e6.rotation_overlap", "T9-SR-08", before.startsWith("vault:v1:") && after.startsWith("vault:v2:") && oldStillReadable.status === 200 && Buffer.from(oldStillReadable.data.data.plaintext, "base64").equals(PAYLOAD), "after rotation new data uses v2 and v1 data still decrypts", `${before.split(":")[1]} → ${after.split(":")[1]}, v1 decrypt ${oldStillReadable.status}`);
-    run.check("e6.retire_old_version", "T9-SR-08", oldRefused.status >= 400 && rewrapped.status === 200, "raising the minimum version retires v1 and keeps v2", `v1 ${oldRefused.status}, v2 ${rewrapped.status}`);
+    run.check("e6.rotation_overlap", "SR-08", before.startsWith("vault:v1:") && after.startsWith("vault:v2:") && oldStillReadable.status === 200 && Buffer.from(oldStillReadable.data.data.plaintext, "base64").equals(PAYLOAD), "after rotation new data uses v2 and v1 data still decrypts", `${before.split(":")[1]} → ${after.split(":")[1]}, v1 decrypt ${oldStillReadable.status}`);
+    run.check("e6.retire_old_version", "SR-08", oldRefused.status >= 400 && rewrapped.status === 200, "raising the minimum version retires v1 and keeps v2", `v1 ${oldRefused.status}, v2 ${rewrapped.status}`);
 
     // Leave nothing behind but the run.
     for (const key of [signKey, encKey]) {

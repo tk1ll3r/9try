@@ -21,7 +21,7 @@ export default {
   id: "PKCE",
   title: "Interactive login: Authorization Code with PKCE S256",
   repeats: false,
-  requirements: ["T9-SR-03"],
+  requirements: ["SR-03"],
   needs: ["keycloak", "envoy"],
   async run() {
     const run = newRun("PKCE", {
@@ -32,15 +32,15 @@ export default {
     });
     const configured = runScript("configure-pkce-client.mjs");
     run.sample({ case: "client configuration", outcome: configured.ok ? JSON.stringify(configured.result) : configured.error });
-    run.check("pkce.client_profile", "T9-SR-03", configured.ok && configured.result.pkce === "S256" && configured.result.direct_access_grants === false && configured.result.public_client === true, "a public client that requires S256 and has no password grant", configured.ok ? `pkce ${configured.result.pkce}, direct grants ${configured.result.direct_access_grants}` : configured.error);
+    run.check("pkce.client_profile", "SR-03", configured.ok && configured.result.pkce === "S256" && configured.result.direct_access_grants === false && configured.result.public_client === true, "a public client that requires S256 and has no password grant", configured.ok ? `pkce ${configured.result.pkce}, direct grants ${configured.result.direct_access_grants}` : configured.error);
 
     const alice = runScript("request-sample-pkce.mjs", ["--user=alice"]);
     const bob = runScript("request-sample-pkce.mjs", ["--user=bob"]);
     for (const [name, answer] of [["alice signs in and reads her object", alice], ["bob signs in and reads alice's object", bob]]) {
       run.sample({ case: name, outcome: answer.ok ? `token from ${answer.result.issuer}, client ${answer.result.client_id}, nonce ${answer.result.nonce_valid ? "valid" : "invalid"}, gateway ${answer.result.gateway?.status}` : answer.error });
     }
-    run.check("pkce.login_and_call", "T9-SR-03", alice.ok && alice.result.client_id === "topic09-pkce" && alice.result.nonce_valid === true && alice.result.gateway?.status === 200, "a PKCE login yields a token the gateway accepts for the owner", alice.ok ? `gateway ${alice.result.gateway?.status}` : alice.error);
-    run.check("pkce.policy_still_applies", "T9-SR-06", bob.ok && bob.result.gateway?.status === 403, "the same login path does not bypass the object policy", bob.ok ? `bob → alice's object: ${bob.result.gateway?.status}` : bob.error);
+    run.check("pkce.login_and_call", "SR-03", alice.ok && alice.result.client_id === "topic09-pkce" && alice.result.nonce_valid === true && alice.result.gateway?.status === 200, "a PKCE login yields a token the gateway accepts for the owner", alice.ok ? `gateway ${alice.result.gateway?.status}` : alice.error);
+    run.check("pkce.policy_still_applies", "SR-06", bob.ok && bob.result.gateway?.status === 403, "the same login path does not bypass the object policy", bob.ok ? `bob → alice's object: ${bob.result.gateway?.status}` : bob.error);
 
     const expected = { redirect: "redirect_uri_rejected", state: "state_rejected_before_token_exchange", pkce: "verifier_rejected" };
     let refused = 0;
@@ -51,7 +51,7 @@ export default {
       run.sample({ case: `negative: ${negative}`, expected: result, outcome: answer.ok ? `${answer.result.result}${answer.result.oauth_error ? ` (${answer.result.oauth_error})` : ""}` : answer.error, as_expected: ok });
       console.log(`    ${ok ? "ok " : "BAD"} ${negative}: ${answer.ok ? answer.result.result : answer.error}`);
     }
-    run.check("pkce.negatives", "T9-SR-03", refused === 3, "an unregistered redirect, a changed state and a wrong verifier are each refused", `${refused}/3 refused`);
+    run.check("pkce.negatives", "SR-03", refused === 3, "an unregistered redirect, a changed state and a wrong verifier are each refused", `${refused}/3 refused`);
     return run.finish({ negatives_refused: refused });
   },
 };

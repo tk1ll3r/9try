@@ -54,7 +54,7 @@ function call(agent) {
 export default {
   id: "E5",
   title: "East–west trust: workload identity over mTLS, static and SPIRE-issued",
-  requirements: ["T9-SR-05"],
+  requirements: ["SR-05"],
   needs: ["service-a", "spire-server"],
   async run({ reps, seed }) {
     const run = newRun("E5", {
@@ -99,7 +99,7 @@ export default {
       run.sample({ kind: "identity", case: name, expected: expected === 0 ? "handshake refused" : expected, observed: answer.status === 0 ? `handshake refused (${answer.error})` : answer.status, as_expected: ok });
       console.log(`    ${ok ? "ok " : "BAD"} ${name}: ${answer.status === 0 ? `refused (${answer.error})` : answer.status}`);
     }
-    run.check("e5.identity_cases", "T9-SR-05", correct === cases.length, "only the gateway identity from the trusted CA, still valid, is served", `${correct}/${cases.length} as expected`);
+    run.check("e5.identity_cases", "SR-05", correct === cases.length, "only the gateway identity from the trusted CA, still valid, is served", `${correct}/${cases.length} as expected`);
 
     if (spire) {
       // The SVID's lifetime runs out; the same credentials are then refused.
@@ -107,9 +107,9 @@ export default {
       await sleep(Math.max(0, notAfter.getTime() - Date.now()) + 1500);
       const afterExpiry = await once(spire);
       run.sample({ kind: "identity", case: "same SPIRE SVID after it expired", expected: "handshake refused", observed: afterExpiry.status === 0 ? `handshake refused (${afterExpiry.error})` : afterExpiry.status, as_expected: afterExpiry.status === 0 });
-      run.check("e5.svid_expiry", "T9-SR-05", afterExpiry.status === 0, "an SVID is refused once its short lifetime ends", afterExpiry.status === 0 ? `refused ${round((Date.now() - notAfter.getTime()) / 1000, 1)} s after notAfter` : `served (${afterExpiry.status})`);
+      run.check("e5.svid_expiry", "SR-05", afterExpiry.status === 0, "an SVID is refused once its short lifetime ends", afterExpiry.status === 0 ? `refused ${round((Date.now() - notAfter.getTime()) / 1000, 1)} s after notAfter` : `served (${afterExpiry.status})`);
     } else {
-      run.check("e5.svid_expiry", "T9-SR-05", null, "an SVID is refused once its short lifetime ends", "SPIRE server not running");
+      run.check("e5.svid_expiry", "SR-05", null, "an SVID is refused once its short lifetime ends", "SPIRE server not running");
     }
 
     // 2. What the handshake costs: a new connection per request against one kept open.

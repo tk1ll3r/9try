@@ -42,7 +42,7 @@ const forge = (token, change) => {
 export default {
   id: "E11",
   title: "Failure injection on the lab request path",
-  requirements: ["T9-SR-11", "T9-SR-02"],
+  requirements: ["SR-11", "SR-02"],
   needs: ["envoy", "authz", "opa", "keycloak", "service-a", "vector"],
   async run({ reps, seed }) {
     const run = newRun("E11", {
@@ -105,10 +105,10 @@ export default {
     }
 
     const closed = outcomes.filter(item => item.expected === "refuse");
-    run.check("e11.fail_closed", "T9-SR-11", closed.every(item => item.ok), "every state where the request cannot be checked or served ends in a refusal", `${closed.filter(item => item.ok).length}/${closed.length} refused`);
-    run.check("e11.token_validation_negatives", "T9-SR-02", outcomes.filter(item => item.state.startsWith("healthy:")).every(item => item.ok), "forged and missing tokens are refused at the gateway", `${outcomes.filter(item => item.state.startsWith("healthy:") && item.ok).length}/5`);
+    run.check("e11.fail_closed", "SR-11", closed.every(item => item.ok), "every state where the request cannot be checked or served ends in a refusal", `${closed.filter(item => item.ok).length}/${closed.length} refused`);
+    run.check("e11.token_validation_negatives", "SR-02", outcomes.filter(item => item.state.startsWith("healthy:")).every(item => item.ok), "forged and missing tokens are refused at the gateway", `${outcomes.filter(item => item.state.startsWith("healthy:") && item.ok).length}/5`);
     run.check("e11.availability_tradeoffs", null, outcomes.filter(item => item.expected === "serve").every(item => item.ok), "a cached key and a lost telemetry sink do not stop service (recorded trade-offs)", outcomes.filter(item => item.expected === "serve").map(item => `${item.state}: ${item.status}`).join("; "));
-    run.check("e11.recovers", "T9-SR-11", Object.values(recoveries).every(value => value !== null), "the path serves again after each dependency returns", Object.entries(recoveries).map(([service, seconds]) => `${service} ${round(seconds, 1)} s`).join(", "));
+    run.check("e11.recovers", "SR-11", Object.values(recoveries).every(value => value !== null), "the path serves again after each dependency returns", Object.entries(recoveries).map(([service, seconds]) => `${service} ${round(seconds, 1)} s`).join(", "));
     return run.finish({ healthy_path_ms: { p50: round(base.p50), p95: round(base.p95), p99: round(base.p99), median_ci95: ci && [round(ci.low), round(ci.high)] }, outcomes, recovery_seconds: recoveries });
   },
 };

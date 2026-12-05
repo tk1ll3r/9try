@@ -61,7 +61,7 @@ export const e1: Experiment = {
   title: "Token verification microbenchmark",
   goal: "Compare the time to verify and to sign a token under HS256, ES256, EdDSA and RS256.",
   where: "console",
-  requirements: ["T9-SR-02"],
+  requirements: ["SR-02"],
   collect: true,
   limits: "Wall-clock time of WebCrypto calls in this browser, each including the call into the engine; a browser cannot read CPU cycles or instructions. Those come from the lab harness (scripts/bench-crypto.mjs under perf stat).",
   async run(_api, say) {

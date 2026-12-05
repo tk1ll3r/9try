@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(44);
 -- These calls stand for the gateway: dual mode inside this rolled-back transaction (0131 makes v3 the default;
 -- the signed door itself is tested in gateway_attestation_v3.test.sql).
 update private.crypto_settings set attestation_mode = 'dual' where singleton;
@@ -38,6 +38,12 @@ insert into public.feature_grants(user_id, feature) values
   ('00000000-0000-4000-8000-000000009901', 'app_admin'),
   ('00000000-0000-4000-8000-000000009902', 'app_admin');
 
+-- Both admins are established (0132: an approver needs a 30-day account and a 7-day role).
+update auth.users set created_at = now() - interval '60 days'
+where id in ('00000000-0000-4000-8000-000000009901', '00000000-0000-4000-8000-000000009902');
+update public.admin_roles set granted_at = now() - interval '30 days'
+where user_id in ('00000000-0000-4000-8000-000000009901', '00000000-0000-4000-8000-000000009902') and revoked_at is null;
+
 -- Ensure gateway attestation is off for direct pgTAP RPC calls
 update private.crypto_settings set gateway_secret = null where singleton;
 
@@ -61,10 +67,7 @@ select throws_ok(
   $$ select public.admin_account_action('00000000-0000-4000-8000-000000009903', 'role.grant', '{"role":"crypto_admin"}'::jsonb, 'promote') $$,
   '42501', 'approval_required', 'admin_account_action blocks unapproved crypto_admin grant'
 );
-select throws_ok(
-  $$ select public.crypto_account_action('00000000-0000-4000-8000-000000009911', '00000000-0000-4000-8000-000000009903', 'role.grant', '{"role":"crypto_admin"}'::jsonb, 'promote') $$,
-  '42501', 'approval_required', 'crypto_account_action blocks unapproved crypto_admin grant'
-);
+select ok(to_regprocedure('public.crypto_account_action(uuid,uuid,text,jsonb,text)') is null, 'the old /crypto account path is gone, so /admin is the only way to ask for a grant (0132)');
 select throws_ok(
   $$ select public.admin_account_action('00000000-0000-4000-8000-000000009903', 'feature.grant', '{"feature":"app_admin"}'::jsonb, 'promote app') $$,
   '42501', 'approval_required', 'admin_account_action blocks unapproved app_admin grant'
@@ -166,7 +169,16 @@ select lives_ok(
   'approved account deletion succeeds'
 );
 
--- Key retire approval flow
+-- Key retire: tightening, so one operator by default (0132 tiers), reviewed afterwards.
+select is(
+  (public.crypto_take_key_retire_approval('00000000-0000-4000-8000-000000009911', 'kid-single-01'))->>'tier', 'single',
+  'early key retirement needs no second person by default (tier single)'
+);
+-- The approval mechanics below run with the tier set to dual, as an owner may configure it.
+reset role;
+update private.crypto_action_tiers set tier = 'dual' where action = 'key_retire_early';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000009901', true);
 select throws_ok(
   $$ select public.crypto_take_key_retire_approval('00000000-0000-4000-8000-000000009911', 'kid-old-01') $$,
   '42501', 'approval_required', 'key retire take fails without approval'

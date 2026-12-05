@@ -30,7 +30,7 @@ function perfCount(alg, operation, count) {
 export default {
   id: "E1-cycles",
   title: "Signature suites: time, cycles and instructions per operation",
-  requirements: ["T9-SR-02"],
+  requirements: ["SR-02"],
   async run({ reps, seed }) {
     const run = newRun("E1-cycles", {
       title: "Signature suites: time, cycles and instructions per operation",
@@ -66,8 +66,8 @@ export default {
     console.table(summary);
 
     const median = name => summary[name].median_us;
-    run.check("e1.asymmetric_verify_costs_more_than_mac", "T9-SR-02", median("ES256.verify") > median("HS256.verify") && median("EdDSA.verify") > median("HS256.verify"), "asymmetric verification costs more than an HMAC check", `HS256 ${median("HS256.verify")} µs, ES256 ${median("ES256.verify")} µs, EdDSA ${median("EdDSA.verify")} µs, RS256 ${median("RS256.verify")} µs`);
-    run.check("e1.rsa_signing_is_the_slowest", "T9-SR-02", median("RS256.sign") > Math.max(median("ES256.sign"), median("EdDSA.sign")), "RSA signing is the most expensive operation", `RS256 sign ${median("RS256.sign")} µs`);
+    run.check("e1.asymmetric_verify_costs_more_than_mac", "SR-02", median("ES256.verify") > median("HS256.verify") && median("EdDSA.verify") > median("HS256.verify"), "asymmetric verification costs more than an HMAC check", `HS256 ${median("HS256.verify")} µs, ES256 ${median("ES256.verify")} µs, EdDSA ${median("EdDSA.verify")} µs, RS256 ${median("RS256.verify")} µs`);
+    run.check("e1.rsa_signing_is_the_slowest", "SR-02", median("RS256.sign") > Math.max(median("ES256.sign"), median("EdDSA.sign")), "RSA signing is the most expensive operation", `RS256 sign ${median("RS256.sign")} µs`);
     run.check("e1.hardware_counters", null, perf.available ? true : null, "cycles and instructions per operation", perf.available ? "read from perf" : `not readable (kernel.perf_event_paranoid = ${perf.perf_event_paranoid}; needs 2 or lower)`);
     return run.finish({ per_operation: summary, perf });
   },

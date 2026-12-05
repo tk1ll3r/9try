@@ -169,10 +169,10 @@ describe("evidence and bounds", () => {
   const run = (experiment: string, failed: number): RunSummary => ({ id: `${experiment}-run-0000`, experiment, title: experiment, environment: "browser", commit_sha: null, started_at: "", finished_at: null, passed: 3 - failed, failed, total: 3, notes: null, sample_count: 3, settings: {} });
 
   test("a checklist line is supported only when every part passed", () => {
-    const item = { text: "Sender constraint", requirements: ["T9-SR-04"], experiments: ["E2"] };
-    expect(checklistState(item, [requirement("T9-SR-04", "pass")], [run("E2", 0)]).state).toBe("supported");
-    expect(checklistState(item, [requirement("T9-SR-04", "pass")], [run("E2", 1)]).state).toBe("partly supported");
-    expect(checklistState(item, [requirement("T9-SR-04", "pending")], []).state).toBe("no evidence yet");
+    const item = { text: "Sender constraint", requirements: ["SR-04"], experiments: ["E2"] };
+    expect(checklistState(item, [requirement("SR-04", "pass")], [run("E2", 0)]).state).toBe("supported");
+    expect(checklistState(item, [requirement("SR-04", "pass")], [run("E2", 1)]).state).toBe("partly supported");
+    expect(checklistState(item, [requirement("SR-04", "pending")], []).state).toBe("no evidence yet");
     expect(checklistState({ text: "Runbook", document: "docs/topic09-runbook.md" }, [], []).state).toBe("document");
   });
 
@@ -205,7 +205,7 @@ describe("evidence and bounds", () => {
       created_at: "2026-11-20T12:00:00Z",
       metadata: {
         event_id: 413,
-        requirements: ["T9-SR-04", "T9-SR-11"],
+        requirements: ["SR-04", "SR-11"],
         source: "Request Studio",
         environment: "browser",
         notes: "401 dpop_replayed on second attempt",
@@ -214,7 +214,7 @@ describe("evidence and bounds", () => {
     expect(text).toContain("- **DPoP Replay Refusal** (`report` · `request:POST_/crypto/api/sandbox/items`)");
     expect(text).toContain(`- SHA-256: \`${"a".repeat(64)}\``);
     expect(text).toContain("- Chained event: #413");
-    expect(text).toContain("- Requirements: T9-SR-04, T9-SR-11");
+    expect(text).toContain("- Requirements: SR-04, SR-11");
     expect(text).toContain("- Source: Request Studio · browser");
     expect(text).toContain("- Notes: 401 dpop_replayed on second attempt");
   });
@@ -223,7 +223,7 @@ describe("evidence and bounds", () => {
     const note = buildNoteArtifact({
       title: "k6 DPoP Flood #1",
       kind: "report",
-      requirementIds: ["T9-SR-04", "T9-SR-04", " T9-SR-14 "],
+      requirementIds: ["SR-04", "SR-04", " CR-05 "],
       source: "k6 CLI",
       environment: "cloudflare-edge",
       summary: "p95 latency stayed at 14ms under 200 RPS.",
@@ -234,13 +234,13 @@ describe("evidence and bounds", () => {
     expect(note.filename).toBe("k6-dpop-flood-1.md");
     expect(note.path).toBe("note:k6-dpop-flood-1.md");
     expect(note.markdown).toContain("# k6 DPoP Flood #1");
-    expect(note.markdown).toContain("- **Requirements:** T9-SR-04, T9-SR-14");
+    expect(note.markdown).toContain("- **Requirements:** SR-04, CR-05");
     expect(note.markdown).toContain('{"p95_ms":14}');
     expect(note.metadata).toMatchObject({
       format: "cryptotrust-note-v1",
       source: "k6 CLI",
       environment: "cloudflare-edge",
-      requirements: ["T9-SR-04", "T9-SR-14"],
+      requirements: ["SR-04", "CR-05"],
       has_raw_data: true,
       bytes: note.bytes.byteLength,
     });
@@ -257,10 +257,11 @@ describe("CryptoTrust showcase architecture & zero academic branding", () => {
 
   test("formatControlId / rawControlId and formatChecklistReason keep SR IDs clean without breaking DB compatibility", () => {
     expect(formatControlId("T9-SR-04")).toBe("SR-04");
-    expect(formatControlId("SR-15")).toBe("SR-15");
-    expect(rawControlId("SR-09")).toBe("T9-SR-09");
-    expect(rawControlId("T9-SR-14")).toBe("T9-SR-14");
-    expect(formatChecklistReason("T9-SR-09 pass; docs/topic09-runbook.md")).not.toMatch(/topic09|T9-SR/i);
+    expect(formatControlId("T9-SR-14")).toBe("CR-05");
+    expect(formatControlId("CR-06")).toBe("CR-06");
+    expect(rawControlId("SR-09")).toBe("SR-09");
+    expect(rawControlId("t9-sr-15")).toBe("CR-06");
+    expect(formatChecklistReason("T9-SR-09 pass, T9-SR-16; docs/topic09-runbook.md")).toBe("SR-09 pass, CR-07; Sổ tay vận hành & xoay khóa");
     expect(benchmarkTitle("E2", "fallback")).toContain("DPoP");
   });
 

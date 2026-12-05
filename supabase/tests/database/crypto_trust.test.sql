@@ -30,7 +30,7 @@ select is(has_function_privilege('anon','public.crypto_overview(uuid)','EXECUTE'
 select is(has_function_privilege('authenticated','public.crypto_overview(uuid)','EXECUTE'),true,'signed-in users can reach the RPC, which still checks the role');
 select is(has_table_privilege('authenticated','public.crypto_security_events','SELECT'),false,'signed-in users cannot read the security log directly');
 select is(has_table_privilege('authenticated','public.crypto_requirements','SELECT'),false,'signed-in users cannot read evaluation tables directly');
-select is(has_function_privilege('service_role','public.crypto_ingest_events(jsonb)','EXECUTE'),true,'the local ingest worker may append events');
+select is(to_regprocedure('public.crypto_ingest_events(jsonb)') is null,true,'the uncalled ingest function is gone (0132)');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000006001',true);
@@ -54,7 +54,7 @@ select lives_ok($$ select public.crypto_traceability('00000000-0000-4000-8000-00
 select is((select (public.crypto_traceability('00000000-0000-4000-8000-000000006101')->'coverage'->>'total')::integer),32,'all seeded requirements are visible');
 select lives_ok($$ select public.crypto_audit('00000000-0000-4000-8000-000000006101') $$,'the admin reads the audit view');
 select lives_ok($$ select public.crypto_evidence('00000000-0000-4000-8000-000000006101') $$,'the admin reads evidence');
-select lives_ok($$ select public.crypto_log_event('00000000-0000-4000-8000-000000006101','export_checked', '{"format":"csv"}'::jsonb) $$,'the admin can record an audited action');
+select lives_ok($$ select public.crypto_log_event('00000000-0000-4000-8000-000000006101','client.export_checked', '{"format":"csv"}'::jsonb) $$,'the admin can record an audited action (client.* from the console)');
 select is((select (public.crypto_verify_chain('00000000-0000-4000-8000-000000006101')->>'ok')::boolean),true,'the append-only chain verifies');
 
 reset role;
@@ -66,13 +66,7 @@ select lives_ok($$ select public.crypto_ack_detection('00000000-0000-4000-8000-0
 select is((select (public.crypto_detections('00000000-0000-4000-8000-000000006101')->'items'->0->>'status')),'acknowledged','the detection is acknowledged');
 
 reset role;
-create temp table crypto_ingest_result(n integer);
-grant all on crypto_ingest_result to service_role;
-set local role service_role;
-insert into crypto_ingest_result(n)
-select public.crypto_ingest_events('[{"source":"edge","event_type":"probe","decision":"allow","route":"/crypto/api/overview","status":200}]'::jsonb);
-reset role;
-select is((select n from crypto_ingest_result),1,'the service role can append an edge event');
+select ok(exists(select 1 from private.append_crypto_event('{"source":"edge","event_type":"probe","decision":"allow","route":"/crypto/api/overview","status":200}'::jsonb)),'an edge event is appended to the chain');
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000006001',true);
 select is((select (public.crypto_verify_chain('00000000-0000-4000-8000-000000006101')->>'ok')::boolean),true,'the append-only chain still verifies after ingest');
