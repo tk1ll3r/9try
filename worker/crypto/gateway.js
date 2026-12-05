@@ -65,10 +65,10 @@ export async function handleCryptoRequest(request, env, ctx) {
   const trace = new Trace();
   const { guardKey, event } = await describe(request, url, found);
   const call = { request, env, exec: ctx, url, trace, event, guardKey, headers: {}, route: found?.route, params: found?.params ?? [] };
-  const respond = (body, status) => json(body, status, {
+  const respond = (body, status, { quiet = false } = {}) => json(body, status, {
     ...cors(request, env),
     ...call.headers,
-    ...trace.headers(),
+    ...(quiet ? {} : trace.headers()),
     "X-Request-Id": event.request_id,
     "X-Crypto-Policy-Version": POLICY_VERSION,
   });
@@ -93,6 +93,10 @@ export async function handleCryptoRequest(request, env, ctx) {
     if (worthLogging) {
       emit(env, ctx, { ...event, status, decision: "deny", reason, stage: trace.failed?.step ?? null, latency_ms: Date.now() - started });
     }
+    // Outside the sandbox, a caller refused at the token or proof step learns only that it was refused
+    // and the request id; which check failed is in the edge log, where the console reads it.
+    const quiet = call.route?.plane !== "sandbox" && ["token", "proof"].includes(trace.failed?.step) && code !== "use_dpop_nonce";
+    if (quiet) return respond({ error: "unauthorized", reason: null, message: "Authentication failed.", request_id: event.request_id }, status === 403 ? 401 : status, { quiet: true });
     return respond({
       error: code,
       reason: known ? error.detail?.reason ?? null : null,

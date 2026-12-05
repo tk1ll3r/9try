@@ -2,6 +2,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(43);
+-- These calls stand for the gateway: dual mode inside this rolled-back transaction (0131 makes v3 the default;
+-- the signed door itself is tested in gateway_attestation_v3.test.sql).
+update private.crypto_settings set attestation_mode = 'dual' where singleton;
 
 insert into auth.users(id, instance_id, aud, role, email)
 values
@@ -80,7 +83,8 @@ select is((select (public.crypto_revoke_other_sessions('00000000-0000-4000-8000-
 select throws_ok($$ select public.crypto_overview('00000000-0000-4000-8000-000000009102') $$,'42501','session expired','an ended session can no longer read');
 select ok((select (public.crypto_record_evidence('00000000-0000-4000-8000-000000009101','bundle','Evidence bundle','bundle:ops-test.zip',repeat('c',64),'{"files":3}'::jsonb)->>'event_id') is not null),'a bundle checksum is recorded in the chain');
 select throws_ok($$ select public.crypto_record_evidence('00000000-0000-4000-8000-000000009101','bundle','Bad','bundle:bad.zip','not-a-hash') $$,'22023','malformed evidence record','a checksum must be a SHA-256 hex digest');
-select is((select public.crypto_overview('00000000-0000-4000-8000-000000009101')->>'attestation'),'off','attestation is off until the owner sets a secret');
+-- 0131 can only be applied with a v3 key installed, so in dual mode the overview says "dual" (0130).
+select is((select public.crypto_overview('00000000-0000-4000-8000-000000009101')->>'attestation'),'dual','in dual mode with a v3 key installed, the overview says dual');
 
 -- ---- a changed event raises H6 in the next sweep ----
 reset role;

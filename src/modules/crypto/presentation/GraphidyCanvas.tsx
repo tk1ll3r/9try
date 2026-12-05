@@ -16,7 +16,7 @@ export interface GraphidyCanvasProps {
   blockedCount?: number;
   sealedBatches?: number;
   pendingAudit?: number;
-  attestation?: "off" | "enforced";
+  attestation?: "off" | "dual" | "enforced";
   events24h?: number;
   deny24h?: number;
 }
@@ -188,7 +188,7 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
     if (!gatewayOk) flagged.add("gateway");
     if (openDetections > 0) flagged.add("siem");
     if (blockedCount > 0) flagged.add("policy");
-    if (attestation === "off") flagged.add("dpop");
+    if (attestation !== "enforced") flagged.add("dpop");
     if (pendingAudit >= 200) flagged.add("audit");
     return flagged;
   }, [attestation, blockedCount, gatewayOk, openDetections, pendingAudit]);

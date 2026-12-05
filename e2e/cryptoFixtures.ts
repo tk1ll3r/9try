@@ -140,6 +140,7 @@ export async function mockCryptoGateway(page: Page) {
     const path = new URL(route.request().url()).pathname.replace(/^\/crypto\/api/, "");
     const method = route.request().method();
     if (path === "/token") return answer(route, { token: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCJ9.e30.sig", token_type: "DPoP", expires_in: 300, session_id: "session-1", scope: "crypto", roles: ["crypto_admin", "app_admin"] });
+    if (path === "/sandbox/token") return answer(route, { token: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCJ9.e30.sandbox", token_type: "DPoP", expires_in: 120 });
     if (path === "/app-admin/rpc/admin_health") return answer(route, {
       users: 61, new_7d: 6, dau: 17, wau: 33, mau: 43, daily: [], push_users: 14, push_services: { google: 9, apple: 5 },
       with_username: 50, with_avatar: 38, with_name: 61, open_reports: 1, unread_feedback: 3, errors_24h: 4, error_kinds_24h: 1,

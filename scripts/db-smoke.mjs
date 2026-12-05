@@ -25,6 +25,8 @@ async function realDatabase() {
   const { default: pg } = await import("pg");
   const client = new pg.Client({ connectionString: url });
   await client.connect();
+  // Test JWTs carry no session_id; only this session may skip that check (migration 0131).
+  await client.query("set crypto.test_mode = 'on'");
   return {
     run: async sql => [await client.query(sql)].flat().map(result => result.rows),
     recover: () => client.query("rollback; reset role;"),
@@ -54,6 +56,21 @@ await db.exec(`
   create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
     insert into cron.job(jobname, schedule, command) values (job_name, schedule, command)
     on conflict(jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;
+  create function cron.unschedule(job_name text) returns boolean language sql as $$
+    with gone as (delete from cron.job where jobname = job_name returning 1) select exists(select 1 from gone) $$;
+  create function cron.unschedule(job_id bigint) returns boolean language sql as $$
+    with gone as (delete from cron.job where jobid = job_id returning 1) select exists(select 1 from gone) $$;
+  -- Supabase Vault stand-in: same functions and view, secrets kept in clear (the real one encrypts them).
+  create schema vault;
+  create table vault.secrets(id uuid primary key default gen_random_uuid(), name text unique, description text not null default '',
+    secret text not null, key_id uuid, nonce bytea, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create view vault.decrypted_secrets as select id, name, description, secret, secret as decrypted_secret, key_id, nonce, created_at, updated_at from vault.secrets;
+  create function vault.create_secret(new_secret text, new_name text default null, new_description text default '', new_key_id uuid default null)
+    returns uuid language sql as $$ insert into vault.secrets(secret, name, description) values (new_secret, new_name, coalesce(new_description, '')) returning id $$;
+  create function vault.update_secret(secret_id uuid, new_secret text default null, new_name text default null, new_description text default null, new_key_id uuid default null)
+    returns void language sql as $$ update vault.secrets set secret = coalesce(new_secret, secret), name = coalesce(new_name, name),
+      description = coalesce(new_description, description), updated_at = now() where id = secret_id $$;
+  revoke all on schema vault from public;
   -- Realtime stand-in: realtime.send records the event the way Supabase stores broadcasts.
   create schema realtime;
   create table realtime.messages(id bigserial primary key, topic text, extension text default 'broadcast', event text, payload jsonb, private boolean);
@@ -92,10 +109,16 @@ await db.exec(`
 `);
 
 for (const file of readdirSync(`${repo}supabase/migrations`).sort()) {
-  try { await db.exec(readFileSync(`${repo}supabase/migrations/${file}`, "utf8")); console.log("migrated", file); }
+  try {
+    await db.exec(readFileSync(`${repo}supabase/migrations/${file}`, "utf8")); console.log("migrated", file);
+    // 0131 switches attestation to v3 only when a user key exists, as the owner's release order requires.
+    if (file.startsWith("0130_")) await db.exec("select public.crypto_install_gw_key('u-smoke', 'user', repeat('k', 40))");
+  }
   catch (error) { console.log("MIGRATION FAILED", file, "→", error.message); process.exit(1); }
 }
 
+  // Test JWTs carry no session_id; only this session may skip that check (migration 0131).
+  await db.exec("set crypto.test_mode = 'on'");
   return {
     run: async sql => (await db.exec(sql)).map(result => result.rows),
     recover: () => db.exec("rollback; reset role;"),

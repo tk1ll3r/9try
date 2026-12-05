@@ -1,3 +1,4 @@
+import { gwEnabled, gwRequest } from "../gw.js";
 import { attestation, HttpError, readBody, rpc, sha256Hex } from "../http.js";
 import { route } from "./route.js";
 
@@ -132,19 +133,34 @@ async function deleteAccountHandler(call) {
     "Content-Type": "application/json",
     "X-Crypto-Request-Id": call.event.request_id,
   };
-  // Sign v2 attestation for the SQL preparation RPC that the Edge Function invokes.
-  const attested = await attestation(call.env, call.supabaseToken, "admin_prepare_account_deletion", undefined, {
-    sessionId: call.sessionId,
-    subject: call.subject,
-  });
-  if (attested) headers["X-Crypto-Gateway"] = attested;
+  let payload;
+  if (gwEnabled(call.env)) {
+    // v3: the Edge Function receives the database call already signed and forwards it unchanged;
+    // it deletes the account named in the signed body, so it cannot be pointed at anyone else.
+    const signed = await gwRequest(call.env, {
+      fn: "admin_prepare_account_deletion",
+      args: { p_user: user, p_confirm: confirm, p_reason: reason },
+      subject: call.subject,
+      sessionId: call.sessionId,
+      requestId: call.event.request_id,
+    });
+    payload = { gw: { body: signed.body, headers: signed.headers } };
+  } else {
+    // Legacy v2 attestation for the SQL preparation RPC that the Edge Function invokes.
+    const attested = await attestation(call.env, call.supabaseToken, "admin_prepare_account_deletion", undefined, {
+      sessionId: call.sessionId,
+      subject: call.subject,
+    });
+    if (attested) headers["X-Crypto-Gateway"] = attested;
+    payload = { user, confirm, reason };
+  }
 
   let response;
   try {
     response = await fetch(`${call.env.SUPABASE_URL}/functions/v1/admin-delete-account`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ user, confirm, reason }),
+      body: JSON.stringify(payload),
     });
   } catch {
     throw new HttpError(502, "edge_function_unavailable", "The account deletion service is unavailable.");

@@ -18,7 +18,7 @@ export const e2: Experiment = {
   limits: "Round-trip time from this browser, network included; under DPoP it also contains making the proof here. The certificate-bound profile (RFC 8705) is measured in the lab.",
   async run(api, say) {
     const started = new Date();
-    const { token } = await api.credentials(120);
+    const { token } = await api.sandboxCredentials(100);
     const thief = api.newSigner();
     const path = (profile: "p0" | "p1") => sandboxPath({ ...defaultTarget, profile });
     const samples: Sample[] = [];

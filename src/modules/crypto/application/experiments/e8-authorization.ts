@@ -21,7 +21,7 @@ export const e8: Experiment = {
   limits: "Invented people and objects in the sandbox. The same split between a coarse gateway decision and the resource server's object check protects the real user flow through row-level security.",
   async run(api, say) {
     const started = new Date();
-    const { token } = await api.credentials(120);
+    const { token } = await api.sandboxCredentials(100);
     const samples: Sample[] = [];
     const gaps: Record<PolicyMode, number> = { rbac: 0, abac: 0, rebac: 0 };
     let wrongFinal = 0;

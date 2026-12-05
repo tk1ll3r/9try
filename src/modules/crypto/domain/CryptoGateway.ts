@@ -438,7 +438,7 @@ export interface Overview {
   chain: ChainState | null;
   audit?: { batches: number; last_sealed_at: string | null; sealed_until: number; pending_events: number; oldest_pending_at: string | null; failed_batches: number };
   /** Whether the database refuses crypto calls that did not come through the gateway (migration 0090). */
-  attestation?: "off" | "enforced";
+  attestation?: "off" | "dual" | "enforced";
   reviews?: { unreviewed: number; suspicious: number };
   approvals?: { pending: number; overdue: number; waiting_for_others: number; approved_mine: number };
 }

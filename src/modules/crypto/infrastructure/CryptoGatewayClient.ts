@@ -72,6 +72,7 @@ function parseTrace(header: string | null): TraceStep[] {
 export class CryptoGatewayClient implements RequestPort {
   private admin: AdminSession | null = null;
   private minting: Promise<AdminSession> | null = null;
+  private sandbox: { token: string; expiresAt: number; adminToken: string } | null = null;
   private refreshing: Promise<Session> | null = null;
   readonly dpop = new DpopSession();
 
@@ -355,6 +356,21 @@ export class CryptoGatewayClient implements RequestPort {
   }
 
   /**
+   * A token for the sandbox only (its own audience, two minutes), bound to the same key as the admin
+   * token. `fresh` asks for a new one, signed by whichever key signs now (the rotation drill).
+   */
+  async sandboxCredentials(minLifetimeSeconds = 30, { fresh = false }: { fresh?: boolean } = {}) {
+    const lifetime = Math.min(minLifetimeSeconds, 100) * 1000;
+    const admin = await this.adminSession(fresh, lifetime);
+    if (fresh || !this.sandbox || this.sandbox.adminToken !== admin.token || this.sandbox.expiresAt < Date.now() + lifetime) {
+      const body = await this.request<{ token?: string; expires_in?: number }>("/crypto/api/sandbox/token", { method: "POST" });
+      if (!body.token || !body.expires_in) throw new CryptoApiError(502, "sandbox_token_invalid", "The CryptoTrust gateway returned an incomplete sandbox token.");
+      this.sandbox = { token: body.token, expiresAt: Date.now() + body.expires_in * 1000, adminToken: admin.token };
+    }
+    return { token: this.sandbox.token };
+  }
+
+  /**
    * Sends exactly the given request and reports what came back, whatever the status. Nothing is
    * added, retried or renewed, so a deliberately wrong request arrives as written.
    */
@@ -421,9 +437,10 @@ export class CryptoGatewayClient implements RequestPort {
       try {
         return await this.read<T>(response);
       } catch (error) {
+        // Outside the sandbox the gateway answers a refused token with a bare "unauthorized".
         const retryable = error instanceof CryptoApiError
           && response.status === 401
-          && (error.code === "admin_token_invalid" || error.code === "supabase_token_invalid");
+          && (error.code === "unauthorized" || error.code === "admin_token_invalid" || error.code === "supabase_token_invalid");
         if (attempt === 0 && retryable) {
           this.admin = null;
           admin = await this.adminSession(true);
@@ -478,7 +495,8 @@ export class CryptoGatewayClient implements RequestPort {
   }
 
   private async mint(supabase: Session): Promise<AdminSession> {
-    const proof = await this.dpop.proof("POST", "/crypto/api/token");
+    // The first proof carries the hash of the sign-in token it comes with (ath).
+    const proof = await this.dpop.proof("POST", "/crypto/api/token", supabase.access_token);
     const response = await fetch("/crypto/api/token", {
       method: "POST",
       headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },

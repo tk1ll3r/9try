@@ -157,6 +157,8 @@ export interface RequestPort {
   newSigner(): ProofSigner;
   /** The current token, renewed first when less than the given lifetime is left on it. */
   credentials(minLifetimeSeconds?: number): Promise<{ token: string; supabaseToken: string; sessionId: string }>;
+  /** A token for the sandbox only (two minutes, its own audience); `fresh` asks the gateway for a new one. */
+  sandboxCredentials(minLifetimeSeconds?: number, options?: { fresh?: boolean }): Promise<{ token: string }>;
   /** Sends exactly the given request and reports the answer, whatever its status. */
   exchange(raw: RawRequest, signal?: AbortSignal): Promise<Exchange>;
 }

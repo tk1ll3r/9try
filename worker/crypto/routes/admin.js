@@ -2,7 +2,7 @@ import { HttpError, callDb, readBody, rpc, sha256Hex } from "../http.js";
 import { block, limitsOf, listBlocks, unblock } from "../guard.js";
 import { handleGanRequest, handleSiemRequest, isGanRoute, isSiemRoute, SiemError } from "../siem.js";
 import { query } from "../telemetry.js";
-import { describeKeys, publicKeys, rotate, signToken, TOKEN_TTL_SECONDS, activeKid } from "../tokens.js";
+import { describeKeys, publicKeys, rotate, signToken, SANDBOX_TTL_SECONDS, TOKEN_TTL_SECONDS, activeKid } from "../tokens.js";
 import { route } from "./route.js";
 
 // The admin plane: the CryptoTrust console. Every handler runs after the guard, the token, the
@@ -90,6 +90,18 @@ async function mintAdminToken(call) {
 
 export const adminRoutes = [
   route("POST", "/crypto/api/token", { plane: "mint", action: "admin.token", event: "token_issued", handler: mintAdminToken }),
+
+  // A short token for the sandbox only (its own audience), bound to the same key as the admin token.
+  route("POST", "/crypto/api/sandbox/token", {
+    plane: "admin",
+    action: "admin.read",
+    event: "sandbox_token_issued",
+    handler: async call => ({
+      token: await signToken(call.env, "sandbox", { sub: call.subject, sid: call.sessionId, jkt: call.proof.jkt, roles: call.claims.roles ?? [], scope: call.claims.scope }),
+      token_type: "DPoP",
+      expires_in: SANDBOX_TTL_SECONDS,
+    }),
+  }),
 
   ...Object.entries(READ_RPCS).map(([path, name]) => route("GET", path, { ...read, handler: call => db(call, name) })),
 

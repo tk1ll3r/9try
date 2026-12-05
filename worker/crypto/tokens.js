@@ -9,9 +9,24 @@ import { retireKey, rotateKey, storedKeys } from "./guard.js";
 // keeps the previous key for verification until every token it signed has expired.
 
 export const TOKEN_TTL_SECONDS = 300;
+export const SANDBOX_TTL_SECONDS = 120;
 export const ISSUER = "crypto-gateway";
-export const AUDIENCES = { admin: "crypto-admin" };
+const DEFAULT_ORIGIN = "https://9try.gnouht.space";
 export const SUPPORTED_ALGS = ["ES256", "EdDSA"];
+
+/**
+ * One audience per plane, named by the resource it opens (RFC 8707 style): a token for the admin
+ * console is refused by the sandbox and the other way round. /crypto and /admin share the admin
+ * resource; the policy step tells their roles apart.
+ */
+export function audienceOf(env, plane) {
+  const origin = (env.CRYPTO_RESOURCE_ORIGIN ?? DEFAULT_ORIGIN).replace(/\/+$/, "");
+  if (plane === "admin") return `${origin}/crypto/api/admin`;
+  if (plane === "sandbox") return `${origin}/crypto/api/sandbox`;
+  throw new HttpError(500, "unknown_audience");
+}
+
+const TTL = { admin: TOKEN_TTL_SECONDS, sandbox: SANDBOX_TTL_SECONDS };
 const KEY_CACHE_SECONDS = 30;
 const KID_MISS_REFRESH_SECONDS = 5;
 const OVERLAP_SECONDS = TOKEN_TTL_SECONDS + 60;
@@ -88,17 +103,18 @@ export async function signToken(env, plane, { sub, sid, jkt, roles = [], scope }
   return new SignJWT({ sid, scope, cnf: { jkt }, roles })
     .setProtectedHeader({ alg: active.alg, typ: "at+jwt", kid: active.kid })
     .setIssuer(ISSUER)
-    .setAudience(AUDIENCES[plane])
+    .setAudience(audienceOf(env, plane))
     .setSubject(sub)
     .setIssuedAt()
-    .setExpirationTime(`${TOKEN_TTL_SECONDS}s`)
+    .setExpirationTime(`${TTL[plane]}s`)
     .setJti(crypto.randomUUID())
     .sign(active.privateKey);
 }
 
 /** Verifies a gateway access token for one plane. The reason of a refusal is a stable code. */
 export async function verifyToken(env, plane, token) {
-  const invalid = reason => new HttpError(401, plane === "admin" ? "admin_token_invalid" : "token_invalid", "The access token was refused.", { reason });
+  // One code for every plane: detection rule H13 and the console read admin_token_invalid:<reason>.
+  const invalid = reason => new HttpError(401, "admin_token_invalid", "The access token was refused.", { reason });
   let header;
   try {
     header = decodeProtectedHeader(token);
@@ -120,8 +136,11 @@ export async function verifyToken(env, plane, token) {
   try {
     const { payload } = await jwtVerify(token, await importJWK(key.publicJwk, key.alg), {
       issuer: ISSUER,
-      audience: AUDIENCES[plane],
+      audience: audienceOf(env, plane),
       algorithms: [key.alg],
+      typ: "at+jwt",
+      requiredClaims: ["exp", "iat", "jti", "sub", "sid", "cnf"],
+      maxTokenAge: `${TTL[plane]}s`,
       clockTolerance: 5,
     });
     if (!payload.sub || !payload.sid || !payload.cnf?.jkt) throw invalid("missing_claims");
@@ -129,7 +148,8 @@ export async function verifyToken(env, plane, token) {
   } catch (error) {
     if (error instanceof HttpError) throw error;
     const reason = { ERR_JWT_EXPIRED: "expired", ERR_JWS_SIGNATURE_VERIFICATION_FAILED: "bad_signature" }[error?.code]
-      ?? (error?.claim === "aud" ? "wrong_audience" : error?.claim === "iss" ? "wrong_issuer" : "invalid");
+      ?? (error?.claim === "aud" ? "wrong_audience" : error?.claim === "iss" ? "wrong_issuer" : error?.claim === "iat" ? "too_old"
+        : error?.code === "ERR_JWT_CLAIM_VALIDATION_FAILED" && error?.reason === "missing" ? "missing_claims" : "invalid");
     throw invalid(reason);
   }
 }
@@ -190,37 +210,74 @@ export async function publicKeys(env) {
   ];
 }
 
-/** Who the Supabase access token belongs to. The Auth server stays the authority for sign-in. */
+function loopback(url) {
+  try {
+    return ["127.0.0.1", "localhost", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Who the Supabase access token belongs to, checked here against the project's published keys
+ * (ES256, RFC 8725: the algorithm list is ours, not the token's). Nothing falls back to asking the
+ * Auth server: a token that does not verify is refused with its reason, and an unreachable key set
+ * (after the cache) is a 503, never a pass.
+ *
+ * The one exception is local development against a stack that still signs HS256: with
+ * CRYPTO_AUTH_DEV_FALLBACK=1 and a loopback SUPABASE_URL, an HS256 token is checked by that local
+ * Auth server. Production cannot reach this branch.
+ */
 export async function supabaseUser(env, token) {
   if (!env.SUPABASE_URL) throw new HttpError(500, "supabase_not_configured");
+  const invalid = reason => new HttpError(401, "supabase_token_invalid", "The sign-in token was refused.", { reason });
+  let header;
   try {
-    const jwksUrl = env.SUPABASE_JWKS_URL ?? `${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`;
-    if (!remoteJwks || remoteJwksUrl !== jwksUrl) {
-      remoteJwks = createRemoteJWKSet(new URL(jwksUrl));
-      remoteJwksUrl = jwksUrl;
-    }
+    header = decodeProtectedHeader(token);
+  } catch {
+    throw invalid("malformed");
+  }
+  if (header.alg === "HS256" && env.CRYPTO_AUTH_DEV_FALLBACK === "1" && loopback(env.SUPABASE_URL)) return localAuthUser(env, token);
+  if (header.alg !== "ES256") throw invalid("algorithm_not_allowed");
+
+  const jwksUrl = env.SUPABASE_JWKS_URL ?? `${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`;
+  if (!remoteJwks || remoteJwksUrl !== jwksUrl) {
+    remoteJwks = createRemoteJWKSet(new URL(jwksUrl));
+    remoteJwksUrl = jwksUrl;
+  }
+  try {
     const { payload } = await jwtVerify(token, remoteJwks, {
       issuer: `${env.SUPABASE_URL}/auth/v1`,
       audience: "authenticated",
-      algorithms: ["ES256", "RS256"],
+      algorithms: ["ES256"],
+      requiredClaims: ["sub", "exp", "iat", "session_id"],
+      maxTokenAge: "3605s",
       clockTolerance: 5,
     });
-    if (!payload.sub) throw new Error("missing sub");
-    return { sub: payload.sub, role: payload.role ?? "authenticated" };
-  } catch {
-    // Older local projects sign access tokens with the legacy HS256 secret. The Auth server
-    // remains the authority for those tokens, so ask it rather than trusting an unverified JWT.
-    let response;
-    try {
-      response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-        headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "", Authorization: `Bearer ${token}` },
-      });
-    } catch {
-      throw new HttpError(502, "auth_unavailable");
-    }
-    if (!response.ok) throw new HttpError(401, "supabase_token_invalid");
-    const user = await response.json();
-    if (!user?.id) throw new HttpError(401, "supabase_token_invalid");
-    return { sub: user.id, role: user.role ?? "authenticated" };
+    return { sub: payload.sub, role: payload.role ?? "authenticated", session_id: payload.session_id };
+  } catch (error) {
+    if (["ERR_JWKS_TIMEOUT", "ERR_JOSE_GENERIC"].includes(error?.code) || error instanceof TypeError) throw new HttpError(503, "auth_unavailable");
+    if (error?.code === "ERR_JWKS_NO_MATCHING_KEY") throw invalid("unknown_kid");
+    if (error?.code === "ERR_JWT_EXPIRED") throw invalid("expired");
+    if (error?.code === "ERR_JWS_SIGNATURE_VERIFICATION_FAILED") throw invalid("bad_signature");
+    if (error?.claim === "aud") throw invalid("wrong_audience");
+    if (error?.claim === "iss") throw invalid("wrong_issuer");
+    if (error?.code === "ERR_JWT_CLAIM_VALIDATION_FAILED") throw invalid(error?.reason === "missing" ? "missing_claims" : "invalid_claims");
+    throw invalid("invalid");
   }
+}
+
+async function localAuthUser(env, token) {
+  let response;
+  try {
+    response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "", Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new HttpError(503, "auth_unavailable");
+  }
+  if (!response.ok) throw new HttpError(401, "supabase_token_invalid", "The sign-in token was refused.", { reason: "local_auth_refused" });
+  const user = await response.json();
+  if (!user?.id) throw new HttpError(401, "supabase_token_invalid", "The sign-in token was refused.", { reason: "local_auth_refused" });
+  return { sub: user.id, role: user.role ?? "authenticated" };
 }

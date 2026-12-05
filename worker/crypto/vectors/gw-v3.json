@@ -1,0 +1,18 @@
+{
+  "description": "Attestation v3 (migration 0130): one call signed by the gateway, recomputed independently with node:crypto. Used by worker/crypto/gw.test.js and supabase/tests/database/gateway_attestation_v3.test.sql.",
+  "keyid": "u-vector",
+  "kind": "user",
+  "secret": "gw-vector-user-key-0123456789abcdef0123",
+  "created": 1764900000,
+  "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+  "method": "POST",
+  "request_id": "req-vector-1",
+  "session": "0b9e3c52-0000-4000-8000-000000000001",
+  "subject": "11111111-1111-4111-8111-111111111111",
+  "body": "{\"fn\":\"crypto_overview\",\"args\":{\"p_session_id\":\"0b9e3c52-0000-4000-8000-000000000001\"}}",
+  "content_digest": "sha-256=:kyLsru2M32qx5jE2p5q82yKvFA+oMfCLmcRxykTeJAc=:",
+  "signature_params": "(\"@method\" \"content-digest\" \"x-crypto-request-id\" \"x-crypto-session\" \"x-crypto-subject\");created=1764900000;nonce=\"AAAAAAAAAAAAAAAAAAAAAA\";keyid=\"u-vector\";alg=\"hmac-sha256\";tag=\"9try-gw-db-v3\"",
+  "signature_input": "gw=(\"@method\" \"content-digest\" \"x-crypto-request-id\" \"x-crypto-session\" \"x-crypto-subject\");created=1764900000;nonce=\"AAAAAAAAAAAAAAAAAAAAAA\";keyid=\"u-vector\";alg=\"hmac-sha256\";tag=\"9try-gw-db-v3\"",
+  "base": "\"@method\": POST\n\"content-digest\": sha-256=:kyLsru2M32qx5jE2p5q82yKvFA+oMfCLmcRxykTeJAc=:\n\"x-crypto-request-id\": req-vector-1\n\"x-crypto-session\": 0b9e3c52-0000-4000-8000-000000000001\n\"x-crypto-subject\": 11111111-1111-4111-8111-111111111111\n\"@signature-params\": (\"@method\" \"content-digest\" \"x-crypto-request-id\" \"x-crypto-session\" \"x-crypto-subject\");created=1764900000;nonce=\"AAAAAAAAAAAAAAAAAAAAAA\";keyid=\"u-vector\";alg=\"hmac-sha256\";tag=\"9try-gw-db-v3\"",
+  "signature": "gw=:SqHcD6cYLbj7643K1kvanGWwsMrDTsLU28OzHLXGKu8=:"
+}

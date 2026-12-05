@@ -2,6 +2,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(26);
+-- These calls stand for the gateway: dual mode inside this rolled-back transaction (0131 makes v3 the default;
+-- the signed door itself is tested in gateway_attestation_v3.test.sql).
+update private.crypto_settings set attestation_mode = 'dual' where singleton;
 
 insert into auth.users(id, instance_id, aud, role, email)
 values

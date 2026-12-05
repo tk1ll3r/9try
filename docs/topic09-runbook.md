@@ -35,6 +35,33 @@ The lab is never reachable from the product: its ports are loopback only and its
 Order matters: a Worker that calls `crypto_record_run`, `crypto_account_action` or the 0090 functions before
 the migration answers `502 database_error` for those routes (the rest of the console keeps working).
 
+### 2a. Attestation v3 (0130, then 0131) — prepared 2026-12-05
+
+The Worker → database proof becomes one signed door, `public.gw(text)`: RFC 9421 `hmac-sha256` over the
+method, the RFC 9530 Content-Digest of the exact call, the request id, the session and the subject, with a
+nonce the database remembers. Keys live in Supabase Vault and in the Worker secret `CRYPTO_GW_KEYS`.
+
+1. **Database, 0130 only.** Move `0131_gateway_attestation_v3_required.sql` out of `supabase/migrations/`,
+   run `npx --no-install supabase@2.119.0 db push --dry-run` (it must list 0130 only), then `db push`,
+   then put 0131 back. 0130 is `dual`: the live Worker keeps working unchanged.
+2. **Two keys.** `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`, twice.
+   In the SQL editor: `select public.crypto_install_gw_key('u-2612', 'user', '<first>');` and
+   `select public.crypto_install_gw_key('s-2612', 'service', '<second>');`.
+3. **Worker secret.** `npx wrangler secret put CRYPTO_GW_KEYS` with
+   `{"user":{"keyid":"u-2612","secret":"<first>"},"service":{"keyid":"s-2612","secret":"<second>"}}`.
+4. **Edge Function.** `npx --no-install supabase@2.119.0 functions deploy admin-delete-account` (forwards
+   the signed call).
+5. **Site and Worker.** `npm run deploy`. Read back: `/crypto` opens, the "Xác thực DB" tile says
+   "đang chuyển"; in SQL `select * from private.gw_stats order by day desc;` shows `ok:user` growing.
+6. **After a clean day, 0131.** `db push` (lists 0131 only). The tile says "đang bật"; a direct call to a
+   `crypto_*`/`admin_*` function with an admin session is refused. 0131 refuses to apply if no user key is
+   installed.
+
+Rollback before 0131: `npx wrangler secret put CRYPTO_ATTESTATION` with `v2` (the legacy header) and
+redeploy, or `npx wrangler rollback`. After 0131, break-glass (chained, visible in the audit):
+`select public.crypto_set_attestation_mode('dual');` — then an older Worker works again; switch back with
+`'v3'` once fixed. Retire a leaked key with `select public.crypto_retire_gw_key('<keyid>');` and install a new one.
+
 ## 3. Local stack
 
 ```sh

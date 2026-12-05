@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { gwRequest } from "../worker/crypto/gw.js";
 
 const workerUrl = process.env.WORKER_URL ?? "http://127.0.0.1:8787";
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
@@ -98,6 +99,13 @@ async function postgrest(path, { method = "POST", body, headers = {} } = {}) {
   return data;
 }
 
+// Release order: the database holds the attestation keys before a v3 Worker calls it.
+if (process.env.CRYPTO_GW_KEYS) {
+  const keys = JSON.parse(process.env.CRYPTO_GW_KEYS);
+  await postgrest("rpc/crypto_install_gw_key", { body: { p_keyid: keys.user.keyid, p_kind: "user", p_secret: keys.user.secret } });
+  if (keys.service) await postgrest("rpc/crypto_install_gw_key", { body: { p_keyid: keys.service.keyid, p_kind: "service", p_secret: keys.service.secret } });
+}
+
 await ensureUser(adminEmail, adminPassword);
 await ensureUser(normalEmail, normalPassword);
 const admin = await signIn(adminEmail, adminPassword);
@@ -111,7 +119,7 @@ const verifyUrl = `${workerUrl}/crypto/api/verify`;
 const unknownUrl = `${workerUrl}/crypto/api/not-a-route`;
 const revokeUrl = `${workerUrl}/crypto/api/sessions/revoke`;
 
-const tokenProof = await dpopProof(keyA, "POST", tokenUrl);
+const tokenProof = await dpopProof(keyA, "POST", tokenUrl, admin.access_token);
 const tokenResponse = await call(tokenUrl, {
   method: "POST",
   headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: tokenProof },
@@ -148,7 +156,7 @@ const unknown = await call(unknownUrl, {
   headers: { Authorization: `DPoP ${adminToken}`, DPoP: unknownProof, "X-Supabase-Token": admin.access_token },
 });
 
-const normalProof = await dpopProof(keyB, "POST", tokenUrl);
+const normalProof = await dpopProof(keyB, "POST", tokenUrl, normal.access_token);
 const normalToken = await call(tokenUrl, {
   method: "POST",
   headers: { Authorization: `Bearer ${normal.access_token}`, DPoP: normalProof },
@@ -162,10 +170,37 @@ const audit = await call(auditUrl, {
 
 
 // ---- The enforcement steps, the sandbox, the guard and key rotation --------------------------------
+const adminCall = async (url, method = "GET", body) => call(url, {
+  method,
+  headers: {
+    Authorization: `DPoP ${adminToken}`,
+    DPoP: await dpopProof(keyA, method, url.split("?")[0], adminToken),
+    "X-Supabase-Token": admin.access_token,
+    ...(body ? { "Content-Type": "application/json" } : {}),
+  },
+  body: body ? JSON.stringify(body) : undefined,
+});
+// The sandbox takes only its own tokens (another audience, two minutes), bound to the same key.
+const mintSandbox = async () => {
+  const issued = await adminCall(`${workerUrl}/crypto/api/sandbox/token`, "POST");
+  if (!issued.body?.token) throw new Error(`sandbox token: ${issued.status} ${JSON.stringify(issued.body)}`);
+  return issued.body.token;
+};
+const sandboxToken = await mintSandbox();
+const sandboxClaims = decodeJwt(sandboxToken);
+// Outside the sandbox a refused credential is told only "unauthorized"; the reason is in the edge log.
+const sleepMs = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function loggedReason(response) {
+  await sleepMs(1500);
+  const events = await adminCall(`${workerUrl}/crypto/api/edge-events?limit=200`);
+  return (events.body?.items ?? []).find(item => item.request_id === response.headers["x-request-id"])?.reason ?? null;
+}
+const replayReason = await loggedReason(replay);
+const adminOnSandbox = await call(`${workerUrl}/crypto/api/sandbox/items/1?profile=p0`, { headers: { Authorization: `Bearer ${adminToken}` } });
 const sandboxUrl = (query = "") => `${workerUrl}/crypto/api/sandbox/items/1${query}`;
 const traceOf = response => { try { return JSON.parse(response.headers["x-decision-trace"] ?? "[]"); } catch { return []; } };
 const answer = response => `${response.status}${response.body?.error ? ` ${response.body.error}${response.body.reason ? `:${response.body.reason}` : ""}` : ""}`;
-const sandbox = async (query, { token = adminToken, scheme = "DPoP", key = keyA, proof = true, method = "GET", address } = {}) => call(sandboxUrl(query), {
+const sandbox = async (query, { token = sandboxToken, scheme = "DPoP", key = keyA, proof = true, method = "GET", address } = {}) => call(sandboxUrl(query), {
   method,
   headers: {
     Authorization: `${scheme} ${token}`,
@@ -181,10 +216,10 @@ const reheader = (token, change) => {
 const sandboxValid = await sandbox("?profile=p1");
 const stolenP0 = await sandbox("?profile=p0", { scheme: "Bearer", proof: false });
 const stolenP1 = await sandbox("?profile=p1", { scheme: "Bearer", proof: false });
-const algConfusion = await sandbox("?profile=p1", { token: reheader(adminToken, header => ({ ...header, alg: "HS256" })) });
-const algKeyMismatch = await sandbox("?profile=p1", { token: reheader(adminToken, header => ({ ...header, alg: header.alg === "ES256" ? "EdDSA" : "ES256" })) });
-const unknownKid = await sandbox("?profile=p1", { token: reheader(adminToken, header => ({ ...header, kid: "attacker-key" })) });
-const badSignature = await sandbox("?profile=p1", { token: `${adminToken.slice(0, -6)}AAAAAA` });
+const algConfusion = await sandbox("?profile=p1", { token: reheader(sandboxToken, header => ({ ...header, alg: "HS256" })) });
+const algKeyMismatch = await sandbox("?profile=p1", { token: reheader(sandboxToken, header => ({ ...header, alg: header.alg === "ES256" ? "EdDSA" : "ES256" })) });
+const unknownKid = await sandbox("?profile=p1", { token: reheader(sandboxToken, header => ({ ...header, kid: "attacker-key" })) });
+const badSignature = await sandbox("?profile=p1", { token: `${sandboxToken.slice(0, -6)}AAAAAA` });
 const bolaRbac = await sandbox("?as=mallory&mode=rbac");
 const bolaRebac = await sandbox("?as=mallory&mode=rebac");
 const zoneAbac = await sandbox("?as=bob&mode=abac");
@@ -199,32 +234,23 @@ for (let index = 0; index < 75; index += 1) {
 }
 const firstBlocked = floodStatuses.indexOf(429);
 const blocksUrl = `${workerUrl}/crypto/api/blocks`;
-const adminCall = async (url, method = "GET", body) => call(url, {
-  method,
-  headers: {
-    Authorization: `DPoP ${adminToken}`,
-    DPoP: await dpopProof(keyA, method, url.split("?")[0], adminToken),
-    "X-Supabase-Token": admin.access_token,
-    ...(body ? { "Content-Type": "application/json" } : {}),
-  },
-  body: body ? JSON.stringify(body) : undefined,
-});
 const blocks = await adminCall(blocksUrl);
 const autoBlock = (blocks.body?.items ?? []).find(item => item.reason === "auto_failed_checks" && item.refused > 0);
 const lifted = autoBlock ? await adminCall(`${blocksUrl}/${encodeURIComponent(autoBlock.key)}`, "DELETE") : { status: 0, body: null };
 const afterLift = await sandbox("?profile=p1", { token: "not-a-token", proof: false, address: floodAddress });
 
-// Rotation: a new key and algorithm sign; the token of the previous key still verifies.
-const previousHeader = JSON.parse(Buffer.from(adminToken.split(".")[0], "base64url").toString());
+// Rotation: a new key and algorithm sign; a token of the previous key still verifies.
+const sandboxBefore = await mintSandbox();
+const previousHeader = JSON.parse(Buffer.from(sandboxBefore.split(".")[0], "base64url").toString());
 const newAlg = previousHeader.alg === "ES256" ? "EdDSA" : "ES256";
 const rotated = await adminCall(`${workerUrl}/crypto/api/keys/rotate`, "POST", { alg: newAlg });
-const oldTokenAfterRotation = await sandbox("?profile=p1");
+const oldTokenAfterRotation = await sandbox("?profile=p1", { token: sandboxBefore });
 const jwks = await call(`${workerUrl}/crypto/api/.well-known/jwks.json`);
 const publishedKids = (jwks.body?.keys ?? []).map(item => item.kid);
 
 // Two more sessions for the response checks below (taken before the token-endpoint burst).
 async function mintAs(key) {
-  const response = await call(tokenUrl, { method: "POST", headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: await dpopProof(key, "POST", tokenUrl) } });
+  const response = await call(tokenUrl, { method: "POST", headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: await dpopProof(key, "POST", tokenUrl, admin.access_token) } });
   if (!response.body?.token) throw new Error(`token endpoint: ${response.status} ${JSON.stringify(response.body)}`);
   return { token: response.body.token, sessionId: response.body.session_id, key };
 }
@@ -259,7 +285,7 @@ const extraChecks = [
 
 const rateStatuses = [];
 for (let index = 0; index < 12; index += 1) {
-  const proof = await dpopProof(keyA, "POST", tokenUrl);
+  const proof = await dpopProof(keyA, "POST", tokenUrl, admin.access_token);
   const response = await call(tokenUrl, {
     method: "POST",
     headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: proof },
@@ -337,7 +363,7 @@ const badChecksum = await callAs(second, `${workerUrl}/crypto/api/evidence`, "PO
 
 // Retire the previous token key at once: its token (the first one) is refused from now on.
 const retired = await callAs(second, `${workerUrl}/crypto/api/keys/${encodeURIComponent(previousHeader.kid)}/retire`, "POST", {});
-const retiredToken = await sandbox("?profile=p1");
+const retiredToken = await sandbox("?profile=p1", { token: sandboxBefore });
 const retireActive = await callAs(second, `${workerUrl}/crypto/api/keys/${encodeURIComponent(rotated.body?.kid ?? "none")}/retire`, "POST", {});
 
 // End every other session: the third token's session ends, the second keeps working.
@@ -360,6 +386,30 @@ if (gatewaySecret) {
   }
 }
 
+// Attestation v3 (migration 0130): with the gw keys installed and v3 required, only the signed door
+// opens; a replayed or altered signed call is refused by the database itself.
+const gwKeysJson = process.env.CRYPTO_GW_KEYS;
+let attestationV3 = null;
+if (gwKeysJson) {
+  await serviceRpc("crypto_set_attestation_mode", { p_mode: "v3" });
+  try {
+    const gwEnv = { SUPABASE_URL: supabaseUrl, CRYPTO_GW_KEYS: gwKeysJson };
+    const subject = decodeJwt(admin.access_token).sub;
+    const sign = () => gwRequest(gwEnv, { fn: "crypto_overview", args: { p_session_id: second.sessionId }, subject, sessionId: second.sessionId });
+    const sendGw = (body, headers) => call(`${supabaseUrl}/rest/v1/rpc/gw`, { method: "POST", headers: { ...headers, apikey: publishableKey, Authorization: `Bearer ${admin.access_token}` }, body });
+    const direct = await rpcAsAdmin("crypto_overview", { p_session_id: second.sessionId });
+    const through = await callAs(second, overviewUrl);
+    const signed = await sign();
+    const first = await sendGw(signed.body, signed.headers);
+    const replayed = await sendGw(signed.body, signed.headers);
+    const other = await sign();
+    const tampered = await sendGw(other.body.replace(second.sessionId, third.sessionId), other.headers);
+    attestationV3 = { direct, through, first, replayed, tampered };
+  } finally {
+    await serviceRpc("crypto_set_attestation_mode", { p_mode: "dual" });
+  }
+}
+
 const opsChecks = [
   { id: "guard.block_self_refused", requirement: "T9-SR-12", scenario: "The admin tries to block the address the console calls from", expected: "409 block_self", observed: answer(blockSelf), passed: blockSelf.status === 409 && blockSelf.body?.error === "block_self", evidence: blockSelf.body },
   { id: "detect.sweep_raises", requirement: "T9-SR-16", scenario: "One sweep over the gateway log after this run's misuse", expected: `rules ${expectedRules.join(", ")} match`, observed: `${sweep1.status} matched=${matched.join(",")} inserted=${sweep1.body?.inserted} edge=${sweep1.body?.scanned?.edge_events}`, passed: sweep1.status === 200 && expectedRules.every(rule => matched.includes(rule)), evidence: { sweep: sweep1.body } },
@@ -373,6 +423,9 @@ const opsChecks = [
   attestation
     ? { id: "attestation.no_bypass", requirement: "T9-SR-15", scenario: "With attestation on, the evidence functions are called directly with a live admin session", expected: "direct 403 (no header and a forged header); through the gateway 200, attestation enforced", observed: `direct ${attestation.direct.status} ${attestation.direct.body?.message ?? ""}; forged ${attestation.forgedHeader.status}; gateway ${attestation.through.status} ${attestation.through.body?.attestation ?? ""}`, passed: attestation.direct.status === 403 && /gateway attestation/.test(attestation.direct.body?.message ?? "") && attestation.forgedHeader.status === 403 && attestation.through.status === 200 && attestation.through.body?.attestation === "enforced", evidence: { direct: attestation.direct.body, forged: attestation.forgedHeader.body } }
     : { id: "attestation.no_bypass", requirement: "T9-SR-15", scenario: "Attestation check", expected: "CRYPTO_DB_GATEWAY_SECRET set for the Worker and this script", observed: "not run: no secret given", passed: false, evidence: {} },
+  attestationV3
+    ? { id: "attestation.v3_required", requirement: "SR-07", scenario: "v3 required: a direct call, the gateway, one signed call sent twice, and a signed call whose body was changed", expected: "direct 403; gateway 200 enforced; first 200; replay 403 replayed; changed body 403 digest_mismatch", observed: `direct ${attestationV3.direct.status}; gateway ${attestationV3.through.status} ${attestationV3.through.body?.attestation ?? ""}; first ${attestationV3.first.status}; replay ${attestationV3.replayed.status} ${attestationV3.replayed.body?.message ?? ""}; changed ${attestationV3.tampered.status} ${attestationV3.tampered.body?.message ?? ""}`, passed: attestationV3.direct.status === 403 && attestationV3.through.status === 200 && attestationV3.through.body?.attestation === "enforced" && attestationV3.first.status === 200 && attestationV3.replayed.status === 403 && /replayed/.test(attestationV3.replayed.body?.message ?? "") && attestationV3.tampered.status === 403 && /digest_mismatch/.test(attestationV3.tampered.body?.message ?? ""), evidence: { direct: attestationV3.direct.body, replayed: attestationV3.replayed.body, tampered: attestationV3.tampered.body } }
+    : { id: "attestation.v3_required", requirement: "SR-07", scenario: "Attestation v3 check", expected: "CRYPTO_GW_KEYS set for the Worker and this script", observed: "not run: no keys given", passed: false, evidence: {} },
 ];
 
 const tokenLifetime = claims.exp - claims.iat;
@@ -380,7 +433,8 @@ const checks = [
   { id: "gateway.admin_token", requirement: "SR-01", scenario: "An admin obtains a five-minute DPoP-bound token", expected: "200 with token", observed: `${tokenResponse.status} ${tokenResponse.body?.token_type ?? ""}`, passed: tokenResponse.status === 200 && tokenResponse.body?.token_type === "DPoP", evidence: { session_id: tokenResponse.body?.session_id } },
   { id: "gateway.short_lived", requirement: "SR-02", scenario: "The admin token lifetime is at most five minutes", expected: "<= 300 seconds", observed: `${tokenLifetime} seconds`, passed: tokenLifetime > 0 && tokenLifetime <= 300, evidence: { exp: claims.exp, iat: claims.iat, kid: claims.kid } },
   { id: "gateway.overview", requirement: "SR-01", scenario: "The admin reads the overview through the gateway", expected: "200 with chain state", observed: `${overview.status}`, passed: overview.status === 200 && Boolean(overview.body?.chain), evidence: { chain: overview.body?.chain } },
-  { id: "gateway.replay", requirement: "SR-04", scenario: "The same DPoP proof is replayed", expected: "401 dpop_replayed", observed: `${replay.status} ${replay.body?.error}`, passed: replay.status === 401 && replay.body?.error === "dpop_replayed", evidence: replay.body },
+  { id: "gateway.replay", requirement: "SR-04", scenario: "The same DPoP proof is replayed", expected: "401 unauthorized to the caller; dpop_replayed in the edge log", observed: `${replay.status} ${replay.body?.error}; logged ${replayReason}`, passed: replay.status === 401 && replay.body?.error === "unauthorized" && replayReason === "dpop_replayed" && !replay.headers["x-decision-trace"], evidence: replay.body },
+  { id: "token.sandbox_audience", requirement: "SR-02", scenario: "The admin token is sent to the sandbox as a bearer token; the sandbox token's own audience and lifetime", expected: "401 admin_token_invalid:wrong_audience; sandbox token aud …/crypto/api/sandbox, 120 s", observed: `${answer(adminOnSandbox)}; aud=${sandboxClaims.aud} ttl=${sandboxClaims.exp - sandboxClaims.iat}`, passed: adminOnSandbox.status === 401 && adminOnSandbox.body?.reason === "wrong_audience" && /\/crypto\/api\/sandbox$/.test(sandboxClaims.aud) && sandboxClaims.exp - sandboxClaims.iat === 120, evidence: { aud: sandboxClaims.aud } },
   { id: "gateway.wrong_key", requirement: "SR-04", scenario: "A token is used with a different DPoP key", expected: "401 dpop_key_mismatch", observed: `${wrongKey.status} ${wrongKey.body?.error}`, passed: wrongKey.status === 401, evidence: wrongKey.body },
   { id: "gateway.missing_proof", requirement: "SR-04", scenario: "A protected request has no DPoP proof", expected: "401 dpop_required", observed: `${noProof.status} ${noProof.body?.error}`, passed: noProof.status === 401, evidence: noProof.body },
   { id: "gateway.non_admin", requirement: "SR-01", scenario: "A normal account asks for an admin token", expected: "403 admin_role_required", observed: `${normalToken.status} ${normalToken.body?.error}`, passed: normalToken.status === 403 && normalToken.body?.error === "admin_role_required", evidence: normalToken.body },

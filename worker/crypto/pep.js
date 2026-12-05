@@ -124,7 +124,8 @@ const PLANES = {
       call.event.actor_hash = await sha256Hex(user.sub);
     });
     await trace.step("proof", async () => {
-      call.proof = await verifyDpop({ request, env, proof: request.headers.get("dpop"), token: call.supabaseToken, requireAth: false });
+      // The first proof covers the sign-in token it comes with (ath), so it cannot be moved to another.
+      call.proof = await verifyDpop({ request, env, proof: request.headers.get("dpop"), token: call.supabaseToken, requireAth: true });
       call.event.dpop_status = "valid";
     });
     await quotaStep(call, "token", "token");
@@ -160,8 +161,10 @@ const PLANES = {
   },
 
   /**
-   * A resource with no real data, for experiments. Profile p0 accepts the token as a plain bearer
-   * token; p1 demands the proof. It never calls the database, so a load test stays inside the Worker.
+   * A resource with no real data, for experiments. It accepts only sandbox tokens (their own
+   * audience, 120 s, from POST /crypto/api/sandbox/token), never an admin token. Profile p0 takes
+   * the sandbox token as a plain bearer token; p1 demands the proof. It never calls the database, so
+   * a load test stays inside the Worker.
    */
   async sandbox(call) {
     const { env, request, trace, url } = call;
@@ -172,7 +175,7 @@ const PLANES = {
       const token = bearer(request, "DPoP") || (profile === "p0" ? bearer(request, "Bearer") : "");
       if (!token) throw new HttpError(401, "admin_token_required");
       call.token = token;
-      call.claims = await verifyToken(env, "admin", token);
+      call.claims = await verifyToken(env, "sandbox", token);
       call.subject = call.claims.sub;
       call.event.token_alg = call.claims.alg;
       call.event.token_kid = call.claims.kid;

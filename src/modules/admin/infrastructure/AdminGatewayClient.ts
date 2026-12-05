@@ -111,9 +111,10 @@ export class AdminGatewayClient {
       try {
         return await this.read<T>(response);
       } catch (error) {
+        // The gateway answers a refused token with a bare "unauthorized" (no reason) outside the sandbox.
         const retryable = error instanceof AdminGatewayError
           && response.status === 401
-          && (error.code === "admin_token_invalid" || error.code === "supabase_token_invalid");
+          && (error.code === "unauthorized" || error.code === "admin_token_invalid" || error.code === "supabase_token_invalid");
         if (attempt === 0 && retryable) {
           this.session = null;
           gw = await this.gatewaySession(true);
@@ -172,7 +173,8 @@ export class AdminGatewayClient {
   }
 
   private async mint(supabase: Session): Promise<GatewaySession> {
-    const proof = await this.proof("POST", "/crypto/api/token");
+    // The first proof carries the hash of the sign-in token it comes with (ath).
+    const proof = await this.proof("POST", "/crypto/api/token", supabase.access_token);
     const response = await fetch("/crypto/api/token", {
       method: "POST",
       headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },

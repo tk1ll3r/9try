@@ -124,7 +124,7 @@ function summarize(plan: LoadPlan, samples: readonly LoadSample[], elapsedMs: nu
 export async function runLoad(port: RequestPort, requested: LoadPlan, target: SandboxTarget, onProgress: (progress: LoadProgress) => void, signal: AbortSignal): Promise<{ progress: LoadProgress; run: RunDraft }> {
   const plan = clampPlan(requested);
   const path = sandboxPath({ ...target, profile: "p1" });
-  const { token } = await port.credentials(LOAD_BOUNDS.seconds + 30);
+  const { token } = await port.sandboxCredentials(LOAD_BOUNDS.seconds + 30);
   const broken = `${token.slice(0, -6)}AAAAAA`;
   const captured: RawRequest = { method: "GET", path, authorization: `DPoP ${token}`, proof: await port.dpop.proof("GET", path, token) };
 

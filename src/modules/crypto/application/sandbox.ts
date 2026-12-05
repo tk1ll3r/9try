@@ -13,7 +13,7 @@ export interface VariantResult {
 /** Sends one variant against the sandbox and reports the answer to its last request. */
 export async function sendVariant(port: RequestPort, variant: Variant, chosen: SandboxTarget, stranger: ProofSigner): Promise<VariantResult> {
   const target = { ...chosen, ...variant.target };
-  const { token } = await port.credentials();
+  const { token } = await port.sandboxCredentials();
   const requests = await variant.build({ target, token, dpop: port.dpop, stranger });
   let exchange!: Exchange;
   for (const request of requests) exchange = await port.exchange(request);

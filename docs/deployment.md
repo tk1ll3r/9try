@@ -1,5 +1,18 @@
 # Deploy Gnouht Together
 
+## Prepared 2026-12-05 (not released): attestation v3 — 0130 now, 0131 after a clean day
+
+The cloud is at 0129. Steps, in order, are in `docs/topic09-runbook.md` §2a:
+1. `db push` **0130 only** (move 0131 aside for the push; the dry run must list 0130 alone).
+2. Install two keys with `public.crypto_install_gw_key` (SQL editor), and the same JSON as the Worker secret `CRYPTO_GW_KEYS`.
+3. `functions deploy admin-delete-account`.
+4. `npm run deploy` (Worker and site together: the console now mints with `ath`, uses sandbox tokens, and reads the bare `unauthorized`).
+5. After a clean day (`private.gw_stats`), `db push` 0131.
+
+Also in this release: the Worker checks sign-in tokens only against the project's JWKS (ES256; no `/auth/v1/user` fallback), separate audiences for the admin and sandbox planes (sandbox tokens from `POST /crypto/api/sandbox/token`, 120 s), required claims and maximum age, a refused credential outside the sandbox is answered with `unauthorized` only, development origins left the production CORS list, the chat's mute goes through the gateway.
+
+Local evidence before release: `gateway_attestation_v3.test.sql` 35/35 on PGlite and on local Postgres; the deployed Worker code run against a database with 0130 passed its own gateway check 34/35 (the one miss, `keys.retire_now`, is the 0129 approval gate, fixed in P1b); the new Worker 36/37 with every v3 check passing (direct 403, gateway 200, replay 403 `replayed`, changed body 403 `digest_mismatch`).
+
 ## Deployed 2026-12-03 16:44 +07 (found 2026-12-05): site and Worker version `718fccd7`
 
 `wrangler deployments list` shows a deploy at 09:44 UTC after the 15:49 release (version `718fccd7-1b33-443a-8060-c4cf7289cfb9`, live entry `/assets/index-DV1N2m93.js`). It carried the update-recovery work (`swUpdate.ts`, `UpdatePrompt`, `push-handler.js`, workbox cache `gnouht-static-v3`); no migration. Committed afterwards as `4c20453`.

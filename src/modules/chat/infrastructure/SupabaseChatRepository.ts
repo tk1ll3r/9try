@@ -16,6 +16,8 @@ export class SupabaseChatRepository implements ChatRepository {
     this.files = new SignedFiles(db, "chat");
   }
 
+  private adminGateway: import("../../admin/index").AdminGatewayClient | null = null;
+
   private async call(name: string, args: Record<string, unknown> = {}): Promise<any> {
     const { data, error } = await this.db.rpc(name, args);
     if (error) throw error;
@@ -160,8 +162,11 @@ export class SupabaseChatRepository implements ChatRepository {
     }));
   }
   async pin(messageId: string, pinned: boolean): Promise<void> { await this.call("pin_message", { p_id: messageId, p_pinned: pinned }); }
+  /** An admin power: it goes through the CryptoTrust gateway like every /admin call (attested, DPoP-bound). */
   async mutePublicWriter(userId: string, minutes: number): Promise<void> {
-    await this.call("mute_public_chat_user", { p_user_id: userId, p_minutes: minutes, p_reason: null });
+    const { AdminGatewayClient } = await import("../../admin/index");
+    this.adminGateway ??= new AdminGatewayClient(this.db);
+    await this.adminGateway.rpc("mute_public_chat_user", { p_user_id: userId, p_minutes: minutes, p_reason: null });
   }
 
   async permissions(conversationId: string): Promise<ChatPermissions> {

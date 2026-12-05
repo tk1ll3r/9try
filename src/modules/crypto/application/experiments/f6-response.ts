@@ -19,7 +19,7 @@ export const f6: Experiment = {
   limits: "The drill raises detections from this console's own requests: close them afterwards with a note. That an edited event breaks a batch is tested where a stored row may be changed: the database tests and the gateway check.",
   async run(api, say) {
     const started = new Date();
-    const { token } = await api.credentials(120);
+    const { token } = await api.sandboxCredentials(100);
     const path = sandboxPath(defaultTarget);
     const samples: Sample[] = [];
     const note = (step: string, exchange: Exchange) => samples.push({ step, status: exchange.status, code: exchange.code, request_id: exchange.requestId, round_trip_ms: round(exchange.ms, 2) });

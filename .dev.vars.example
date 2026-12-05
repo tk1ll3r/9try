@@ -11,3 +11,9 @@ CRYPTO_GAN_API_KEY=topic09-local-gan-token
 # CRYPTO_SIEM_ALLOW_PRIVATE_HTTP=true
 # CRYPTO_GAN_URL=http://172.28.0.7:8090
 # CRYPTO_GAN_ALLOW_PRIVATE_HTTP=true
+
+# Attestation v3 (migration 0130). Two random secrets of at least 32 characters; install the same values
+# in the database with public.crypto_install_gw_key(keyid, kind, secret) as service role.
+# CRYPTO_GW_KEYS={"user":{"keyid":"u-local","secret":"<32+ random characters>"},"service":{"keyid":"s-local","secret":"<32+ random characters>"}}
+# Local Supabase still signs HS256 sign-in tokens; this lets its Auth server check them. Loopback only.
+# CRYPTO_AUTH_DEV_FALLBACK=1

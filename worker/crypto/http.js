@@ -1,6 +1,9 @@
 // Shared HTTP helpers of the CryptoTrust gateway: errors, JSON answers, CORS and hashing.
 
-export const DEFAULT_ORIGINS = ["https://9try.gnouht.space", "http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:5180"];
+import { gwEnabled, gwRequest } from "./gw.js";
+
+// Production only; development origins come from CRYPTO_ALLOWED_ORIGINS in .dev.vars.
+export const DEFAULT_ORIGINS = ["https://9try.gnouht.space"];
 
 export class HttpError extends Error {
   constructor(status, code, message = code, detail = null) {
@@ -104,7 +107,8 @@ function subjectOf(token) {
 }
 
 /**
- * Proof for the database that this call comes through the gateway (migrations 0090 & 0127):
+ * Legacy proof for the database that this call comes through the gateway (migrations 0090 & 0127),
+ * used only while v3 (gw.js) is not configured or is switched off with CRYPTO_ATTESTATION=v2:
  *   - v2 (when sessionId is present): HMAC over time, account, function and session id (good for 60 s).
  *   - v1 (pre-session mint calls): HMAC over time, account and function (good for 60 s).
  * Without the secret, nothing is sent.
@@ -141,19 +145,34 @@ const DOMAIN_PG_CODES = new Set(["P0001", "P0002", "22023", "23505", "23514"]);
  * gateway's request id travels along, and every chained event the call writes carries it.
  */
 export async function rpc(env, token, name, args, { requestId = null, sessionId = null, subject = null } = {}) {
-  const headers = {
-    apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "",
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-  if (requestId) headers["X-Crypto-Request-Id"] = requestId;
-  const attested = await attestation(env, token, name, undefined, { sessionId, subject });
-  if (attested) headers["X-Crypto-Gateway"] = attested;
+  let url;
+  let init;
+  if (gwEnabled(env)) {
+    // Attestation v3 (migration 0130): one signed door, the call's bytes covered by the signature.
+    const signed = await gwRequest(env, { fn: name, args, subject: subject ?? subjectOf(token), sessionId, requestId });
+    url = signed.url;
+    init = {
+      method: "POST",
+      headers: { ...signed.headers, apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "", Authorization: `Bearer ${token}`, Accept: "application/json" },
+      body: signed.body,
+    };
+  } else {
+    const headers = {
+      apikey: env.SUPABASE_PUBLISHABLE_KEY ?? "",
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    if (requestId) headers["X-Crypto-Request-Id"] = requestId;
+    const attested = await attestation(env, token, name, undefined, { sessionId, subject });
+    if (attested) headers["X-Crypto-Gateway"] = attested;
+    url = `${env.SUPABASE_URL}/rest/v1/rpc/${name}`;
+    init = { method: "POST", headers, body: JSON.stringify(args) };
+  }
 
   let response;
   try {
-    response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, { method: "POST", headers, body: JSON.stringify(args) });
+    response = await fetch(url, init);
   } catch {
     throw new HttpError(502, "database_unavailable");
   }

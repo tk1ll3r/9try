@@ -14,11 +14,11 @@ export async function rotationRun(api: CryptoConsoleApi, alg: string, { retirePr
   const path = sandboxPath(defaultTarget);
   const send = async (token: string) => api.exchange({ method: "GET", path, authorization: `DPoP ${token}`, proof: await api.dpop.proof("GET", path, token) });
 
-  const before = (await api.credentials()).token;
+  const before = (await api.sandboxCredentials(60, { fresh: true })).token;
   const previous = headerOf(before);
   const rotated = await api.rotateKey(alg);
   const oldAfter = await send(before);
-  const after = (await api.credentials()).token;
+  const after = (await api.sandboxCredentials(60, { fresh: true })).token;
   const current = headerOf(after);
   const newAfter = await send(after);
   // The compromise drill: end the previous key's overlap now; its token must then be refused.

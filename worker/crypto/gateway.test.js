@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { SignJWT, calculateJwkThumbprint, decodeProtectedHeader, exportJWK, generateKeyPair } from "jose";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { execution, namespace } from "../testing/durable.js";
 import { CryptoGuard, CryptoTelemetry, handleCryptoRequest } from "./gateway.js";
 
@@ -9,9 +9,26 @@ import { CryptoGuard, CryptoTelemetry, handleCryptoRequest } from "./gateway.js"
 
 const ORIGIN = "https://gateway.test";
 const SUPABASE = "https://supabase.test";
-const ADMIN = { id: "11111111-1111-4111-8111-111111111111", token: "supabase-admin" };
-const NORMAL = { id: "22222222-2222-4222-8222-222222222222", token: "supabase-normal" };
-const APP_ADMIN = { id: "33333333-3333-4333-8333-333333333333", token: "supabase-app-admin" };
+const ADMIN = { id: "11111111-1111-4111-8111-111111111111", token: "" };
+const NORMAL = { id: "22222222-2222-4222-8222-222222222222", token: "" };
+const APP_ADMIN = { id: "33333333-3333-4333-8333-333333333333", token: "" };
+let supabaseKeys;
+
+// Sign-in tokens as the Supabase Auth server issues them (ES256, published in its JWKS).
+async function supabaseToken(sub, { alg = "ES256", claims = {}, key = supabaseKeys.privateKey, kid = "supabase-test" } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({ role: "authenticated", session_id: crypto.randomUUID(), ...claims })
+    .setProtectedHeader({ alg, typ: "JWT", kid })
+    .setIssuer(`${SUPABASE}/auth/v1`).setAudience("authenticated").setSubject(sub)
+    .setIssuedAt(now).setExpirationTime(now + 3600)
+    .sign(key);
+}
+
+beforeAll(async () => {
+  const pair = await generateKeyPair("ES256", { extractable: true });
+  supabaseKeys = { privateKey: pair.privateKey, jwks: { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "supabase-test", alg: "ES256", use: "sig" }] } };
+  for (const account of [ADMIN, NORMAL, APP_ADMIN]) account.token = await supabaseToken(account.id);
+});
 
 let env;
 let exec;
@@ -19,6 +36,7 @@ let logged;
 let rpcCalls;
 let dbCalls;
 let fnCalls;
+let gwCalls;
 let store;
 
 async function newKey() {
@@ -43,7 +61,21 @@ async function send(path, { method = "GET", headers = {}, body, address = "203.0
 
 async function mint(key, account = ADMIN) {
   const url = `${ORIGIN}/crypto/api/token`;
-  return send("/crypto/api/token", { method: "POST", headers: { Authorization: `Bearer ${account.token}`, DPoP: await proofFor(key, "POST", url) } });
+  return send("/crypto/api/token", { method: "POST", headers: { Authorization: `Bearer ${account.token}`, DPoP: await proofFor(key, "POST", url, account.token) } });
+}
+
+/** A sandbox token (its own audience) for the holder of an admin token and its key. */
+async function sandboxToken(key, token) {
+  const issued = await asAdmin(key, token, "/crypto/api/sandbox/token", { method: "POST" });
+  expect(issued.status).toBe(200);
+  return issued.body.token;
+}
+
+/** The reason the edge log recorded for a refused request (the caller itself is told only "unauthorized"). */
+async function loggedReason(key, token, answer) {
+  await exec.settle();
+  const events = await asAdmin(key, token, "/crypto/api/edge-events?limit=500");
+  return events.body.items.find(item => item.request_id === answer.headers.get("x-request-id"))?.reason ?? null;
 }
 
 async function asAdmin(key, token, path, { method = "GET", body, proof, scheme = "DPoP", address, account = ADMIN } = {}) {
@@ -75,6 +107,7 @@ beforeEach(async () => {
   rpcCalls = [];
   dbCalls = [];
   fnCalls = [];
+  gwCalls = [];
   // A small stand-in for the evidence store: detections by fingerprint, chained events and batches.
   store = { detections: new Map(), events: [], sealedUntil: 0, batches: new Map(), marks: [], registered: [], sessionEnded: false };
   const hashOf = text => createHash("sha256").update(text).digest("hex");
@@ -113,11 +146,37 @@ beforeEach(async () => {
   };
 
   vi.stubGlobal("fetch", vi.fn(async (input, init = {}) => {
-    const url = new URL(typeof input === "string" ? input : input.url);
+    let url = new URL(typeof input === "string" ? input : input.url);
+    // Attestation v3: the stand-in database checks the signature like private.gw_verify, then
+    // serves the inner call as if it had been made directly.
+    if (url.pathname === "/rest/v1/rpc/gw") {
+      const headers = new Headers(init.headers);
+      const keys = JSON.parse(env.CRYPTO_GW_KEYS);
+      const input = headers.get("signature-input");
+      const params = input.slice("gw=".length);
+      const keyid = /keyid="([^"]+)"/.exec(input)[1];
+      const secret = Object.values(keys).find(item => item?.keyid === keyid).secret;
+      const base = [
+        '"@method": POST',
+        `"content-digest": ${headers.get("content-digest")}`,
+        `"x-crypto-request-id": ${headers.get("x-crypto-request-id")}`,
+        `"x-crypto-session": ${headers.get("x-crypto-session")}`,
+        `"x-crypto-subject": ${headers.get("x-crypto-subject")}`,
+        `"@signature-params": ${params}`,
+      ].join("\n");
+      const digestOk = headers.get("content-digest") === `sha-256=:${createHash("sha256").update(init.body).digest("base64")}:`;
+      const macOk = headers.get("signature") === `gw=:${createHmac("sha256", secret).update(base).digest("base64")}:`;
+      const call = JSON.parse(init.body);
+      gwCalls.push({ fn: call.fn, args: call.args, headers, digestOk, macOk });
+      if (!digestOk || !macOk) return new Response(JSON.stringify({ code: "42501", message: "not authorized: gateway attestation bad_signature" }), { status: 403 });
+      url = new URL(`${url.origin}/rest/v1/rpc/${call.fn}`);
+      init = { ...init, body: JSON.stringify(call.args) };
+    }
     const token = new Headers(init.headers).get("authorization")?.replace("Bearer ", "");
     const account = [ADMIN, NORMAL, APP_ADMIN].find(item => item.token === token);
     const answer = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-    if (url.pathname === "/auth/v1/user") return account ? answer({ id: account.id, role: "authenticated" }) : answer({}, 401);
+    if (url.pathname === "/auth/v1/.well-known/jwks.json") return store.jwksDown ? answer({}, 503) : answer(supabaseKeys.jwks);
+    if (url.pathname === "/auth/v1/user") { store.authUserCalls = (store.authUserCalls ?? 0) + 1; return account ? answer({ id: account.id, role: "authenticated" }) : answer({}, 401); }
     if (url.pathname === "/functions/v1/admin-delete-account") {
       fnCalls.push({ path: url.pathname, body: init.body ? JSON.parse(init.body) : {}, headers: new Headers(init.headers) });
       if (store.deleteError) return answer({ error: store.deleteError }, 403);
@@ -191,22 +250,74 @@ test("a protected read walks every step, and each misuse of the proof is refused
   expect(first.trace.map(item => `${item.step}:${item.result}`)).toEqual(["guard:pass", "token:pass", "proof:pass", "quota:pass", "policy:pass", "backend:pass"]);
   expect(first.headers.get("server-timing")).toContain("guard;dur=");
 
+  // On the admin plane a refused proof tells the caller nothing but "unauthorized" and the request
+  // id: no reason, no decision trace. The edge log keeps the reason for the console.
   const replayed = await asAdmin(key, token, path, { proof });
-  expect([replayed.status, replayed.body.error]).toEqual([401, "dpop_replayed"]);
-  expect(replayed.trace.at(-1)).toMatchObject({ step: "proof", result: "fail" });
+  expect([replayed.status, replayed.body]).toEqual([401, { error: "unauthorized", reason: null, message: "Authentication failed.", request_id: replayed.headers.get("x-request-id") }]);
+  expect(replayed.headers.get("x-decision-trace")).toBeNull();
+  expect(await loggedReason(key, token, replayed)).toBe("dpop_replayed");
 
+  // The sandbox shows each reason, for the console's request studio.
+  const sandbox = await sandboxToken(key, token);
+  const item = "/crypto/api/sandbox/items/1";
   const cases = {
-    dpop_key_mismatch: await proofFor(await newKey(), "GET", `${ORIGIN}${path}`, token),
-    "dpop_invalid:method_mismatch": await proofFor(key, "POST", `${ORIGIN}${path}`, token),
-    "dpop_invalid:address_mismatch": await proofFor(key, "GET", `${ORIGIN}/crypto/api/audit`, token),
-    "dpop_invalid:stale": await proofFor(key, "GET", `${ORIGIN}${path}`, token, { iat: Math.floor(Date.now() / 1000) - 600 }),
-    "dpop_invalid:token_hash_mismatch": await proofFor(key, "GET", `${ORIGIN}${path}`, `${token}x`),
+    dpop_key_mismatch: await proofFor(await newKey(), "GET", `${ORIGIN}${item}`, sandbox),
+    "dpop_invalid:method_mismatch": await proofFor(key, "POST", `${ORIGIN}${item}`, sandbox),
+    "dpop_invalid:address_mismatch": await proofFor(key, "GET", `${ORIGIN}/crypto/api/audit`, sandbox),
+    "dpop_invalid:stale": await proofFor(key, "GET", `${ORIGIN}${item}`, sandbox, { iat: Math.floor(Date.now() / 1000) - 600 }),
+    "dpop_invalid:token_hash_mismatch": await proofFor(key, "GET", `${ORIGIN}${item}`, `${sandbox}x`),
   };
   for (const [expected, badProof] of Object.entries(cases)) {
-    const answer = await asAdmin(key, token, path, { proof: badProof });
+    const answer = await asAdmin(key, sandbox, item, { proof: badProof });
     expect([answer.status, answer.trace.at(-1).reason]).toEqual([401, expected]);
   }
-  expect((await asAdmin(key, token, path, { proof: null })).body.error).toBe("dpop_required");
+  expect((await asAdmin(key, sandbox, item, { proof: null })).body.error).toBe("dpop_required");
+});
+
+test("each plane has its own audience: an admin token opens no sandbox item, a sandbox token no console", async () => {
+  const key = await newKey();
+  const { token } = (await mint(key)).body;
+  const sandbox = await sandboxToken(key, token);
+  const claims = JSON.parse(Buffer.from(sandbox.split(".")[1], "base64url").toString());
+  expect(claims.aud).toBe("https://9try.gnouht.space/crypto/api/sandbox");
+  expect(claims.exp - claims.iat).toBe(120);
+  expect(claims.cnf.jkt).toBe(await calculateJwkThumbprint(key.jwk));
+
+  const adminOnSandbox = await asAdmin(key, token, "/crypto/api/sandbox/items/1");
+  expect([adminOnSandbox.status, adminOnSandbox.trace.at(-1).reason]).toEqual([401, "admin_token_invalid:wrong_audience"]);
+  const adminAsBearer = await send("/crypto/api/sandbox/items/1?profile=p0", { headers: { Authorization: `Bearer ${token}` } });
+  expect([adminAsBearer.status, adminAsBearer.trace.at(-1).reason]).toEqual([401, "admin_token_invalid:wrong_audience"]);
+  const sandboxOnConsole = await asAdmin(key, sandbox, "/crypto/api/overview");
+  expect([sandboxOnConsole.status, sandboxOnConsole.body.error]).toEqual([401, "unauthorized"]);
+  expect(await loggedReason(key, token, sandboxOnConsole)).toBe("admin_token_invalid:wrong_audience");
+});
+
+test("sign-in tokens are checked against the published keys only: no Auth-server fallback, no HS256, outage is 503", async () => {
+  const key = await newKey();
+  const url = `${ORIGIN}/crypto/api/token`;
+  const tryMint = async supabase => send("/crypto/api/token", { method: "POST", headers: { Authorization: `Bearer ${supabase}`, DPoP: await proofFor(key, "POST", url, supabase) } });
+
+  const hs256 = await new SignJWT({ role: "authenticated", session_id: crypto.randomUUID() }).setProtectedHeader({ alg: "HS256" })
+    .setIssuer(`${SUPABASE}/auth/v1`).setAudience("authenticated").setSubject(ADMIN.id).setIssuedAt().setExpirationTime("1h")
+    .sign(new TextEncoder().encode("super-secret-jwt-token-with-at-least-32-characters-long"));
+  const other = await generateKeyPair("ES256");
+  const cases = {
+    algorithm_not_allowed: hs256,
+    unknown_kid: await supabaseToken(ADMIN.id, { key: other.privateKey, kid: "not-published" }),
+    missing_claims: await supabaseToken(ADMIN.id, { claims: { session_id: undefined } }),
+    malformed: "opaque-token",
+  };
+  for (const [reason, supabase] of Object.entries(cases)) {
+    const answer = await tryMint(supabase);
+    expect([answer.status, answer.body.error]).toEqual([401, "unauthorized"]);
+  }
+  expect(store.authUserCalls ?? 0).toBe(0);
+
+  // The local-development exception: HS256 checked by the Auth server only on a loopback project.
+  env.CRYPTO_AUTH_DEV_FALLBACK = "1";
+  expect((await tryMint(hs256)).status).toBe(401);
+  expect(store.authUserCalls ?? 0).toBe(0);
+  delete env.CRYPTO_AUTH_DEV_FALLBACK;
 });
 
 test("a token whose header names another algorithm, type or key is refused before its signature is checked", async () => {
@@ -235,7 +346,7 @@ test("an unknown address is refused without any credential check", async () => {
 
 test("a stolen token replays as a bearer token under profile p0 and is useless under p1", async () => {
   const key = await newKey();
-  const { token } = (await mint(key)).body;
+  const token = await sandboxToken(key, (await mint(key)).body.token);
   const stolen = { Authorization: `Bearer ${token}` };
 
   const p0 = await send("/crypto/api/sandbox/items/1?profile=p0", { headers: stolen });
@@ -250,7 +361,7 @@ test("a stolen token replays as a bearer token under profile p0 and is useless u
 
 test("the three policy modes differ on another person's object, and the backend refuses it in every mode", async () => {
   const key = await newKey();
-  const { token } = (await mint(key)).body;
+  const token = await sandboxToken(key, (await mint(key)).body.token);
   const ask = (mode, persona, id, method = "GET") => asAdmin(key, token, `/crypto/api/sandbox/items/${id}?as=${persona}&mode=${mode}`, { method });
 
   // Item 1 is alice's, in zone a. Mallory is a reader in the same zone; bob works in zone b.
@@ -293,7 +404,7 @@ test("a flood of bad tokens is blocked at the guard, logged once, and an admin l
   expect(blocked.trace.map(item => item.step)).toEqual(["guard"]);
 
   // Another address, and the same address on the admin plane, are not affected.
-  expect((await asAdmin(key, token, "/crypto/api/sandbox/items/1")).status).toBe(200);
+  expect((await asAdmin(key, await sandboxToken(key, token), "/crypto/api/sandbox/items/1")).status).toBe(200);
 
   const list = await asAdmin(key, token, "/crypto/api/blocks");
   expect(list.body.items).toHaveLength(1);
@@ -315,7 +426,7 @@ test("a flood of bad tokens is blocked at the guard, logged once, and an admin l
 test("valid requests beyond the budget get 429 with the time to wait", async () => {
   env.CRYPTO_LIMITS = JSON.stringify({ sandbox: { limit: 5, windowSeconds: 3600 } });
   const key = await newKey();
-  const { token } = (await mint(key)).body;
+  const token = await sandboxToken(key, (await mint(key)).body.token);
   const statuses = [];
   let last;
   for (let index = 0; index < 8; index += 1) {
@@ -332,6 +443,7 @@ test("valid requests beyond the budget get 429 with the time to wait", async () 
 test("rotation signs with a new key and algorithm while the previous key still verifies", async () => {
   const key = await newKey();
   const before = (await mint(key)).body.token;
+  const sandboxBefore = await sandboxToken(key, before);
 
   const rotated = await asAdmin(key, before, "/crypto/api/keys/rotate", { method: "POST", body: JSON.stringify({ alg: "EdDSA" }) });
   expect(rotated.status).toBe(200);
@@ -340,8 +452,9 @@ test("rotation signs with a new key and algorithm while the previous key still v
 
   const after = (await mint(await newKey())).body.token;
   expect(decodeProtectedHeader(after)).toMatchObject({ alg: "EdDSA", kid: rotated.body.kid });
-  // The token signed before the rotation is still accepted during the overlap.
-  expect((await asAdmin(key, before, "/crypto/api/sandbox/items/1")).status).toBe(200);
+  // A token signed before the rotation is still accepted during the overlap.
+  expect((await asAdmin(key, sandboxBefore, "/crypto/api/sandbox/items/1")).status).toBe(200);
+  expect((await asAdmin(key, before, "/crypto/api/overview")).status).toBe(200);
 
   const published = await send("/crypto/api/.well-known/jwks.json");
   expect(published.body.keys.map(item => item.alg).sort()).toEqual(["ES256", "EdDSA"]);
@@ -393,11 +506,12 @@ test("account administration reaches the database only with a known action, know
 test("a sweep turns replayed proofs and forged tokens into detections once, and seals the log when due", async () => {
   const key = await newKey();
   const { token } = (await mint(key)).body;
+  const sandbox = await sandboxToken(key, token);
   const path = "/crypto/api/sandbox/items/1";
-  const proof = await proofFor(key, "GET", `${ORIGIN}${path}`, token);
-  expect((await asAdmin(key, token, path, { proof })).status).toBe(200);
-  expect((await asAdmin(key, token, path, { proof })).body.error).toBe("dpop_replayed");
-  const [, payload] = token.split(".");
+  const proof = await proofFor(key, "GET", `${ORIGIN}${path}`, sandbox);
+  expect((await asAdmin(key, sandbox, path, { proof })).status).toBe(200);
+  expect((await asAdmin(key, sandbox, path, { proof })).body.error).toBe("dpop_replayed");
+  const [, payload] = sandbox.split(".");
   const forged = `${Buffer.from(JSON.stringify({ alg: "HS256", typ: "at+jwt", kid: env.CRYPTO_ADMIN_KID })).toString("base64url")}.${payload}.AAAA`;
   for (let index = 0; index < 3; index += 1) await asAdmin(key, forged, path);
   await exec.settle();
@@ -490,6 +604,53 @@ test("with a gateway secret, every database call carries a fresh v2 session-boun
   delete env.CRYPTO_DB_GATEWAY_SECRET;
   await asAdmin(key, token, "/crypto/api/overview");
   expect(dbCalls.filter(item => item.name === "crypto_overview").at(-1).headers.has("x-crypto-gateway")).toBe(false);
+});
+
+test("with v3 keys, every database call goes through gw signed over its exact bytes, session and request id", async () => {
+  env.CRYPTO_GW_KEYS = JSON.stringify({ user: { keyid: "u-test", secret: "gw-user-key-for-tests-0123456789abcdef" } });
+  env.CRYPTO_DB_GATEWAY_SECRET = "gateway-secret-for-tests-0123456789abcdef";
+  const key = await newKey();
+  const { token, session_id: sessionId } = (await mint(key)).body;
+  const answer = await asAdmin(key, token, "/crypto/api/overview");
+  expect(answer.status).toBe(200);
+
+  expect(gwCalls.length).toBeGreaterThan(0);
+  expect(gwCalls.every(call => call.digestOk && call.macOk)).toBe(true);
+  // No legacy header travels once v3 is on.
+  expect(gwCalls.some(call => call.headers.has("x-crypto-gateway"))).toBe(false);
+  const roles = gwCalls.find(call => call.fn === "my_gateway_roles");
+  expect(roles.headers.get("x-crypto-session")).toBe("-");
+  expect(roles.headers.get("x-crypto-subject")).toBe(ADMIN.id);
+  const overview = gwCalls.find(call => call.fn === "crypto_overview");
+  expect(overview.headers.get("x-crypto-session")).toBe(sessionId);
+  expect(overview.headers.get("x-crypto-request-id")).toBe(answer.headers.get("x-request-id"));
+  expect(overview.args).toEqual({ p_session_id: sessionId });
+  expect(overview.headers.get("signature-input")).toMatch(/^gw=\("@method" "content-digest" "x-crypto-request-id" "x-crypto-session" "x-crypto-subject"\);created=\d{10};nonce="[A-Za-z0-9_-]{22}";keyid="u-test";alg="hmac-sha256";tag="9try-gw-db-v3"$/);
+
+  // The deletion function receives the database call already signed: who is deleted is inside the signed bytes.
+  const appKey = await newKey();
+  const appToken = (await mint(appKey, APP_ADMIN)).body.token;
+  const del = await asAdmin(appKey, appToken, "/crypto/api/app-admin/delete-account", {
+    method: "POST",
+    body: JSON.stringify({ user: NORMAL.id, confirm: "normal_user", reason: "audit test deletion" }),
+    account: APP_ADMIN,
+  });
+  expect(del.status).toBe(200);
+  const handed = fnCalls.at(-1).body.gw;
+  expect(JSON.parse(handed.body)).toEqual({ fn: "admin_prepare_account_deletion", args: { p_user: NORMAL.id, p_confirm: "normal_user", p_reason: "audit test deletion" } });
+  expect(handed.headers["content-digest"]).toBe(`sha-256=:${createHash("sha256").update(handed.body).digest("base64")}:`);
+  expect(handed.headers["x-crypto-subject"]).toBe(APP_ADMIN.id);
+  expect(fnCalls.at(-1).body.user).toBeUndefined();
+
+  // CRYPTO_ATTESTATION=v2 switches back to the legacy header without a redeploy of the database.
+  env.CRYPTO_ATTESTATION = "v2";
+  const before = gwCalls.length;
+  await asAdmin(key, token, "/crypto/api/overview");
+  expect(gwCalls.length).toBe(before);
+  expect(dbCalls.at(-1).headers.get("x-crypto-gateway")).toMatch(/^v2\./);
+  delete env.CRYPTO_ATTESTATION;
+  delete env.CRYPTO_GW_KEYS;
+  delete env.CRYPTO_DB_GATEWAY_SECRET;
 });
 
 test("a database refusal for an ended session carries the reason session_ended", async () => {
