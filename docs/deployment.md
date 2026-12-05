@@ -1,5 +1,9 @@
 # Deploy Gnouht Together
 
+## Deployed 2026-12-03 16:44 +07 (found 2026-12-05): site and Worker version `718fccd7`
+
+`wrangler deployments list` shows a deploy at 09:44 UTC after the 15:49 release (version `718fccd7-1b33-443a-8060-c4cf7289cfb9`, live entry `/assets/index-DV1N2m93.js`). It carried the update-recovery work (`swUpdate.ts`, `UpdatePrompt`, `push-handler.js`, workbox cache `gnouht-static-v3`); no migration. Committed afterwards as `4c20453`.
+
 ## Released 2026-12-03 15:49 +07: Admin Gateway (`0127–0128`) + CryptoTrust SOC Quiet Signal & Two-Person Approvals (`0129`)
 
 Released at the owner's request ("deploy"):

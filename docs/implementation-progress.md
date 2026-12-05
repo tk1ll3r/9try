@@ -2,6 +2,19 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-05 21:56 +07: independent review of CryptoTrust against Topic 09, plan P0–P7 to a multi-org SOC (owner: "build cực kỳ chi tiết về system của CryptoTrust… cải thiện phần UI SOC… đánh giá độc lập")
+
+Owner decisions (2026-12-04): expand the real system **and** write a bilingual System Design Document (VI first, then EN); grow toward a public SOC for companies, this round only a multi-org foundation (org 1 = 9try, org 2 = the Topic 09 lab sending signed logs); production changes allowed (owner releases DB → Worker secrets → site); SOC UI gets cases/queue, request trace, ATT&CK/OWASP coverage, a live F0–F6 trust map with playbooks; Cloudflare Workers Free and Supabase Free (10 ms CPU per run, 500 MB); `perf_event_paranoid=2` allowed for cycle counts. Plan: `~/.claude/plans/build-cho-t-i-c-c-polished-tiger-of-7176c2bb-7d2e-4025-82f1-677be57a5b61.md`.
+
+**Migration numbers reserved:** 0130–0131 (P1a attestation v3), 0132 (P1b), 0133 (P1c key store), 0134 (P1d audit v2), 0135 (P1e passkey step-up), 0136 (P2 multi-org), 0137 (P3 ingestion), 0138–0141 (P5 SOC slices).
+
+P0 done:
+- The working tree reproduces the live site (rebuild with the production env and the build time pinned to 2026-12-03T09:43Z gives the live index, entry `index-DV1N2m93.js`; the live Worker is version `718fccd7`, deployed 2026-12-03 16:44 +07, after the 15:49 release written below). Committed as `fed8eb4` (0129 + Quiet Signal) and `4c20453` (update recovery). Checks on that tree: typecheck clean, vitest 503/503, test:db 70 files pass.
+- Local database: 0129 objects existed but were not recorded; marked applied (`migration repair 0129 --local`).
+- `docs/evidence/topic09-independent-review.md`: §18 table (2 Missing, 5 Partial), §22 checklist, 22 production findings with file:line, evidence and UI findings, mapping to phases.
+- False claims corrected: `crypto-architecture.md` (SPIRE profile exists; TLS 1.3 only at the Cloudflare edge; errata list), research plan §0 dated to its runs.
+- Open for the owner: run `select gateway_secret is not null from private.crypto_settings;` on production — if false, the Worker → database attestation is off and P1a is urgent.
+
 ## 2026-12-03 +07: CryptoTrust SOC "Quiet Signal", Two-Person Approval (`0129`), Admin Gateway (`0125–0128`) & Soft Quiet Signal `/admin`
 
 Released to production 2026-12-03 15:49 +07 (`0127–0129` pushed to Supabase `ighesmnxyzxpnyaxrpdf`, `admin-delete-account` deployed, Cloudflare Worker `89f08876-37d9-4847-b815-514759cb7910`, live entry `/assets/index-D69j_0fZ.js` — see `docs/deployment.md`). Checkpoint commit `44bae3a` on `refactor/foundation` covers `0125–0128`; `0129` and Quiet Signal work remain in working tree until requested to commit.
