@@ -1,9 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { reportError } from "../errorReport";
 import { t } from "../i18n";
+import { activateWaitingAndReload, clearAutoReloadGuard } from "../swUpdate";
 import { Button } from "./Button";
-
-const reloadGuardKey = "gnouht-error-boundary-reloaded";
 
 function isChunkError(error: unknown): boolean {
   const message = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? "");
@@ -37,11 +36,7 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, _info: ErrorInfo) {
     if (typeof window !== "undefined" && !isChunkError(error)) reportError("boundary", error);
     if (typeof window === "undefined" || !isChunkError(error)) return;
-    try {
-      if (sessionStorage.getItem(reloadGuardKey)) return;
-      sessionStorage.setItem(reloadGuardKey, "1");
-      window.location.reload();
-    } catch { /* storage blocked — fall back to manual reload card */ }
+    void activateWaitingAndReload();
   }
 
   componentDidUpdate(prevProps: Props) {
@@ -51,9 +46,9 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   private retry = () => {
-    try { sessionStorage.removeItem(reloadGuardKey); } catch { /* ignore */ }
+    clearAutoReloadGuard();
     if (this.state.error && isChunkError(this.state.error)) {
-      window.location.reload();
+      void activateWaitingAndReload({ force: true });
       return;
     }
     this.setState({ error: null });

@@ -93,9 +93,10 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         navigateFallback: "/index.html",
-        // Precache only the core offline shell and icons at SW install so mobile users don't download ~2 MB of
-        // secondary routes upfront; visited lazy chunks & fonts are cached on first use by `gnouht-static-v2` below.
-        globPatterns: ["index.html", "manifest.webmanifest", "icon*.png", "icon.svg", "apple-touch-icon.png", "assets/index-*.{js,css}"],
+        // Precache only the core offline shell, icons and workbox-window (5 kB) at SW install so mobile users don't
+        // download ~2 MB of secondary routes upfront while UpdatePrompt can always activate a new SW after a deploy;
+        // visited lazy chunks & fonts are cached on first use by `gnouht-static-v3` below.
+        globPatterns: ["index.html", "manifest.webmanifest", "icon*.png", "icon.svg", "apple-touch-icon.png", "assets/index-*.{js,css}", "assets/workbox-window*.js"],
         globIgnores: ["**/assets/crypto/**", "**/CryptoConsole-*.css"],
         importScripts: ["push-handler.js"],
         runtimeCaching: [
@@ -106,8 +107,19 @@ export default defineConfig({
               && ["style", "script", "font", "image"].includes(request.destination),
             handler: "CacheFirst",
             options: {
-              cacheName: "gnouht-static-v2",
+              cacheName: "gnouht-static-v3",
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              plugins: [
+                {
+                  // Never cache Cloudflare's SPA HTML fallback (200 text/html) under a stale JS/CSS chunk URL.
+                  cacheWillUpdate: async ({ response }) => {
+                    if (!response || response.status !== 200) return null;
+                    const contentType = response.headers.get("content-type") || "";
+                    if (/\btext\/html\b/i.test(contentType)) return null;
+                    return response;
+                  },
+                },
+              ],
             },
           },
           // Immutable versioned R2 avatars get their own dedicated CacheFirst bucket so heavy feed/moment

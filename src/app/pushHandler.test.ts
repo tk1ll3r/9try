@@ -6,10 +6,12 @@ function worker(userAgent: string, windows: { url: string; focused: boolean; vis
   const listeners: Record<string, (event: unknown) => void> = {};
   const shown: { title: string; options: Record<string, unknown> }[] = [];
   const opened: string[] = [];
+  const deletedCaches: string[] = [];
   const self = {
     navigator: { userAgent },
     location: { origin: "https://9try.gnouht.space" },
     addEventListener: (type: string, listener: (event: unknown) => void) => { listeners[type] = listener; },
+    caches: { delete: async (name: string) => { deletedCaches.push(name); return true; } },
     registration: {
       showNotification: async (title: string, options: Record<string, unknown>) => { shown.push({ title, options }); },
       // The notifications on screen: the last one shown with each tag, as a browser keeps them.
@@ -32,7 +34,12 @@ function worker(userAgent: string, windows: { url: string; focused: boolean; vis
     listeners.notificationclick({ notification: { close() {}, data: { url } }, waitUntil: (promise: Promise<unknown>) => { work = promise; } });
     await work;
   };
-  return { push, shown, tap, opened };
+  const activate = async () => {
+    let work: Promise<unknown> = Promise.resolve();
+    listeners.activate?.({ waitUntil: (promise: Promise<unknown>) => { work = promise; } });
+    await work;
+  };
+  return { push, shown, tap, opened, activate, deletedCaches };
 }
 
 /** An open window of the app: it records being focused, asked and reloaded; `answers` says whether it is a build that changes screen itself. */
@@ -117,5 +124,10 @@ describe("the push handler", () => {
     const { push, shown } = worker(chrome);
     await push({ ...message, url: "https://evil.example/x" });
     expect(shown[0].options.data).toEqual({ url: "/notifications" });
+  });
+  it("purges legacy static caches on activate without touching current caches", async () => {
+    const { activate, deletedCaches } = worker(chrome);
+    await activate();
+    expect(deletedCaches).toEqual(["gnouht-static-v1", "gnouht-static-v2"]);
   });
 });

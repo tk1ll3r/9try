@@ -9,9 +9,15 @@ import { OpenFromPush } from "./app/OpenFromPush";
 const AuthenticatedApp = lazy(() => import("./app/AuthenticatedApp"));
 
 export default function App() {
-  return <ErrorBoundary><BrowserRouter><UpdatePrompt /><OpenFromPush /><Suspense fallback={<div role="status" className="grid min-h-dvh place-items-center">{t("Đang tải…")}</div>}>
-    <Routes>
-      <Route path="/*" element={<AuthenticatedApp />} />
-    </Routes>
-  </Suspense></BrowserRouter></ErrorBoundary>;
+  return <BrowserRouter>
+    <UpdatePrompt />
+    <OpenFromPush />
+    <ErrorBoundary>
+      <Suspense fallback={<div role="status" className="grid min-h-dvh place-items-center">{t("Đang tải…")}</div>}>
+        <Routes>
+          <Route path="/*" element={<AuthenticatedApp />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  </BrowserRouter>;
 }

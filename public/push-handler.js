@@ -81,3 +81,10 @@ self.addEventListener("notificationclick", (event) => {
     }),
   );
 });
+
+// Remove older static runtime caches whose entries could contain SPA HTML fallbacks cached under stale chunk URLs.
+const staleStaticCaches = ["gnouht-static-v1", "gnouht-static-v2"];
+self.addEventListener("activate", (event) => {
+  if (!self.caches || typeof self.caches.delete !== "function") return;
+  event.waitUntil(Promise.all(staleStaticCaches.map((name) => self.caches.delete(name).catch(() => false))));
+});

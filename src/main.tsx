@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { installErrorReports } from "./kernel/errorReport";
 import { loadLanguage } from "./kernel/i18n";
+import { activateWaitingAndReload, canAutoReload } from "./kernel/swUpdate";
 import "./kernel/theme";
 import "./styles.css";
 
@@ -31,14 +32,11 @@ if (hasStoredSession()) {
   if (location.pathname === "/") void import("./modules/home/presentation/HomePage").catch(() => undefined);
 }
 // After a release the files of the previous build are gone. A screen of an older open tab that asks for one
-// would fail, so the page reloads once and gets the new build; a second failure in a row is shown as it is.
+// would fail, so activate any waiting service worker and reload once (cooldown-guarded in swUpdate.ts);
+// a second failure within the cooldown is left alone so ErrorBoundary can show the recovery card.
 window.addEventListener("vite:preloadError", event => {
-  try {
-    if (sessionStorage.getItem("gnouht-reloaded-for-update")) return;
-    sessionStorage.setItem("gnouht-reloaded-for-update", "1");
-  } catch { return; }
+  if (!canAutoReload()) return;
   event.preventDefault();
-  location.reload();
+  void activateWaitingAndReload();
 });
-window.addEventListener("load", () => { window.setTimeout(() => { try { sessionStorage.removeItem("gnouht-reloaded-for-update"); } catch { /* nothing kept */ } }, 10_000); });
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
