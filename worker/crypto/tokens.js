@@ -1,18 +1,25 @@
 import { SignJWT, createRemoteJWKSet, decodeProtectedHeader, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jose";
+import { signingAlgs, verifyingAlgs } from "./algorithms.js";
 import { HttpError } from "./http.js";
 import { retireKey, rotateKey, storedKeys } from "./guard.js";
+import { keystore, keystoreEnabled } from "./keystore.js";
 
 // Gateway tokens and the keys that sign them.
 //
 // A key is known by its `kid`, and the algorithm belongs to the key record, never to the token
 // header (RFC 8725): a token naming a known `kid` with another algorithm is refused. Rotation
 // keeps the previous key for verification until every token it signed has expired.
+//
+// With the key store configured (keystore.js: binding CRYPTO_KEYSTORE and secret CRYPTO_KEK) the
+// Worker never holds a private key: the store signs, and only public keys reach this file. Without
+// it, the legacy path (an env key plus keys in the guard object) stays, but no longer fails open.
 
 export const TOKEN_TTL_SECONDS = 300;
 export const SANDBOX_TTL_SECONDS = 120;
 export const ISSUER = "crypto-gateway";
 const DEFAULT_ORIGIN = "https://9try.gnouht.space";
-export const SUPPORTED_ALGS = ["ES256", "EdDSA"];
+/** Algorithms a token may be signed with (algorithms.js is the one policy). */
+export const SUPPORTED_ALGS = signingAlgs("token");
 
 /**
  * One audience per plane, named by the resource it opens (RFC 8707 style): a token for the admin
@@ -28,7 +35,9 @@ export function audienceOf(env, plane) {
 
 const TTL = { admin: TOKEN_TTL_SECONDS, sandbox: SANDBOX_TTL_SECONDS };
 const KEY_CACHE_SECONDS = 30;
-const KID_MISS_REFRESH_SECONDS = 5;
+const KID_MISS_REFRESH_SECONDS = 1;
+// Without the key store, the last good key set is used this long; then the gateway refuses (SR-11).
+const KEY_STALE_LIMIT_SECONDS = 60;
 const OVERLAP_SECONDS = TOKEN_TTL_SECONDS + 60;
 
 let ephemeral;
@@ -61,19 +70,29 @@ async function configuredKey(env) {
   }
   if (!ephemeral) {
     const pair = await generateKeyPair("ES256", { extractable: true });
-    ephemeral = { kid: "crypto-admin-ephemeral", alg: "ES256", origin: "ephemeral", privateKey: pair.privateKey, publicJwk: await exportJWK(pair.publicKey) };
+    // One kid per isolate: another isolate's token then reads as unknown_kid, not as a forgery (review 4.9).
+    ephemeral = { kid: `crypto-admin-ephemeral-${crypto.randomUUID().slice(0, 8)}`, alg: "ES256", origin: "ephemeral", privateKey: pair.privateKey, publicJwk: await exportJWK(pair.publicKey) };
   }
   return ephemeral;
 }
 
 async function loadKeys(env) {
-  const configured = await configuredKey(env);
-  let stored = [];
-  try {
-    stored = (await storedKeys(env, true)).items ?? [];
-  } catch {
-    // Without the key store the gateway still runs on its configured key.
+  if (keystoreEnabled(env)) {
+    const items = (await keystore.keys(env, "token")).items ?? [];
+    const verify = new Map();
+    let active = null;
+    for (const row of items) {
+      if (row.status === "active") active = { kid: row.kid, alg: row.alg, oracle: true };
+      if (row.status === "active" || row.status === "verify") {
+        verify.set(row.kid, { kid: row.kid, alg: row.alg, status: row.status, origin: "keystore", publicJwk: row.public_jwk, verify_until: row.verify_until });
+      }
+    }
+    return { loaded: Date.now(), source: "keystore", active, verify, configured: null, retired: items.filter(row => row.status === "retired" || row.status === "revoked") };
   }
+  const configured = await configuredKey(env);
+  // A key store that does not answer is an error, not "run on the env key": a retired env key must
+  // never come back because the store was down (review 4.9).
+  const stored = (await storedKeys(env, true)).items ?? [];
   const verify = new Map();
   let active = null;
   for (const row of stored) {
@@ -88,17 +107,40 @@ async function loadKeys(env) {
   return { loaded: Date.now(), source: env.CRYPTO_ADMIN_PRIVATE_JWK ?? "", active: active ?? configured, verify, configured, retired: stored.filter(row => row.status === "retired") };
 }
 
+function sourceOf(env) {
+  return keystoreEnabled(env) ? "keystore" : env.CRYPTO_ADMIN_PRIVATE_JWK ?? "";
+}
+
 async function keySet(env, { fresh = false } = {}) {
-  const stale = !cache || cache.source !== (env.CRYPTO_ADMIN_PRIVATE_JWK ?? "") || Date.now() - cache.loaded > KEY_CACHE_SECONDS * 1000;
-  if (fresh || stale) cache = await loadKeys(env);
+  const stale = !cache || cache.source !== sourceOf(env) || Date.now() - cache.loaded > KEY_CACHE_SECONDS * 1000;
+  if (fresh || stale) {
+    try {
+      cache = await loadKeys(env);
+    } catch (error) {
+      // A short outage is ridden out on the last good key set; a long one is a refusal.
+      if (!fresh && cache && cache.source === sourceOf(env) && Date.now() - cache.loaded < KEY_STALE_LIMIT_SECONDS * 1000) return cache;
+      if (error instanceof HttpError && error.status < 500) throw error;
+      throw new HttpError(503, "key_store_unavailable");
+    }
+  }
   return cache;
 }
 
 export async function activeKid(env) {
-  return (await keySet(env)).active.kid;
+  return (await keySet(env)).active?.kid ?? null;
 }
 
 export async function signToken(env, plane, { sub, sid, jkt, roles = [], scope }) {
+  if (keystoreEnabled(env)) {
+    const now = Math.floor(Date.now() / 1000);
+    const signed = await keystore.sign(env, "token", {
+      iss: ISSUER, aud: audienceOf(env, plane), sub, iat: now, exp: now + TTL[plane], jti: crypto.randomUUID(),
+      sid, scope, cnf: { jkt }, roles,
+    });
+    // The store may have made its first key just now: read the key set again on the next check.
+    if (!cache?.verify?.has(signed.kid)) cache = null;
+    return signed.jws;
+  }
   const { active } = await keySet(env);
   return new SignJWT({ sid, scope, cnf: { jkt }, roles })
     .setProtectedHeader({ alg: active.alg, typ: "at+jwt", kid: active.kid })
@@ -122,7 +164,7 @@ export async function verifyToken(env, plane, token) {
     throw invalid("malformed");
   }
   if (header.typ !== "at+jwt") throw invalid("wrong_type");
-  if (!SUPPORTED_ALGS.includes(header.alg)) throw invalid("algorithm_not_allowed");
+  if (!verifyingAlgs("token").includes(header.alg)) throw invalid("algorithm_not_allowed");
 
   let keys = await keySet(env);
   let key = keys.verify.get(header.kid);
@@ -163,18 +205,24 @@ export async function jwks(env) {
 export async function describeKeys(env) {
   const keys = await keySet(env, { fresh: true });
   return {
-    active_kid: keys.active.kid,
+    active_kid: keys.active?.kid ?? null,
+    store: keys.source === "keystore" ? "keystore" : "legacy",
     overlap_seconds: OVERLAP_SECONDS,
     supported_algorithms: SUPPORTED_ALGS,
     items: [
-      ...[...keys.verify.values()].map(key => ({ kid: key.kid, alg: key.alg, status: key.kid === keys.active.kid ? "active" : key.status === "active" ? "verify" : key.status, origin: key.origin, verify_until: key.verify_until })),
-      ...keys.retired.map(key => ({ kid: key.kid, alg: key.alg, status: "retired", origin: key.origin, verify_until: key.verify_until })),
+      ...[...keys.verify.values()].map(key => ({ kid: key.kid, alg: key.alg, status: key.kid === keys.active?.kid ? "active" : key.status === "active" ? "verify" : key.status, origin: key.origin, verify_until: key.verify_until })),
+      ...keys.retired.map(key => ({ kid: key.kid, alg: key.alg, status: key.status === "revoked" ? "revoked" : "retired", origin: key.origin ?? "keystore", verify_until: key.verify_until })),
     ],
   };
 }
 
 export async function rotate(env, alg) {
   if (!SUPPORTED_ALGS.includes(alg)) throw new HttpError(400, "algorithm_not_supported");
+  if (keystoreEnabled(env)) {
+    const result = await keystore.rotate(env, "token", alg, OVERLAP_SECONDS);
+    cache = null;
+    return result;
+  }
   const { configured } = await keySet(env, { fresh: true });
   if (configured.origin === "ephemeral") throw new HttpError(409, "signing_key_not_configured", "Rotation needs a configured signing key.");
   const result = await rotateKey(env, {
@@ -189,6 +237,17 @@ export async function rotate(env, alg) {
 
 /** Ends the overlap of a key that only verifies: its tokens are refused from now on (suspected compromise). */
 export async function retire(env, kid) {
+  if (keystoreEnabled(env)) {
+    try {
+      const result = await keystore.retire(env, kid);
+      cache = null;
+      return result;
+    } catch (error) {
+      if (error.code === "key_not_found") throw new HttpError(404, "key_not_found", "No key with this id is accepted now.");
+      if (error.code === "key_still_signing") throw new HttpError(409, "key_still_signing", "Rotate first: the key that signs new tokens cannot be retired.");
+      throw error;
+    }
+  }
   const result = await retireKey(env, kid);
   if (result.error === "key_not_found") throw new HttpError(404, "key_not_found", "No key with this id is accepted now.");
   if (result.error === "key_still_signing") throw new HttpError(409, "key_still_signing", "Rotate first: the key that signs new tokens cannot be retired.");
@@ -198,15 +257,27 @@ export async function retire(env, kid) {
 }
 
 /** The public half and the state of every token key, for the key registry in the database. */
+/**
+ * Emergency revocation of the signing key (tightening, one operator; 0132 tier key_revoke_active):
+ * its tokens stop verifying at once and a new key signs. Only with the key store.
+ */
+export async function revokeActive(env, alg) {
+  if (!keystoreEnabled(env)) throw new HttpError(409, "key_store_required", "Emergency revocation needs the key store (CRYPTO_KEYSTORE and CRYPTO_KEK).");
+  if (alg && !SUPPORTED_ALGS.includes(alg)) throw new HttpError(400, "algorithm_not_supported");
+  const result = await keystore.revokeActive(env, "token", alg);
+  cache = null;
+  return result;
+}
+
 export async function publicKeys(env) {
   const keys = await keySet(env, { fresh: true });
   return [
     ...[...keys.verify.values()].map(key => ({
       kid: key.kid, alg: key.alg, purpose: "token", origin: key.origin, verify_until: key.verify_until ?? null,
-      state: key.kid === keys.active.kid ? "active" : key.status === "active" ? "verify" : key.status,
+      state: key.kid === keys.active?.kid ? "active" : key.status === "active" ? "verify" : key.status,
       public_jwk: key.publicJwk,
     })),
-    ...keys.retired.map(key => ({ kid: key.kid, alg: key.alg, purpose: "token", origin: key.origin, verify_until: key.verify_until ?? null, state: "retired", public_jwk: key.public_jwk })),
+    ...keys.retired.map(key => ({ kid: key.kid, alg: key.alg, purpose: "token", origin: key.origin ?? "keystore", verify_until: key.verify_until ?? null, state: key.status === "revoked" ? "revoked" : "retired", public_jwk: key.public_jwk })),
   ];
 }
 

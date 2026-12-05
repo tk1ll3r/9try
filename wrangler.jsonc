@@ -25,14 +25,16 @@
   "durable_objects": {
     "bindings": [
       { "name": "CRYPTO_GUARD", "class_name": "CryptoGuard" },
-      { "name": "CRYPTO_TELEMETRY", "class_name": "CryptoTelemetry" }
+      { "name": "CRYPTO_TELEMETRY", "class_name": "CryptoTelemetry" },
+      { "name": "CRYPTO_KEYSTORE", "class_name": "CryptoKeyStore" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PublicRequestCounter"] },
     { "tag": "v2", "new_sqlite_classes": ["CryptoGuard", "CryptoTelemetry"] },
     // The request counter of the landing page is gone with static files no longer passing through the Worker.
-    { "tag": "v3", "deleted_classes": ["PublicRequestCounter"] }
+    { "tag": "v3", "deleted_classes": ["PublicRequestCounter"] },
+    { "tag": "v4", "new_sqlite_classes": ["CryptoKeyStore"] }
   ],
   // Reachable at its own host only, not at a workers.dev address.
   "workers_dev": false,

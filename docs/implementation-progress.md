@@ -2,7 +2,17 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
-## 2026-12-05 23:10 +07: P1b — capabilities, approval rules, the log, one requirement catalogue, dead code (0132)
+## 2026-12-05 22:56 +07: P1c — the key store signs, one algorithm policy, DPoP server nonces (0133, wrangler v4)
+
+**Not released when written.** Needs the Worker secrets `CRYPTO_KEK` (32 random bytes, base64url) and `CRYPTO_DPOP_NONCE_KEY` before the deploy; the new Durable Object comes with wrangler migration `v4`.
+
+- **`CryptoKeyStore`** (`worker/crypto/keystore.js`, binding `CRYPTO_KEYSTORE`): keys exist in extractable form only to be wrapped (AES-256-GCM under `CRYPTO_KEK`, AAD `kid|alg|purpose`), then live non-extractable in memory; the store builds every JWS itself with the type of the key's purpose (token `at+jwt`, audit `crypto-audit-batch+jwt`, receipt, action, edge-batch) and refuses a token claim with another issuer; `/sign-raw` for tree heads and receipts; rotate with overlap, retire, **emergency `revoke-active`** (`POST /crypto/api/keys/revoke-active`, logged `key_revoked` first, one operator by tier); every signature counts as a KMS call (`/stats`). No response carries a private part (tested).
+- **Fail closed:** the Worker rides out a store outage for 60 s on the last key set, then answers 503; the legacy path no longer falls back to the env key when the guard's key list cannot be read; per-isolate ephemeral keys get their own kid; kid-miss refresh after 1 s.
+- **One algorithm policy:** `worker/crypto/algorithms.js` = `private.crypto_alg_policy` (0133, a test compares them); the batch recorder and key registry ask the table (`private.crypto_alg_allowed`).
+- **DPoP nonces** (RFC 9449 §8) on the token endpoint when `CRYPTO_DPOP_NONCE_KEY` is set: stateless `seconds.HMAC`, five minutes, `400 use_dpop_nonce` + `DPoP-Nonce`; both browser clients retry once with it.
+- **Checks:** typecheck clean; vitest 73 files 549/549 (`keystore.test.js` 7: wrap/AAD/KEK, restart, rotation/retire/revoke, no private part, KMS counts, policy parity; gateway tests for the store, revoke-active, store outage, legacy fail-closed, nonces); test:db 73/73 on PGlite (new `crypto_alg_policy.test.sql` 6/6) and the crypto files on local Postgres; **gateway check 39/39** on `wrangler dev` with the store and nonces (`keys.store_signs`, `dpop.server_nonce`, rotation overlap, early retire); e2e crypto-workspace + admin 13 passed.
+
+## 2026-12-05 22:48 +07: P1b — capabilities, approval rules, the log, one requirement catalogue, dead code (0132)
 
 **Not released when written** (after 0130; independent of 0131).
 

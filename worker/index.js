@@ -1,9 +1,9 @@
-import { CryptoGuard, CryptoTelemetry, handleCryptoRequest } from "./crypto/gateway.js";
+import { CryptoGuard, CryptoKeyStore, CryptoTelemetry, handleCryptoRequest } from "./crypto/gateway.js";
 import { handleMedia, handleMediaApi, sweepOrphanR2Media } from "./media.js";
 import { handleMusic } from "./music.js";
 import { handleCspReport } from "./reports.js";
 
-export { CryptoGuard, CryptoTelemetry, handleMedia, handleMediaApi };
+export { CryptoGuard, CryptoKeyStore, CryptoTelemetry, handleMedia, handleMediaApi };
 
 export default {
   async fetch(request, env, ctx) {

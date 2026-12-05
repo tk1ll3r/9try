@@ -33,6 +33,7 @@ export class DpopSession implements ProofSigner {
     };
     const hashed = overrides.hashOf ?? accessToken;
     if (hashed) payload.ath = await sha256Base64url(hashed);
+    if (overrides.nonce) payload.nonce = overrides.nonce;
     return new SignJWT(payload)
       .setProtectedHeader({ typ: "dpop+jwt", alg: "ES256", jwk: await exportJWK(keys.publicKey) as JWK })
       .sign(keys.privateKey);

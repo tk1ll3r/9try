@@ -143,6 +143,8 @@ export interface ProofOverrides {
   iat?: number;
   /** The token whose hash goes into the proof, when it should differ from the token that is sent. */
   hashOf?: string;
+  /** A nonce the server gave in DPoP-Nonce (RFC 9449 §8). */
+  nonce?: string;
 }
 
 export interface ProofSigner {

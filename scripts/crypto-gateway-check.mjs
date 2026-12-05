@@ -57,13 +57,14 @@ async function newDpopKey() {
   return { privateKey, jwk: await exportJWK(publicKey) };
 }
 
-async function dpopProof(key, method, url, accessToken = null) {
+async function dpopProof(key, method, url, accessToken = null, nonce = null) {
   const payload = {
     jti: randomUUID(),
     htm: method.toUpperCase(),
     htu: url,
     iat: Math.floor(Date.now() / 1000),
   };
+  if (nonce) payload.nonce = nonce;
   if (accessToken) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(accessToken));
     payload.ath = Buffer.from(digest).toString("base64url");
@@ -119,11 +120,21 @@ const verifyUrl = `${workerUrl}/crypto/api/verify`;
 const unknownUrl = `${workerUrl}/crypto/api/not-a-route`;
 const revokeUrl = `${workerUrl}/crypto/api/sessions/revoke`;
 
-const tokenProof = await dpopProof(keyA, "POST", tokenUrl, admin.access_token);
-const tokenResponse = await call(tokenUrl, {
-  method: "POST",
-  headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: tokenProof },
-});
+// The token endpoint may ask for a server nonce first (RFC 9449 §8): one retry with the nonce it gives.
+let dpopNonce = null;
+const nonceAsks = [];
+async function mintCall(key, supabaseToken) {
+  let response = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const proof = await dpopProof(key, "POST", tokenUrl, supabaseToken, dpopNonce);
+    response = await call(tokenUrl, { method: "POST", headers: { Authorization: `Bearer ${supabaseToken}`, DPoP: proof } });
+    if (response.headers["dpop-nonce"]) dpopNonce = response.headers["dpop-nonce"];
+    if (!(response.status === 400 && response.body?.error === "use_dpop_nonce" && attempt === 0)) break;
+    nonceAsks.push(response);
+  }
+  return response;
+}
+const tokenResponse = await mintCall(keyA, admin.access_token);
 const adminToken = tokenResponse.body?.token;
 if (!adminToken) throw new Error(`token endpoint: ${tokenResponse.status} ${JSON.stringify(tokenResponse.body)}`);
 const claims = decodeJwt(adminToken);
@@ -156,11 +167,7 @@ const unknown = await call(unknownUrl, {
   headers: { Authorization: `DPoP ${adminToken}`, DPoP: unknownProof, "X-Supabase-Token": admin.access_token },
 });
 
-const normalProof = await dpopProof(keyB, "POST", tokenUrl, normal.access_token);
-const normalToken = await call(tokenUrl, {
-  method: "POST",
-  headers: { Authorization: `Bearer ${normal.access_token}`, DPoP: normalProof },
-});
+const normalToken = await mintCall(keyB, normal.access_token);
 
 const auditUrl = `${workerUrl}/crypto/api/audit`;
 const auditProof = await dpopProof(keyA, "GET", auditUrl, adminToken);
@@ -187,6 +194,7 @@ const mintSandbox = async () => {
   return issued.body.token;
 };
 const sandboxToken = await mintSandbox();
+const jwks0 = await call(`${workerUrl}/crypto/api/.well-known/jwks.json`);
 const sandboxClaims = decodeJwt(sandboxToken);
 // Outside the sandbox a refused credential is told only "unauthorized"; the reason is in the edge log.
 const sleepMs = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -250,7 +258,7 @@ const publishedKids = (jwks.body?.keys ?? []).map(item => item.kid);
 
 // Two more sessions for the response checks below (taken before the token-endpoint burst).
 async function mintAs(key) {
-  const response = await call(tokenUrl, { method: "POST", headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: await dpopProof(key, "POST", tokenUrl, admin.access_token) } });
+  const response = await mintCall(key, admin.access_token);
   if (!response.body?.token) throw new Error(`token endpoint: ${response.status} ${JSON.stringify(response.body)}`);
   return { token: response.body.token, sessionId: response.body.session_id, key };
 }
@@ -267,7 +275,13 @@ const callAs = async (who, url, method = "GET", body) => call(url, {
   body: body ? JSON.stringify(body) : undefined,
 });
 
+// The key store (P1c): which store signs, and that no published key carries private material.
+const keysDescribed = await adminCall(`${workerUrl}/crypto/api/keys`);
+const keyStoreMode = keysDescribed.body?.store ?? "unknown";
+
 const extraChecks = [
+  { id: "keys.store_signs", requirement: "SR-08", scenario: "Which store signs gateway tokens; the JWKS has no private part", expected: process.env.CRYPTO_EXPECT_KEYSTORE === "0" ? "legacy" : "keystore (the Worker holds no private key)", observed: `store=${keyStoreMode} active=${keysDescribed.body?.active_kid}`, passed: (process.env.CRYPTO_EXPECT_KEYSTORE === "0" ? keyStoreMode === "legacy" : keyStoreMode === "keystore") && (jwks0.body?.keys ?? []).every(item => !("d" in item)), evidence: { store: keyStoreMode } },
+  { id: "dpop.server_nonce", requirement: "SR-04", scenario: "The token endpoint asks for a server nonce before it issues a token", expected: process.env.CRYPTO_EXPECT_NONCE === "0" ? "no nonce asked" : "400 use_dpop_nonce with a DPoP-Nonce header, then 200 on the retry", observed: `asked ${nonceAsks.length} time(s); first token ${tokenResponse.status}`, passed: (process.env.CRYPTO_EXPECT_NONCE === "0" ? nonceAsks.length === 0 : nonceAsks.length >= 1 && /^\d{10}\./.test(nonceAsks[0].headers["dpop-nonce"] ?? "")) && tokenResponse.status === 200, evidence: { asks: nonceAsks.map(item => item.body?.error) } },
   { id: "pep.trace", requirement: "SR-06", scenario: "A valid sandbox request reports every enforcement step", expected: "200, six steps", observed: `${answer(sandboxValid)} steps=${traceOf(sandboxValid).map(step => `${step.step}:${step.result}`).join(",")}`, passed: sandboxValid.status === 200 && traceOf(sandboxValid).length === 6 && traceOf(sandboxValid).every(step => step.result === "pass"), evidence: { trace: traceOf(sandboxValid) } },
   { id: "sender.bearer_profile_replay", requirement: "SR-04", scenario: "A stolen token is replayed as a bearer token under profile p0", expected: "200 (the weakness of the bearer profile)", observed: answer(stolenP0), passed: stolenP0.status === 200, evidence: stolenP0.body },
   { id: "sender.dpop_profile_replay", requirement: "SR-04", scenario: "The same stolen token is replayed under profile p1", expected: "401", observed: answer(stolenP1), passed: stolenP1.status === 401, evidence: stolenP1.body },
@@ -285,11 +299,7 @@ const extraChecks = [
 
 const rateStatuses = [];
 for (let index = 0; index < 12; index += 1) {
-  const proof = await dpopProof(keyA, "POST", tokenUrl, admin.access_token);
-  const response = await call(tokenUrl, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${admin.access_token}`, DPoP: proof },
-  });
+  const response = await mintCall(keyA, admin.access_token);
   rateStatuses.push(response.status);
 }
 const rateLimited = rateStatuses.includes(429);

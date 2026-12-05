@@ -1,6 +1,6 @@
 import { HttpError, rpc, sha256Hex } from "./http.js";
 import { admit, limitsOf, quota, strike } from "./guard.js";
-import { verifyDpop } from "./dpop.js";
+import { issueNonce, noncesEnabled, verifyDpop } from "./dpop.js";
 import { decide } from "./policy.js";
 import { emit } from "./telemetry.js";
 import { supabaseUser, verifyToken } from "./tokens.js";
@@ -125,9 +125,11 @@ const PLANES = {
     });
     await trace.step("proof", async () => {
       // The first proof covers the sign-in token it comes with (ath), so it cannot be moved to another.
-      call.proof = await verifyDpop({ request, env, proof: request.headers.get("dpop"), token: call.supabaseToken, requireAth: true });
+      call.proof = await verifyDpop({ request, env, proof: request.headers.get("dpop"), token: call.supabaseToken, requireAth: true, requireNonce: noncesEnabled(env) });
       call.event.dpop_status = "valid";
     });
+    // The next proof for this endpoint uses the newest nonce.
+    if (noncesEnabled(env)) call.headers["DPoP-Nonce"] = await issueNonce(env);
     await quotaStep(call, "token", "token");
     call.trace.skip("policy", "decided_by_handler");
   },

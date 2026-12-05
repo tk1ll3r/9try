@@ -72,6 +72,7 @@ export class CryptoGatewayClient implements RequestPort {
   private admin: AdminSession | null = null;
   private minting: Promise<AdminSession> | null = null;
   private sandbox: { token: string; expiresAt: number; adminToken: string } | null = null;
+  private dpopNonce: string | null = null;
   private refreshing: Promise<Session> | null = null;
   readonly dpop = new DpopSession();
 
@@ -476,13 +477,20 @@ export class CryptoGatewayClient implements RequestPort {
   }
 
   private async mint(supabase: Session): Promise<AdminSession> {
-    // The first proof carries the hash of the sign-in token it comes with (ath).
-    const proof = await this.dpop.proof("POST", "/crypto/api/token", supabase.access_token);
-    const response = await fetch("/crypto/api/token", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
-      cache: "no-store",
-    });
+    // The first proof carries the hash of the sign-in token it comes with (ath), and the server's
+    // newest nonce when it asks for one (RFC 9449 §8): one retry with the nonce it hands back.
+    let response!: Response;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const proof = await this.dpop.proof("POST", "/crypto/api/token", supabase.access_token, this.dpopNonce ? { nonce: this.dpopNonce } : {});
+      response = await fetch("/crypto/api/token", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
+        cache: "no-store",
+      });
+      const nonce = response.headers.get("dpop-nonce");
+      if (nonce) this.dpopNonce = nonce;
+      if (!(response.status === 400 && nonce && attempt === 0)) break;
+    }
     const body = await this.read<{ token?: string; expires_in?: number; session_id?: string }>(response);
     if (!body.token || !body.expires_in || !body.session_id) {
       throw new CryptoApiError(502, "admin_token_invalid", "The CryptoTrust gateway returned an incomplete token.");

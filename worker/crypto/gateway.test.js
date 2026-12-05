@@ -2,7 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { SignJWT, calculateJwkThumbprint, decodeProtectedHeader, exportJWK, generateKeyPair } from "jose";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { execution, namespace } from "../testing/durable.js";
-import { CryptoGuard, CryptoTelemetry, handleCryptoRequest } from "./gateway.js";
+import { CryptoGuard, CryptoKeyStore, CryptoTelemetry, handleCryptoRequest } from "./gateway.js";
 
 // The whole gateway, with the real guard and log classes over in-memory SQLite and a stand-in for
 // Supabase. Each test starts with empty counters and a fresh signing key.
@@ -799,4 +799,95 @@ test("review routes, early key retire dual-control gate, and app_admin approval 
     account: APP_ADMIN,
   });
   expect([delRefused.status, delRefused.body.error]).toEqual([403, "approval_required"]);
+});
+
+test("with the key store the Worker holds no private key, and a revoked signing key ends its tokens at once", async () => {
+  delete env.CRYPTO_ADMIN_PRIVATE_JWK;
+  env.CRYPTO_KEK = Buffer.alloc(32, 3).toString("base64url");
+  env.CRYPTO_KEYSTORE = namespace(CryptoKeyStore, env);
+  const key = await newKey();
+  const issued = await mint(key);
+  expect(issued.status).toBe(200);
+  expect(decodeProtectedHeader(issued.body.token)).toMatchObject({ alg: "ES256", typ: "at+jwt" });
+  expect(decodeProtectedHeader(issued.body.token).kid).toMatch(/^gw-es256-/);
+  expect((await asAdmin(key, issued.body.token, "/crypto/api/overview")).status).toBe(200);
+  const described = await asAdmin(key, issued.body.token, "/crypto/api/keys");
+  expect(described.body).toMatchObject({ store: "keystore", active_kid: decodeProtectedHeader(issued.body.token).kid });
+
+  const refused = await asAdmin(key, issued.body.token, "/crypto/api/keys/revoke-active", { method: "POST", body: JSON.stringify({ reason: "x" }) });
+  expect([refused.status, refused.body.error]).toEqual([400, "reason_required"]);
+  const revoked = await asAdmin(key, issued.body.token, "/crypto/api/keys/revoke-active", { method: "POST", body: JSON.stringify({ reason: "suspected exposure" }) });
+  expect(revoked.status).toBe(200);
+  expect(revoked.body.revoked).toEqual([decodeProtectedHeader(issued.body.token).kid]);
+  expect(logged.some(entry => entry.p_event_type === "key_revoked" && entry.p_metadata.reason === "suspected exposure")).toBe(true);
+
+  const after = await asAdmin(key, issued.body.token, "/crypto/api/overview");
+  expect([after.status, after.body.error]).toEqual([401, "unauthorized"]);
+  const fresh = (await mint(key)).body.token;
+  expect(decodeProtectedHeader(fresh).kid).toBe(revoked.body.kid);
+  expect(await loggedReason(key, fresh, after)).toBe("admin_token_invalid:unknown_kid");
+  expect((await send("/crypto/api/.well-known/jwks.json")).body.keys.map(item => item.kid)).toEqual([revoked.body.kid]);
+});
+
+test("a key store that stops answering is ridden out for a minute on the last key set, then refused", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    delete env.CRYPTO_ADMIN_PRIVATE_JWK;
+    env.CRYPTO_KEK = Buffer.alloc(32, 4).toString("base64url");
+    const real = namespace(CryptoKeyStore, env);
+    let down = false;
+    env.CRYPTO_KEYSTORE = { idFromName: name => name, get: id => ({ fetch: (url, init) => (down ? Promise.reject(new Error("down")) : real.get(id).fetch(url, init)) }) };
+    const key = await newKey();
+    const { token } = (await mint(key)).body;
+    expect((await asAdmin(key, token, "/crypto/api/overview")).status).toBe(200);
+    down = true;
+    vi.setSystemTime(Date.now() + 40_000);
+    expect((await asAdmin(key, token, "/crypto/api/overview")).status).toBe(200);
+    vi.setSystemTime(Date.now() + 40_000);
+    const refused = await asAdmin(key, token, "/crypto/api/overview");
+    expect(refused.status).toBe(503);
+    expect((await mint(await newKey())).status).toBe(503);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("without the key store, a key list that cannot be read is no longer a reason to sign with the env key", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const realGuard = env.CRYPTO_GUARD;
+    let keysDown = false;
+    env.CRYPTO_GUARD = { idFromName: name => name, get: id => ({ fetch: (url, init) => (keysDown && url.endsWith("/keys/list") ? Promise.reject(new Error("down")) : realGuard.get(id).fetch(url, init)) }) };
+    const key = await newKey();
+    const { token } = (await mint(key)).body;
+    keysDown = true;
+    vi.setSystemTime(Date.now() + 120_000);
+    const refused = await asAdmin(key, token, "/crypto/api/overview");
+    expect(refused.status).toBe(503);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("with nonces on, the token endpoint asks for one and takes the retry that carries it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    env.CRYPTO_DPOP_NONCE_KEY = "n".repeat(40);
+    const key = await newKey();
+    const url = `${ORIGIN}/crypto/api/token`;
+    const ask = async overrides => send("/crypto/api/token", { method: "POST", headers: { Authorization: `Bearer ${ADMIN.token}`, DPoP: await proofFor(key, "POST", url, ADMIN.token, overrides) } });
+    const first = await ask({});
+    expect([first.status, first.body.error]).toEqual([400, "use_dpop_nonce"]);
+    const nonce = first.headers.get("dpop-nonce");
+    expect(nonce).toMatch(/^\d{10}\.[A-Za-z0-9_-]{43}$/);
+    const second = await ask({ nonce });
+    expect(second.status).toBe(200);
+    expect(second.headers.get("dpop-nonce")).toMatch(/^\d{10}\./);
+    expect((await ask({ nonce: `${Math.floor(Date.now() / 1000)}.${"A".repeat(43)}` })).body.error).toBe("use_dpop_nonce");
+    vi.setSystemTime(Date.now() + 6 * 60_000);
+    expect((await ask({ nonce })).body.error).toBe("use_dpop_nonce");
+  } finally {
+    vi.useRealTimers();
+    delete env.CRYPTO_DPOP_NONCE_KEY;
+  }
 });

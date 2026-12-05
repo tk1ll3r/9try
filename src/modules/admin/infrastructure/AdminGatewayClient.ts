@@ -42,6 +42,7 @@ export class AdminGatewayClient {
   private minting: Promise<GatewaySession> | null = null;
   private refreshing: Promise<Session> | null = null;
   private keys: Promise<CryptoKeyPair> | null = null;
+  private dpopNonce: string | null = null;
   private readonly unsubAuth: (() => void) | null = null;
 
   constructor(private readonly db: SupabaseClient) {
@@ -81,7 +82,7 @@ export class AdminGatewayClient {
     return this.keys;
   }
 
-  private async proof(method: string, path: string, accessToken?: string): Promise<string> {
+  private async proof(method: string, path: string, accessToken?: string, nonce?: string | null): Promise<string> {
     const [{ SignJWT, exportJWK }, keys] = await Promise.all([import("jose"), this.keyPair()]);
     const payload: JWTPayload = {
       jti: crypto.randomUUID(),
@@ -90,6 +91,7 @@ export class AdminGatewayClient {
       iat: Math.floor(Date.now() / 1000),
     };
     if (accessToken) payload.ath = await sha256Base64url(accessToken);
+    if (nonce) payload.nonce = nonce;
     return new SignJWT(payload)
       .setProtectedHeader({ typ: "dpop+jwt", alg: "ES256", jwk: await exportJWK(keys.publicKey) as JWK })
       .sign(keys.privateKey);
@@ -173,13 +175,20 @@ export class AdminGatewayClient {
   }
 
   private async mint(supabase: Session): Promise<GatewaySession> {
-    // The first proof carries the hash of the sign-in token it comes with (ath).
-    const proof = await this.proof("POST", "/crypto/api/token", supabase.access_token);
-    const response = await fetch("/crypto/api/token", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
-      cache: "no-store",
-    });
+    // The first proof carries the hash of the sign-in token it comes with (ath), and the server's
+    // newest nonce when it asks for one (RFC 9449 §8): one retry with the nonce it hands back.
+    let response!: Response;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const proof = await this.proof("POST", "/crypto/api/token", supabase.access_token, this.dpopNonce);
+      response = await fetch("/crypto/api/token", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
+        cache: "no-store",
+      });
+      const nonce = response.headers.get("dpop-nonce");
+      if (nonce) this.dpopNonce = nonce;
+      if (!(response.status === 400 && nonce && attempt === 0)) break;
+    }
     const body = await this.read<{ token?: string; expires_in?: number; session_id?: string }>(response);
     if (!body.token || !body.expires_in || !body.session_id) {
       throw new AdminGatewayError(502, "admin_token_invalid", "The CryptoTrust gateway returned an incomplete token.");

@@ -1,5 +1,6 @@
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
-import { AUDIT_TYP, auditKeys, auditSign } from "./guard.js";
+import { AUDIT_TYP } from "./guard.js";
+import { auditKeys, auditSign } from "./keystore.js";
 import { HttpError, callDb } from "./http.js";
 import { ISSUER } from "./tokens.js";
 

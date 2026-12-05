@@ -59,7 +59,7 @@ export function cors(request, env) {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "authorization, dpop, x-supabase-token, content-type, content-digest, signature, signature-input",
-    "Access-Control-Expose-Headers": "server-timing, x-request-id, x-decision-trace, retry-after, ratelimit-limit, ratelimit-remaining, ratelimit-reset",
+    "Access-Control-Expose-Headers": "server-timing, x-request-id, x-decision-trace, retry-after, ratelimit-limit, ratelimit-remaining, ratelimit-reset, dpop-nonce",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
   };

@@ -7,6 +7,7 @@ import { emit } from "./telemetry.js";
 
 export { CryptoGuard } from "./guard.js";
 export { CryptoTelemetry } from "./telemetry.js";
+export { CryptoKeyStore } from "./keystore.js";
 
 // Entry of the CryptoTrust gateway: find the route, walk the enforcement steps, answer, and log.
 //

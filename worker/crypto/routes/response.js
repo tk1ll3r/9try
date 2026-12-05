@@ -1,9 +1,10 @@
 import { seal, sealDue, verifyBatch } from "../audit.js";
 import { evaluate } from "../detect.js";
-import { auditKeys, rotateAuditKey } from "../guard.js";
+import { signingAlgs } from "../algorithms.js";
+import { auditKeys, rotateAuditKey } from "../keystore.js";
 import { HttpError, callDb, readBody, sha256Hex } from "../http.js";
 import { query } from "../telemetry.js";
-import { describeKeys, publicKeys, retire } from "../tokens.js";
+import { describeKeys, publicKeys, retire, revokeActive } from "../tokens.js";
 import { route } from "./route.js";
 
 // Detection and response (flow F6): sweep the logs for the H rules, close what was handled, switch
@@ -116,7 +117,7 @@ export const responseRoutes = [
     event: "audit_key_rotated",
     handler: async call => {
       const { alg = "ES256" } = await body(call);
-      if (!["ES256", "EdDSA"].includes(alg)) throw new HttpError(400, "algorithm_not_supported");
+      if (!signingAlgs("audit").includes(alg)) throw new HttpError(400, "algorithm_not_supported");
       await logAction(call, "audit_key_rotation_requested", { alg });
       const result = await rotateAuditKey(call.env, alg);
       if (!result.ok) throw new HttpError(502, "key_store_unavailable");
@@ -139,6 +140,23 @@ export const responseRoutes = [
       // The intent is in the chain before the key store changes (SR-12).
       await logAction(call, "key_retired", { kid });
       const result = await retire(call.env, kid);
+      call.exec.waitUntil(publicKeys(call.env).then(keys => callDb(call, "crypto_register_keys", { p_keys: keys })).catch(() => undefined));
+      return result;
+    },
+  }),
+
+  // Emergency: the signing key is suspect. Tightening, so one operator (0132 tier key_revoke_active);
+  // the intent is chained first, then the store revokes it and signs with a new key.
+  route("POST", "/crypto/api/keys/revoke-active", {
+    ...operate,
+    event: "key_revoked",
+    handler: async call => {
+      const { alg, reason } = await body(call);
+      const trimmed = typeof reason === "string" ? reason.trim() : "";
+      if (trimmed.length < 3 || trimmed.length > 300) throw new HttpError(400, "reason_required", "Write a reason of 3 to 300 characters.");
+      const before = await describeKeys(call.env);
+      await logAction(call, "key_revoked", { kid: before.active_kid, reason: trimmed, tier: "single" });
+      const result = await revokeActive(call.env, alg);
       call.exec.waitUntil(publicKeys(call.env).then(keys => callDb(call, "crypto_register_keys", { p_keys: keys })).catch(() => undefined));
       return result;
     },
