@@ -13,7 +13,7 @@ function SessionTable({ sessions, current, busy, onRevoke, empty }: { sessions: 
         const state = session.revoked_at ? "revoked" : new Date(session.expires_at).getTime() <= Date.now() ? "expired" : "active";
         return (
           <Row key={session.id}>
-            <Cell><Mono>{short(session.id, 12)}</Mono>{current === session.id && <span className="ml-2"><Badge tone="violet">{t("phiên hiện tại")}</Badge></span>}</Cell>
+            <Cell><Mono>{short(session.id, 12)}</Mono>{current === session.id && <span className="ml-2"><Badge tone="ink">{t("phiên hiện tại")}</Badge></span>}</Cell>
             <Cell><Mono>{short(session.jkt, 12)}</Mono></Cell>
             <Cell><When value={session.created_at} /></Cell>
             <Cell><When value={session.last_seen_at} /></Cell>
@@ -61,6 +61,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
       body: t("Token của phiên này sẽ bị từ chối ở ngay lần gọi DB kế tiếp. Nếu hủy phiên hiện tại, trình duyệt sẽ cấp lại phiên mới."),
       action: t("Hủy phiên"),
       danger: true,
+      surface: "ops",
     });
     if (yes) revoke.mutate(id);
   }
@@ -71,6 +72,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
       body: t("Mọi phiên khác của tài khoản bạn (trừ trình duyệt đang mở) sẽ bị chấm dứt tức thời. Dùng ngay khi nghi mất thiết bị."),
       action: t("Hủy tất cả phiên khác"),
       danger: true,
+      surface: "ops",
     });
     if (yes) others.mutate();
   }
@@ -94,7 +96,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
         title={t("Vai trò bảo mật & Phiên DPoP đang hoạt động")}
         subtitle={t("Phiên quản trị gắn cặp khóa P-256 không thể trích xuất tại trình duyệt — có thể thu hồi tức thời từng phiên.")}
         icon={<SectionGlyph id="access" size={20} />}
-        badge={<Badge tone="green">{t("{0} đang mở", live.length)}</Badge>}
+        badge={<Badge tone="quiet">{t("{0} đang mở", live.length)}</Badge>}
         action={
           <Button variant="danger" className="min-h-11 px-3 text-xs" disabled={!activeOthers || others.isPending} onClick={() => void askOthers()}>
             {t("Hủy {0} phiên khác", activeOthers)}
@@ -109,7 +111,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
                 <Cell><Badge tone={toneFor(role.role)}>{role.role}</Badge></Cell>
                 <Cell><Mono>{role.scope}</Mono></Cell>
                 <Cell><When value={role.granted_at} /></Cell>
-                <Cell>{role.revoked_at ? <Badge tone="red">{t("đã thu hồi")}</Badge> : <Badge tone="green">{t("đang hiệu lực")}</Badge>}</Cell>
+                <Cell>{role.revoked_at ? <Badge tone="alert">{t("đã thu hồi")}</Badge> : <Badge tone="quiet">{t("đang hiệu lực")}</Badge>}</Cell>
               </Row>
             ))}
           </Table>
@@ -125,7 +127,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
         title={t("Xác thực Gateway → PostgreSQL (DB Attestation)")}
         subtitle={t("Chữ ký HMAC-SHA256 kèm dấu thời gian 60 giây trên từng lời gọi RPC (X-Crypto-Gateway · SR-15).")}
         icon={<SectionGlyph id="keys" size={20} />}
-        badge={<Badge tone={attestation === "enforced" ? "green" : attestation === "off" ? "amber" : "slate"}>{attestation ?? "…"}</Badge>}
+        badge={<Badge tone={attestation === "enforced" ? "quiet" : attestation === "off" ? "alert" : "quiet"}>{attestation ?? "…"}</Badge>}
         defaultOpen={true}
       >
         <p className="text-xs leading-5 text-[var(--ops-muted)]">

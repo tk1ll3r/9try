@@ -38,6 +38,7 @@ export const CHAINED_WRITES = new Set([
   "detection_acknowledged", "detections_closed", "detection_rule_changed", "audit_sealed", "audit_key_rotated",
   "run_recorded", "account_changed", "account_viewed", "evidence_recorded", "audit_batch_verified",
   "app_admin_write", "app_admin_delete_account", "app_admin_member_viewed",
+  "admin_events_reviewed", "approval_requested", "approval_decided", "approval_cancelled",
 ]);
 
 /** How long a write may take to appear in both logs before a difference counts. */

@@ -1,6 +1,6 @@
 import { t } from "../../../kernel/i18n";
 
-// Live 6-step cryptographic showcase progress stored per browser.
+// Live 7-step cryptographic showcase progress stored per browser.
 // Keeps compatibility with legacy step keys ("detect", "bundle") if triggered elsewhere.
 
 export const DEMO_STEPS = [
@@ -8,7 +8,7 @@ export const DEMO_STEPS = [
     id: "valid",
     to: "/crypto/requests?preset=valid",
     title: t("1. Request DPoP hợp lệ"),
-    body: t("Gửi yêu cầu gắn khóa P-256 và quan sát cả 6 tầng PEP xác minh xanh."),
+    body: t("Gửi yêu cầu gắn khóa P-256 và quan sát cả 6 tầng PEP xác minh đạt."),
   },
   {
     id: "misuse",
@@ -39,6 +39,12 @@ export const DEMO_STEPS = [
     to: "/crypto/audit",
     title: t("6. Niêm phong & Xác minh Merkle"),
     body: t("Ký gốc Merkle RFC 6962 bằng khóa Audit ngoài DB và xác minh 4 điểm toàn vẹn."),
+  },
+  {
+    id: "approval",
+    to: "/crypto/review",
+    title: t("7. Duyệt hai người"),
+    body: t("Gửi yêu cầu thao tác nhạy cảm, duyệt chéo (hoặc tự duyệt sau 30 phút kèm H14) và thực hiện trong 1 giờ."),
   },
 ] as const;
 

@@ -121,6 +121,50 @@ function adminRpcPayload(name: string, body: Record<string, unknown>): unknown {
     { id: 2, admin_id: kha, admin_name: "Vy", action: "mute.set", target_kind: "user", target_id: kha, target_name: "Kha", detail: { minutes: 1440, reason: "spam" }, created_at: "2026-11-30T09:00:00Z" },
     { id: 1, admin_id: kha, admin_name: "Vy", action: "broadcast.send", target_kind: "broadcast", target_id: "b1", target_name: null, detail: { title: "Chào cả nhà", recipients: 40 }, created_at: "2026-11-30T08:00:00Z" },
   ];
+  if (name === "admin_my_approvals") return {
+    items: body.p_target === kha
+      ? [
+          {
+            id: "appr-delete-kha",
+            kind: "account_delete",
+            target: kha,
+            target_name: "Kha",
+            target_username: "kha",
+            args: {},
+            reason: "tài khoản rác",
+            status: "approved",
+            requested_by: "11111111-1111-4111-8111-111111111111",
+            requested_at: "2026-11-30T09:00:00Z",
+            expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+            decided_by: lan,
+            decider_name: "Lan",
+            decided_at: "2026-11-30T09:10:00Z",
+            decision_note: "đã xác minh",
+            self_approved: false,
+            execute_by: new Date(Date.now() + 3_600_000).toISOString(),
+            executed_at: null,
+          },
+        ]
+      : [],
+  };
+  if (name === "admin_request_approval") return {
+    id: "appr-new-1",
+    kind: body.p_kind,
+    target: body.p_target,
+    args: body.p_args ?? {},
+    reason: body.p_reason ?? "",
+    status: "pending",
+    requested_by: "11111111-1111-4111-8111-111111111111",
+    requested_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    decided_by: null,
+    decided_at: null,
+    decision_note: null,
+    self_approved: false,
+    execute_by: null,
+    executed_at: null,
+  };
+  if (name === "admin_cancel_approval") return { id: body.p_id, status: "cancelled" };
   return [];
 }
 
@@ -299,13 +343,13 @@ test("members: bulk action bar, URL-synced filters, 5-tab MemberDrawer (Content,
   await relDialog.getByRole("button", { name: "Gỡ nhãn" }).click();
   await expect.poll(() => last(calls, "admin_account_action")).toMatchObject({ p_action: "relationship.remove", p_args: { other_id: lan } });
 
-  // Tab 4: Roles & Account Actions (incl. crypto_admin role grant, suspend, profile, feature, purge)
+  // Tab 4: Roles & Account Actions (dual-control approval request for crypto_admin & app_admin, direct suspend/profile/purge)
   await drawer.getByRole("radio", { name: "Quyền & Thao tác" }).click();
   await drawer.getByRole("button", { name: "Cấp vai trò" }).first().click();
   const roleDialog = page.getByRole("dialog", { name: /Cấp Quản trị CryptoTrust/ });
   await roleDialog.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("cùng trực SOC");
-  await roleDialog.getByRole("button", { name: "Cấp vai trò" }).click();
-  await expect.poll(() => last(calls, "admin_account_action")).toMatchObject({ p_action: "role.grant", p_args: { role: "crypto_admin" } });
+  await roleDialog.getByRole("button", { name: "Gửi yêu cầu duyệt" }).click();
+  await expect.poll(() => last(calls, "admin_request_approval")).toMatchObject({ p_kind: "role_grant", p_target: kha, p_args: { role: "crypto_admin" } });
 
   await drawer.getByRole("button", { name: "Khóa tài khoản" }).click();
   const suspend = page.getByRole("dialog", { name: "Khóa Kha?" });
@@ -325,8 +369,8 @@ test("members: bulk action bar, URL-synced filters, 5-tab MemberDrawer (Content,
   await drawer.getByRole("button", { name: "Cấp quyền Admin phụ" }).click();
   const grant = page.getByRole("dialog", { name: "Cấp Admin phụ cho Kha?" });
   await grant.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("cùng quản lý");
-  await grant.getByRole("button", { name: "Cấp quyền" }).click();
-  await expect.poll(() => last(calls, "admin_account_action")).toMatchObject({ p_action: "feature.grant", p_args: { feature: "app_admin" } });
+  await grant.getByRole("button", { name: "Gửi yêu cầu duyệt" }).click();
+  await expect.poll(() => last(calls, "admin_request_approval")).toMatchObject({ p_kind: "role_grant", p_target: kha, p_args: { role: "app_admin" } });
 
   await drawer.getByRole("button", { name: "Dọn nội dung công khai" }).click();
   const purge = page.getByRole("dialog", { name: "Dọn nội dung công khai của Kha?" });
@@ -341,13 +385,21 @@ test("members: bulk action bar, URL-synced filters, 5-tab MemberDrawer (Content,
   await expect(drawer.getByText("Xem trước → sau")).toBeVisible();
 });
 
-test("an account is deleted only once its @username is typed back", async ({ page }) => {
+test("an account is deleted only after two-person approval and typing back its @username", async ({ page }) => {
   await signIn(page);
   const calls = await server(page, true);
   await page.goto(`/admin/members?user=${kha}`);
   const drawer = page.getByRole("dialog", { name: "Kha" });
   await drawer.getByRole("radio", { name: "Quyền & Thao tác" }).click();
+  // 1. Direct click submits a two-person approval request
   await drawer.getByRole("button", { name: "Xóa hẳn tài khoản" }).click();
+  const reqDialog = page.getByRole("dialog", { name: "Xóa hẳn tài khoản Kha?" });
+  await reqDialog.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("tài khoản rác");
+  await reqDialog.getByRole("button", { name: "Gửi yêu cầu duyệt" }).click();
+  await expect.poll(() => last(calls, "admin_request_approval")).toMatchObject({ p_kind: "account_delete", p_target: kha });
+
+  // 2. Approved request appears in "Yêu cầu duyệt hai người" -> click "Thực hiện" -> type @username
+  await drawer.getByRole("region", { name: "Yêu cầu duyệt hai người" }).getByRole("button", { name: "Thực hiện" }).click();
   const confirm = page.getByRole("dialog", { name: "Xóa hẳn tài khoản Kha?" });
   await confirm.getByLabel("Lý do (bắt buộc, ghi vào nhật ký)").fill("tài khoản rác");
   await confirm.getByLabel("Gõ @kha để xác nhận").fill("kh");

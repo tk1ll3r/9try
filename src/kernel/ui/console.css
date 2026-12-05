@@ -1,0 +1,229 @@
+/* Quiet Signal — shared monochrome-plus-red token system for /crypto (SOC) and /admin.
+   Loaded lazily by CryptoConsole and AdminPage only (never in src/styles.css, so Home stays untouched).
+   Principle: normal stays quiet (white / black / zinc grays); red signals anomaly or destructive action only. */
+@import "@fontsource/fira-code/400.css";
+@import "@fontsource/fira-code/500.css";
+@import "@fontsource/fira-code/600.css";
+
+[data-surface="ops"],
+[data-surface="admin"] {
+  /* Surfaces */
+  --q-canvas: #F4F4F5;
+  --q-panel: #FFFFFF;
+  --q-soft: #FAFAFA;
+  --q-hover: #F0F0F2;
+
+  /* Lines (WCAG 1.4.11 >= 3:1 on field boundaries) */
+  --q-line: #E4E4E7;
+  --q-line-strong: #D4D4D8;
+  --q-field-line: #85858E;
+
+  /* Ink & Primary CTA */
+  --q-ink: #09090B;
+  --q-on-ink: #FFFFFF;
+  --q-muted: #52525B;
+  --q-faint: #71717A;
+
+  /* Signal red — anomalies & destructive actions only */
+  --q-sig: #DC2626;
+  --q-on-sig: #FFFFFF;
+  --q-sig-ink: #B91C1C;
+  --q-sig-soft: #FEF2F2;
+
+  /* Charts & ordinal monochrome scale (6 WCAG-AA/AAA monotonic steps) */
+  --q-series: #3F3F46;
+  --q-band: #E4E4E7;
+  --q-seq-0: var(--q-soft);
+  --q-seq-1: #E4E4E7;
+  --q-seq-2: #D4D4D8;
+  --q-seq-3: #A1A1AA;
+  --q-seq-4: #52525B;
+  --q-seq-5: #3F3F46;
+  --q-seq-6: #18181B;
+  --q-seq-ink-dark: #09090B;
+  --q-seq-ink-light: #FFFFFF;
+
+  /* Subtle elevation (light only) */
+  --q-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --q-shadow-hover: 0 2px 6px rgba(9, 9, 11, 0.06);
+  --q-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Override consumer app rose/plum kernel tokens inside console surfaces & dialogs */
+  --paper: var(--q-canvas);
+  --bg: var(--q-canvas);
+  --surface: var(--q-panel);
+  --surface-1: var(--q-panel);
+  --surface-2: var(--q-soft);
+  --soft: var(--q-soft);
+  --ink: var(--q-ink);
+  --text: var(--q-ink);
+  --muted: var(--q-muted);
+  --text-2: var(--q-muted);
+  --border: var(--q-line);
+  --line: var(--q-line);
+  --edge: var(--q-line-strong);
+  --field-line: var(--q-field-line);
+  --focus: var(--q-ink);
+  --brand: var(--q-ink);
+  --brand-ink: var(--q-ink);
+  --on-brand: var(--q-on-ink);
+  --accent: var(--q-ink);
+  --on-accent: var(--q-on-ink);
+  --cta: var(--q-ink);
+  --on-cta: var(--q-on-ink);
+  --lime: var(--q-soft);
+  --lime-strong: var(--q-ink);
+  --ok: var(--q-ink);
+  --ok-bg: var(--q-soft);
+  --on-ok: var(--q-on-ink);
+  --info: var(--q-ink);
+  --info-bg: var(--q-soft);
+  --warn: var(--q-sig-ink);
+  --warn-bg: var(--q-sig-soft);
+  --danger: var(--q-sig-ink);
+  --danger-bg: var(--q-sig-soft);
+  --overlay: rgba(9, 9, 11, 0.45);
+  --e1: var(--q-shadow);
+  --e2: var(--q-shadow-hover);
+  --e3: 0 20px 50px -20px rgba(9, 9, 11, 0.28);
+
+  font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--q-ink);
+}
+
+:root[data-theme="dark"] [data-surface="ops"],
+:root[data-theme="dark"] [data-surface="admin"] {
+  --q-canvas: #09090B;
+  --q-panel: #141417;
+  --q-soft: #1A1A1E;
+  --q-hover: #222226;
+
+  --q-line: #27272A;
+  --q-line-strong: #3F3F46;
+  --q-field-line: #71717A;
+
+  --q-ink: #FAFAFA;
+  --q-on-ink: #09090B;
+  --q-muted: #A1A1AA;
+  --q-faint: #71717A;
+
+  --q-sig: #DC2626;
+  --q-on-sig: #FFFFFF;
+  --q-sig-ink: #F87171;
+  --q-sig-soft: #2A1416;
+
+  --q-series: #D4D4D8;
+  --q-band: #27272A;
+  --q-seq-0: var(--q-soft);
+  --q-seq-1: #27272A;
+  --q-seq-2: #3F3F46;
+  --q-seq-3: #52525B;
+  --q-seq-4: #A1A1AA;
+  --q-seq-5: #D4D4D8;
+  --q-seq-6: #FAFAFA;
+  --q-seq-ink-dark: #FAFAFA;
+  --q-seq-ink-light: #09090B;
+
+  --q-shadow: none;
+  --q-shadow-hover: none;
+  --overlay: rgba(0, 0, 0, 0.65);
+  --e3: 0 24px 60px -20px rgba(0, 0, 0, 0.72);
+}
+
+/* Typography inside /crypto & /admin: Be Vietnam Pro 600 headings (replacing Nunito 800) + Fira Code mono */
+[data-surface="ops"] :where(h1, h2, h3, .font-display),
+[data-surface="admin"] :where(h1, h2, h3, .font-display) {
+  font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 600;
+}
+
+[data-surface="ops"] .font-mono,
+[data-surface="admin"] .font-mono {
+  font-family: var(--q-mono);
+}
+
+/* Unified Quiet Signal button & field styling inside both console surfaces (including dialogs & confirms) */
+[data-surface="ops"] .app-button,
+[data-surface="admin"] .app-button {
+  box-shadow: none !important;
+  font-weight: 600;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+}
+[data-surface="ops"] .app-button { border-radius: 8px !important; }
+[data-surface="admin"] .app-button { border-radius: 10px !important; }
+
+[data-surface="ops"] .app-button[data-variant="primary"],
+[data-surface="admin"] .app-button[data-variant="primary"] {
+  background: var(--q-ink) !important;
+  color: var(--q-on-ink) !important;
+  border: 1px solid var(--q-ink) !important;
+}
+[data-surface="ops"] .app-button[data-variant="primary"]:not(:disabled):hover,
+[data-surface="admin"] .app-button[data-variant="primary"]:not(:disabled):hover {
+  opacity: 0.9;
+}
+
+[data-surface="ops"] .app-button[data-variant="secondary"],
+[data-surface="admin"] .app-button[data-variant="secondary"] {
+  background: var(--q-soft) !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-line-strong) !important;
+}
+[data-surface="ops"] .app-button[data-variant="secondary"]:not(:disabled):hover,
+[data-surface="admin"] .app-button[data-variant="secondary"]:not(:disabled):hover {
+  background: var(--q-hover) !important;
+}
+
+[data-surface="ops"] .app-button[data-variant="ghost"],
+[data-surface="admin"] .app-button[data-variant="ghost"] {
+  background: transparent !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-line) !important;
+}
+[data-surface="ops"] .app-button[data-variant="ghost"]:not(:disabled):hover,
+[data-surface="admin"] .app-button[data-variant="ghost"]:not(:disabled):hover {
+  background: var(--q-hover) !important;
+  border-color: var(--q-line-strong) !important;
+}
+
+[data-surface="ops"] .app-button[data-variant="danger"],
+[data-surface="admin"] .app-button[data-variant="danger"] {
+  background: var(--q-sig) !important;
+  color: var(--q-on-sig) !important;
+  border: 1px solid var(--q-sig) !important;
+}
+[data-surface="ops"] .app-button[data-variant="danger"]:not(:disabled):hover,
+[data-surface="admin"] .app-button[data-variant="danger"]:not(:disabled):hover {
+  opacity: 0.9;
+}
+
+[data-surface="ops"] .field,
+[data-surface="admin"] .field {
+  border: 1px solid var(--q-field-line);
+  background: var(--q-panel);
+  color: var(--q-ink);
+}
+[data-surface="ops"] .field { border-radius: 8px; }
+[data-surface="admin"] .field { border-radius: 10px; }
+
+[data-surface="ops"].dialog-content {
+  border-radius: 10px;
+  border-color: var(--q-line-strong);
+  background: var(--q-panel);
+  color: var(--q-ink);
+}
+[data-surface="admin"].dialog-content {
+  border-radius: 16px;
+  border-color: var(--q-line-strong);
+  background: var(--q-panel);
+  color: var(--q-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-surface="ops"] *, [data-surface="ops"] *::before, [data-surface="ops"] *::after,
+  [data-surface="admin"] *, [data-surface="admin"] *::before, [data-surface="admin"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

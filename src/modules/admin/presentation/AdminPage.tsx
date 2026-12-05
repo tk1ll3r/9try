@@ -1,5 +1,3 @@
-import "@fontsource/fira-code/500.css";
-import "@fontsource/fira-code/700.css";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,6 +11,8 @@ import { locale, t } from "../../../kernel/i18n";
 import { theme } from "../../../kernel/theme";
 import { RoleSwitch } from "../../../kernel/ui/RoleSwitch";
 import { Segmented } from "../../../kernel/ui/Segmented";
+import { SurfaceProvider } from "../../../kernel/ui/SurfaceContext";
+import "../../../kernel/ui/console.css";
 import { periodOf, periods, type Period } from "../domain/Admin";
 import { adminKey, Loading, useAdmin } from "./parts";
 import { CommandPalette, type NavItem } from "./ui/CommandPalette";
@@ -62,7 +62,7 @@ export function AdminPage() {
       </main>
     </div>;
   }
-  return <ToastProvider><Shell ready={features.ready} hasCrypto={features.has("crypto_admin")} /></ToastProvider>;
+  return <SurfaceProvider value="admin"><ToastProvider><Shell ready={features.ready} hasCrypto={features.has("crypto_admin")} /></ToastProvider></SurfaceProvider>;
 }
 
 function Shell({ ready, hasCrypto }: { ready: boolean; hasCrypto: boolean }) {
@@ -207,7 +207,7 @@ function Shell({ ready, hasCrypto }: { ready: boolean; hasCrypto: boolean }) {
             <h1 className="admin-title truncate">
               <span>{t("Quản trị")}</span>
               <span aria-hidden="true" className="font-normal text-[var(--a-muted)]">/</span>
-              <span className="truncate text-[var(--chart-1)]">{currentItem.label}</span>
+              <span className="truncate text-[var(--a-ink)]">{currentItem.label}</span>
             </h1>
             <p className="admin-sub hidden items-center gap-1.5 sm:flex">
               <span className="admin-live-dot" aria-hidden="true" />
@@ -227,7 +227,7 @@ function Shell({ ready, hasCrypto }: { ready: boolean; hasCrypto: boolean }) {
           <button type="button" className="admin-icon-button" aria-pressed={autoRefresh}
             title={autoRefresh ? t("Đang tự làm mới mỗi 60 giây") : t("Bật tự làm mới mỗi 60 giây")}
             onClick={() => setAutoRefresh(v => !v)}>
-            <Radio size={15} aria-hidden="true" className={autoRefresh ? "text-[var(--chart-3)]" : ""} />
+            <Radio size={15} aria-hidden="true" className={autoRefresh ? "text-[var(--a-ink)]" : ""} />
             <span className="sr-only xl:not-sr-only">{autoRefresh ? t("Tự cập nhật") : t("60s")}</span>
           </button>
           <button type="button" className="admin-icon-button" onClick={refresh} aria-label={t("Tải lại")}>
@@ -235,7 +235,7 @@ function Shell({ ready, hasCrypto }: { ready: boolean; hasCrypto: boolean }) {
           </button>
           {hasCrypto && (
             <Link to="/crypto" className="admin-icon-button hidden border-[var(--a-line)] bg-[var(--a-soft)] text-[var(--a-ink)] md:inline-flex" title={t("Mở CryptoTrust SOC")}>
-              <Lock size={15} aria-hidden="true" className="text-[var(--chart-2)]" />
+              <Lock size={15} aria-hidden="true" className="text-[var(--a-ink)]" />
               <span>CryptoTrust</span>
             </Link>
           )}

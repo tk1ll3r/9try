@@ -67,13 +67,37 @@ describe("what needs attention", () => {
     const guard: GuardState = { generated_at: "", limits: {}, items: [{ key: "sandbox:0123456789abcdef", reason: "auto_failed_checks", until: 0, level: 1, created: 0, by: "gateway", refused: 3 }] };
     const keys: KeyState = { active_kid: "k2", overlap_seconds: 360, supported_algorithms: ["ES256"], items: [{ kid: "k1", alg: "ES256", status: "verify", origin: "env", verify_until: now / 1000 + 120 }, { kid: "k2", alg: "EdDSA", status: "active", origin: "rotated", verify_until: null }] };
     const items = attention({
-      overview: overview({ open_detections: 3, detections: { open: 3, critical_open: 1, high_open: 2 }, attestation: "off", audit: { batches: 0, last_sealed_at: null, sealed_until: 0, pending_events: 40, oldest_pending_at: "2026-11-18T11:00:00Z", failed_batches: 1 } }),
+      overview: overview({
+        open_detections: 3,
+        detections: { open: 3, critical_open: 1, high_open: 2 },
+        attestation: "off",
+        audit: { batches: 0, last_sealed_at: null, sealed_until: 0, pending_events: 40, oldest_pending_at: "2026-11-18T11:00:00Z", failed_batches: 1 },
+        reviews: { unreviewed: 2, suspicious: 1 },
+        approvals: { pending: 2, overdue: 1, waiting_for_others: 1, approved_mine: 1 },
+      }),
       guard,
       keys,
+      adminHealth: { openReports: 2, unreadFeedback: 1, errorKinds24h: 0 },
     }, now);
-    expect(items.map(item => item.id)).toEqual(["detections-critical", "batch-failed", "detections-open", "never-sealed", "attestation-off", "blocked", "overlap-k1"]);
+    expect(items.map(item => item.id)).toEqual([
+      "detections-critical",
+      "batch-failed",
+      "reviews-suspicious",
+      "approvals-overdue",
+      "detections-open",
+      "approvals-waiting",
+      "attestation-off",
+      "never-sealed",
+      "reviews-unreviewed",
+      "blocked",
+      "approvals-mine",
+      "overlap-k1",
+      "admin-pending",
+    ]);
+    expect(items[0].tone).toBe("critical");
     expect(items[0].action.to).toBe("/crypto/detections");
-    expect(items.find(item => item.id === "detections-open")?.title).toBe("2 detections waiting");
+    expect(items.find(item => item.id === "attestation-off")?.action.to).toBe("/crypto/keys?tab=sessions");
+    expect(items.find(item => item.id === "blocked")?.action.to).toBe("/crypto/detections?tab=guard");
   });
 
   test("sealing is overdue after 200 events or an hour, not before", () => {
@@ -85,12 +109,14 @@ describe("what needs attention", () => {
 
   test("a temporary signing key is called out", () => {
     const keys: KeyState = { active_kid: "e", overlap_seconds: 360, supported_algorithms: ["ES256"], items: [{ kid: "e", alg: "ES256", status: "active", origin: "ephemeral", verify_until: null }] };
-    expect(attention({ keys }, now).map(item => item.tone)).toEqual(["red"]);
+    expect(attention({ keys }, now).map(item => item.tone)).toEqual(["critical"]);
   });
 });
 
 describe("demonstration progress", () => {
-  test("marks a step once, tells listeners, and resets", () => {
+  test("marks a step once, tells listeners, and resets across all 7 steps", () => {
+    expect(DEMO_STEPS).toHaveLength(7);
+    expect(DEMO_STEPS.at(-1)?.id).toBe("approval");
     resetDemo();
     let heard = 0;
     const stop = subscribeDemo(() => { heard += 1; });

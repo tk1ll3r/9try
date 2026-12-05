@@ -1,5 +1,6 @@
 import { Activity, Pause, Play, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { t } from "../../../kernel/i18n";
 
 export interface GraphidyCanvasProps {
   className?: string;
@@ -25,7 +26,6 @@ interface MeshNode {
   label: string;
   code: string;
   role: string;
-  color: string;
   radius: number;
   homeX: number;
   homeY: number;
@@ -40,7 +40,6 @@ interface MeshEdge {
   source: string;
   target: string;
   label: string;
-  color: string;
 }
 
 interface MeshPacket {
@@ -48,32 +47,60 @@ interface MeshPacket {
   targetId: string;
   t: number;
   speed: number;
-  color: string;
+}
+
+interface Palette {
+  panel: string;
+  soft: string;
+  ink: string;
+  muted: string;
+  line: string;
+  lineStrong: string;
+  series: string;
+  sig: string;
+  sigInk: string;
+  sigSoft: string;
 }
 
 const BASE_NODES: Omit<MeshNode, "x" | "y" | "vx" | "vy" | "pulse">[] = [
-  { id: "gateway", label: "Gateway Core", code: "GW-CORE", role: "Ingress DPoP & Policy Verification", color: "#38bdf8", radius: 30, homeX: 0.5, homeY: 0.48 },
-  { id: "policy", label: "Guard & Policy", code: "POL-GUARD", role: "Early Blocklist & Rate Guard", color: "#fb7185", radius: 24, homeX: 0.5, homeY: 0.17 },
-  { id: "dpop", label: "DPoP Access", code: "DPOP-JWK", role: "RFC 9449 Sender-Constrained Proof", color: "#c084fc", radius: 24, homeX: 0.2, homeY: 0.28 },
-  { id: "siem", label: "SIEM Detections", code: "SIEM-DET", role: "Anomaly Sweep & Alert Triage", color: "#f87171", radius: 25, homeX: 0.8, homeY: 0.28 },
-  { id: "ed25519", label: "Signing Keys", code: "KEY-RING", role: "Ed25519 / ES256 Overlap Keyring", color: "#38bdf8", radius: 24, homeX: 0.18, homeY: 0.74 },
-  { id: "audit", label: "Merkle Audit", code: "AUD-CHAIN", role: "SHA-256 Hash Chain & Signed Batches", color: "#4ade80", radius: 26, homeX: 0.5, homeY: 0.82 },
-  { id: "vector", label: "Crypto Lab", code: "EXP-BENCH", role: "WebCrypto Benchmarks & Tamper Checks", color: "#f59e0b", radius: 24, homeX: 0.82, homeY: 0.74 },
+  { id: "gateway", label: "Gateway Core", code: "GW-CORE", role: "Ingress DPoP & Policy Verification", radius: 30, homeX: 0.5, homeY: 0.48 },
+  { id: "policy", label: "Guard & Policy", code: "POL-GUARD", role: "Early Blocklist & Rate Guard", radius: 24, homeX: 0.5, homeY: 0.17 },
+  { id: "dpop", label: "DPoP Access", code: "DPOP-JWK", role: "RFC 9449 Sender-Constrained Proof", radius: 24, homeX: 0.2, homeY: 0.28 },
+  { id: "siem", label: "SIEM Detections", code: "SIEM-DET", role: "Anomaly Sweep & Alert Triage", radius: 25, homeX: 0.8, homeY: 0.28 },
+  { id: "ed25519", label: "Signing Keys", code: "KEY-RING", role: "Ed25519 / ES256 Overlap Keyring", radius: 24, homeX: 0.18, homeY: 0.74 },
+  { id: "audit", label: "Merkle Audit", code: "AUD-CHAIN", role: "SHA-256 Hash Chain & Signed Batches", radius: 26, homeX: 0.5, homeY: 0.82 },
+  { id: "vector", label: "Crypto Lab", code: "EXP-BENCH", role: "WebCrypto Benchmarks & Tamper Checks", radius: 24, homeX: 0.82, homeY: 0.74 },
 ];
 
 const EDGES: MeshEdge[] = [
-  { source: "gateway", target: "policy", label: "Guard", color: "#fb7185" },
-  { source: "gateway", target: "dpop", label: "DPoP JKT", color: "#c084fc" },
-  { source: "gateway", target: "siem", label: "Telemetry", color: "#f87171" },
-  { source: "gateway", target: "audit", label: "Event Hash", color: "#4ade80" },
-  { source: "gateway", target: "vector", label: "Bench", color: "#f59e0b" },
-  { source: "dpop", target: "ed25519", label: "Verify", color: "#38bdf8" },
-  { source: "ed25519", target: "audit", label: "Root Sign", color: "#4ade80" },
-  { source: "siem", target: "audit", label: "Evidence", color: "#4ade80" },
+  { source: "gateway", target: "policy", label: "Guard" },
+  { source: "gateway", target: "dpop", label: "DPoP JKT" },
+  { source: "gateway", target: "siem", label: "Telemetry" },
+  { source: "gateway", target: "audit", label: "Event Hash" },
+  { source: "gateway", target: "vector", label: "Bench" },
+  { source: "dpop", target: "ed25519", label: "Verify" },
+  { source: "ed25519", target: "audit", label: "Root Sign" },
+  { source: "siem", target: "audit", label: "Evidence" },
 ];
 
+function readPalette(el: HTMLElement | null): Palette {
+  const style = el ? getComputedStyle(el) : null;
+  const pick = (name: string, fallback: string) => style?.getPropertyValue(name).trim() || fallback;
+  return {
+    panel: pick("--q-panel", "#FFFFFF"),
+    soft: pick("--q-soft", "#FAFAFA"),
+    ink: pick("--q-ink", "#09090B"),
+    muted: pick("--q-muted", "#52525B"),
+    line: pick("--q-line", "#E4E4E7"),
+    lineStrong: pick("--q-line-strong", "#D4D4D8"),
+    series: pick("--q-series", "#3F3F46"),
+    sig: pick("--q-sig", "#DC2626"),
+    sigInk: pick("--q-sig-ink", "#B91C1C"),
+    sigSoft: pick("--q-sig-soft", "#FEF2F2"),
+  };
+}
+
 function computeInsets(w: number, h: number) {
-  // Keep outer nodes and 12px labels cleanly inside 320px-390px viewports without clipping.
   const padX = w < 440 ? Math.min(Math.max(54, w * 0.19), 64) : Math.min(w * 0.12, 76);
   const padTop = 36;
   const padBottom = w < 520 ? 44 : 52;
@@ -84,10 +111,7 @@ function homeCoords(node: { homeX: number; homeY: number }, w: number, h: number
   const { padX, padTop, spanX, spanY } = computeInsets(w, h);
   const normX = Math.max(0, Math.min(1, (node.homeX - 0.18) / (0.82 - 0.18)));
   const normY = Math.max(0, Math.min(1, (node.homeY - 0.17) / (0.82 - 0.17)));
-  return {
-    x: padX + normX * spanX,
-    y: padTop + normY * spanY,
-  };
+  return { x: padX + normX * spanX, y: padTop + normY * spanY };
 }
 
 function isReducedMotionNow() {
@@ -125,6 +149,7 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
   const [isPlaying, setIsPlaying] = useState(() => !isReducedMotionNow() && !isLitePerfNow());
   const [selectedId, setSelectedId] = useState<string | null>(activeNodeId ?? "gateway");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [themeTick, setThemeTick] = useState(0);
 
   const inViewRef = useRef(true);
   const docVisibleRef = useRef(typeof document === "undefined" ? true : !document.hidden);
@@ -140,7 +165,6 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
       return { ...n, x: pos.x, y: pos.y, vx: 0, vy: 0, pulse: 0 };
     }),
   );
-  // Persistent O(1) lookup map so drawFrame and pointer handlers never rebuild a Map per frame.
   const nodeMapRef = useRef<Map<string, MeshNode>>(new Map(nodesRef.current.map(n => [n.id, n])));
 
   const packetsRef = useRef<MeshPacket[]>(
@@ -149,7 +173,6 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
       targetId: e.target,
       t: (i * 0.17) % 1,
       speed: 0.004 + (i % 3) * 0.0015,
-      color: e.color,
     })),
   );
 
@@ -159,6 +182,19 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
       selectedRef.current = activeNodeId;
     }
   }, [activeNodeId]);
+
+  const anomalousNodes = useMemo(() => {
+    const flagged = new Set<string>();
+    if (!gatewayOk) flagged.add("gateway");
+    if (openDetections > 0) flagged.add("siem");
+    if (blockedCount > 0) flagged.add("policy");
+    if (attestation === "off") flagged.add("dpop");
+    if (pendingAudit >= 200) flagged.add("audit");
+    return flagged;
+  }, [attestation, blockedCount, gatewayOk, openDetections, pendingAudit]);
+
+  const anomalousRef = useRef(anomalousNodes);
+  anomalousRef.current = anomalousNodes;
 
   const liveStats = useMemo<Record<string, { badge: string; detail: string }>>(
     () => ({
@@ -203,6 +239,8 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
     const ctx = ctxRef.current;
     if (!ctx) return;
 
+    const palette = readPalette(containerRef.current);
+    const flagged = anomalousRef.current;
     const { w, h } = sizeRef.current;
     const nodes = nodesRef.current;
     const byId = nodeMapRef.current;
@@ -234,19 +272,24 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
     // Draw edges
     for (const edge of EDGES) {
       const s = byId.get(edge.source);
-      const t = byId.get(edge.target);
-      if (!s || !t) continue;
+      const tgt = byId.get(edge.target);
+      if (!s || !tgt) continue;
       const highlighted =
         selectedRef.current === s.id ||
-        selectedRef.current === t.id ||
+        selectedRef.current === tgt.id ||
         hoveredRef.current === s.id ||
-        hoveredRef.current === t.id;
+        hoveredRef.current === tgt.id;
+      const edgeAlert = flagged.has(s.id) || flagged.has(tgt.id);
 
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
-      ctx.lineTo(t.x, t.y);
-      ctx.strokeStyle = highlighted ? edge.color : "rgba(148, 163, 184, 0.28)";
-      ctx.lineWidth = highlighted ? 2.2 : 1.25;
+      ctx.lineTo(tgt.x, tgt.y);
+      ctx.strokeStyle = edgeAlert && highlighted
+        ? palette.sig
+        : highlighted
+          ? palette.ink
+          : palette.lineStrong;
+      ctx.lineWidth = highlighted ? 2 : 1.2;
       ctx.stroke();
     }
 
@@ -254,62 +297,64 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
     if (advance) {
       for (const pkt of packetsRef.current) {
         const s = byId.get(pkt.sourceId);
-        const t = byId.get(pkt.targetId);
-        if (!s || !t) continue;
-        const px = s.x + (t.x - s.x) * pkt.t;
-        const py = s.y + (t.y - s.y) * pkt.t;
+        const tgt = byId.get(pkt.targetId);
+        if (!s || !tgt) continue;
+        const px = s.x + (tgt.x - s.x) * pkt.t;
+        const py = s.y + (tgt.y - s.y) * pkt.t;
+        const isAlert = flagged.has(pkt.sourceId) || flagged.has(pkt.targetId);
         ctx.beginPath();
-        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
-        ctx.fillStyle = pkt.color;
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fillStyle = isAlert ? palette.sig : palette.series;
         ctx.fill();
       }
     }
 
-    // Draw nodes with >= 12px legible labels
+    // Draw nodes (monochrome by default; red only when anomalous)
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (const node of nodes) {
       const isSelected = selectedRef.current === node.id;
       const isHovered = hoveredRef.current === node.id;
+      const isAlert = flagged.has(node.id);
+      const stroke = isAlert ? palette.sig : isSelected ? palette.ink : palette.series;
       const r = node.radius * radiusScale + (isSelected ? 3 : isHovered ? 1.5 : 0);
 
       if (node.pulse > 0.05 || isSelected) {
         ctx.beginPath();
-        ctx.arc(node.x, node.y, r + 6 + node.pulse * 8, 0, Math.PI * 2);
-        ctx.strokeStyle = node.color;
-        ctx.globalAlpha = isSelected ? 0.35 : node.pulse * 0.5;
-        ctx.lineWidth = 2;
+        ctx.arc(node.x, node.y, r + 5 + node.pulse * 7, 0, Math.PI * 2);
+        ctx.strokeStyle = stroke;
+        ctx.globalAlpha = isSelected ? 0.3 : node.pulse * 0.45;
+        ctx.lineWidth = 1.75;
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
 
       ctx.beginPath();
       ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = isAlert ? palette.sigSoft : palette.panel;
       ctx.fill();
-      ctx.lineWidth = isSelected ? 3 : 2;
-      ctx.strokeStyle = node.color;
+      ctx.lineWidth = isSelected || isAlert ? 2.5 : 1.75;
+      ctx.strokeStyle = stroke;
       ctx.stroke();
 
-      ctx.fillStyle = "#f8fafc";
-      ctx.font = "700 12px 'Fira Code', monospace";
+      ctx.fillStyle = isAlert ? palette.sigInk : palette.ink;
+      ctx.font = "600 12px 'Fira Code', monospace";
       ctx.fillText(node.code.split("-")[0], node.x, node.y);
 
-      // Node label below node (always >= 12px)
       const badgeText = stats[node.id]?.badge ?? "";
-      ctx.font = "700 12px 'Fira Sans', sans-serif";
-      ctx.fillStyle = isSelected ? "#4ade80" : "#f8fafc";
+      ctx.font = "600 12px 'Be Vietnam Pro', sans-serif";
+      ctx.fillStyle = isAlert ? palette.sigInk : palette.ink;
       ctx.fillText(node.label, node.x, node.y + r + 14);
 
       if (badgeText && w >= 520) {
-        ctx.font = "500 12px 'Fira Code', monospace";
-        ctx.fillStyle = "#94a3b8";
+        ctx.font = "500 11px 'Fira Code', monospace";
+        ctx.fillStyle = isAlert ? palette.sigInk : palette.muted;
         ctx.fillText(badgeText, node.x, node.y + r + 29);
       }
     }
   }, []);
 
-  // Track prefers-reduced-motion and data-perf="lite"
+  // Track prefers-reduced-motion, data-perf="lite", and data-theme switches
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onMotion = (e: MediaQueryListEvent) => {
@@ -322,8 +367,9 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
       const lite = isLitePerfNow();
       setLitePerf(lite);
       if (lite) setIsPlaying(false);
+      setThemeTick(v => v + 1);
     });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-perf"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-perf", "data-theme"] });
 
     return () => {
       media.removeEventListener("change", onMotion);
@@ -365,14 +411,12 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
     };
   }, [drawFrame, height]);
 
-  // Redraw one static frame whenever telemetry or selection changes while paused / reduced-motion / lite
+  // Redraw immediately on telemetry, selection, anomaly, or theme changes
   useEffect(() => {
-    if (!isPlaying || staticMode) {
-      drawFrame(false);
-    }
-  }, [drawFrame, isPlaying, liveStats, selectedId, staticMode]);
+    drawFrame(false);
+  }, [drawFrame, isPlaying, liveStats, selectedId, staticMode, themeTick, anomalousNodes]);
 
-  // Physics rAF loop: intentionally excludes liveStats so telemetry refreshes never restart the loop.
+  // Physics rAF loop
   useEffect(() => {
     if (!isPlaying || staticMode) {
       drawFrame(false);
@@ -543,28 +587,31 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
 
   const activeNode = BASE_NODES.find(n => n.id === (hoveredId ?? selectedId)) ?? BASE_NODES[0];
   const activeStat = liveStats[activeNode.id];
+  const activeAlert = anomalousNodes.has(activeNode.id);
 
   return (
     <div ref={containerRef} className={`relative min-w-0 select-none ${className}`}>
       {showControls && (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span id={titleId} className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-100">
-              <Activity size={14} className="text-sky-400" aria-hidden="true" />
+            <span id={titleId} className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--q-ink)]">
+              <Activity size={14} className="text-[var(--q-muted)]" aria-hidden="true" />
               {title}
             </span>
-            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-[6px] border border-slate-700 bg-slate-900/80 px-2.5 py-1 font-mono text-xs font-bold text-slate-100">
-              <ShieldCheck size={13} className="shrink-0 text-emerald-400" aria-hidden="true" />
+            <span
+              className={`inline-flex max-w-full items-center gap-1.5 truncate rounded-[6px] border px-2.5 py-1 font-mono text-xs font-medium ${
+                activeAlert
+                  ? "border-[var(--q-sig-ink)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]"
+                  : "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-ink)]"
+              }`}
+            >
+              <ShieldCheck size={13} className="shrink-0" aria-hidden="true" />
               <span className="truncate">{activeNode.label}: {activeStat?.badge}</span>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={triggerPulse}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border border-slate-700 bg-slate-900/80 px-3 text-xs font-bold text-slate-100 transition-colors hover:border-sky-400/70"
-            >
-              <Sparkles size={13} className="text-sky-400" aria-hidden="true" />
+            <button type="button" onClick={triggerPulse} className="ops-icon-button !text-xs">
+              <Sparkles size={13} aria-hidden="true" />
               <span>Pulse</span>
             </button>
             <button
@@ -573,19 +620,14 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
               disabled={staticMode}
               aria-pressed={!staticMode && isPlaying}
               title={reducedMotion ? "Paused for reduced motion" : litePerf ? "Paused in lite performance mode" : undefined}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border border-slate-700 bg-slate-900/80 px-3 text-xs font-bold text-slate-100 transition-colors hover:border-sky-400/70 disabled:opacity-50"
+              className="ops-icon-button !text-xs disabled:opacity-50"
             >
               {!staticMode && isPlaying ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
-              <span>{staticMode ? "Static" : isPlaying ? "Pause" : "Animate"}</span>
+              <span>{staticMode ? "Static" : isPlaying ? t("Dừng") : t("Chạy")}</span>
             </button>
-            <button
-              type="button"
-              onClick={resetNodes}
-              aria-label="Reset mesh layout"
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border border-slate-700 bg-slate-900/80 px-3 text-xs font-bold text-slate-100 transition-colors hover:border-sky-400/70"
-            >
+            <button type="button" onClick={resetNodes} aria-label="Reset mesh layout" className="ops-icon-button !text-xs">
               <RotateCcw size={13} aria-hidden="true" />
-              <span>Reset</span>
+              <span>{t("Đặt lại")}</span>
             </button>
           </div>
         </div>
@@ -596,7 +638,7 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
         role="img"
         aria-labelledby={titleId}
         style={{ height: typeof height === "number" ? `${height}px` : height }}
-        className="w-full touch-none cursor-grab rounded-[8px] border border-slate-700/80 bg-slate-950/60 active:cursor-grabbing"
+        className="w-full touch-none cursor-grab rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] active:cursor-grabbing"
         onPointerMove={handlePointerMove}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerEnd}
@@ -604,11 +646,11 @@ export const GraphidyCanvas = memo(function GraphidyCanvas({
         onPointerLeave={handlePointerLeave}
       />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-slate-700/80 bg-slate-900/75 px-3 py-2 text-xs text-slate-300">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] px-3 py-2 text-xs text-[var(--q-muted)]">
         <span className="min-w-0">
-          <strong className="font-bold text-white">{activeNode.label}</strong> ({activeNode.code}) — {activeStat?.detail}
+          <strong className="font-semibold text-[var(--q-ink)]">{activeNode.label}</strong> ({activeNode.code}) — {activeStat?.detail}
         </span>
-        <span className="font-mono text-xs text-sky-300">Click any node to open its section</span>
+        <span className="font-mono text-xs text-[var(--q-muted)]">{t("Bấm nút bất kỳ để mở mục tương ứng")}</span>
       </div>
     </div>
   );

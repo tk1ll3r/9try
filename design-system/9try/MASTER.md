@@ -1,7 +1,7 @@
 # 9try design system — Soft Glass & Aurora 2.1
 
-Source of truth for the consumer look of the app ("Kính & Cực quang mềm mượt"). A page file in `pages/`
-overrides it for that page only (`pages/crypto-console.md` for `/crypto`). Refined on 2026-11-27 with the
+Source of truth for the consumer look of the app ("Kính & Cực quang mềm mượt"). Page overrides live in `pages/`:
+`pages/crypto-console.md` (`/crypto`, Quiet Signal) and `pages/admin.md` (`/admin`, Quiet Signal Soft). Refined on 2026-11-27 with the
 owner: soft blush silk in light mode and velvet plum in dark mode, whisper-soft hairlines, large rounded
 corners, frosted floating chrome (auto-solid on weak devices), ambient radial aurora, Nunito headings with
 Be Vietnam Pro body text (Vietnamese-first). Every colour pair below meets WCAG 2.2 AA contrast.

@@ -14,13 +14,13 @@ export interface SectionDef {
   Component: ComponentType<SectionProps>;
 }
 
-// 7 cohesive operational workspaces grouped into 3 clear security pillars.
-// Every legacy route (/crypto/guard, /crypto/shield, /crypto/access, /crypto/evidence, /crypto/experiments,
-// /crypto/results, /crypto/datasets, /crypto/workflow, etc.) redirects cleanly to the matching workspace + tab.
+// 8 operational workspaces in 3 groups: Vận hành, Điều tra, Tin cậy & bằng chứng.
+// Legacy sub-paths (/crypto/guard, /crypto/shield, /crypto/access, /crypto/evidence, /crypto/experiments,
+// /crypto/results, /crypto/datasets, /crypto/workflow, etc.) redirect cleanly while preserving query params.
 export const groups = [
-  { id: "defense", label: t("Giám sát & Phòng thủ") },
-  { id: "infra", label: t("Hạ tầng Mật mã") },
-  { id: "verify", label: t("Kiểm chứng & Kiến trúc") },
+  { id: "ops", label: t("Vận hành") },
+  { id: "investigate", label: t("Điều tra") },
+  { id: "trust", label: t("Tin cậy & bằng chứng") },
 ] as const;
 
 export type GroupId = (typeof groups)[number]["id"];
@@ -34,63 +34,70 @@ const section = (
 ): SectionDef => ({ id, label, group, summary, Component: lazy(load) });
 
 export const sections: SectionDef[] = [
-  // Group 1 — Giám sát & Phòng thủ (4)
+  // Group 1 — Vận hành (3)
   section(
     "overview",
-    t("Tổng quan SOC"),
-    "defense",
-    t("Trạng thái bảo mật trực tiếp, sơ đồ 6 tầng PEP tương tác, lộ trình trình diễn 6 bước và radar bắt hacker lạm quyền (H1–H13)."),
+    t("Tình hình"),
+    "ops",
+    t("Trung tâm chỉ huy 1 màn hình: 6 ô tình trạng, biến động 24 giờ so với nền 7 ngày, hàng cần xử lý và quyết định mới nhất."),
     () => import("./OverviewSection"),
   ),
   section(
-    "requests",
-    t("Giả lập Tấn công & PEP"),
-    "defense",
-    t("Bấm thử 24 kịch bản tấn công (DPoP replay, giả mạo chữ ký, BOLA) và mô phỏng chặn tràn DDoS ngay tại Edge Guard."),
-    () => import("./RequestStudioSection"),
-  ),
-  section(
     "detections",
-    t("Phát hiện & Chặn nguồn"),
-    "defense",
-    t("Hàng đợi cảnh báo Hacker & Lạm quyền (H1–H13), lọc 4 nhóm hành vi, chặn nguồn 1 chạm và bảng hạn mức Edge Guard."),
+    t("Cảnh báo"),
+    "ops",
+    t("Hàng đợi cảnh báo xâm nhập, nguồn bị chặn ở Edge Guard và bộ quy tắc phát hiện H1–H14."),
     () => import("./DetectionsSection"),
   ),
   section(
-    "telemetry",
-    t("Lưu lượng Gateway"),
-    "defense",
-    t("Mọi quyết định cho phép/từ chối tại edge PEP, phân tích lý do chặn, độ trễ p50/p95/p99 và truy vết theo mã yêu cầu."),
-    () => import("./TelemetrySection"),
+    "review",
+    t("Kiểm duyệt"),
+    "ops",
+    t("Duyệt hai người cho thao tác nhạy cảm, soát nhật ký quản trị và theo dõi tổng hợp nội dung / tài khoản."),
+    () => import("./ReviewSection"),
   ),
 
-  // Group 2 — Hạ tầng Mật mã (2)
+  // Group 2 — Điều tra (2)
+  section(
+    "telemetry",
+    t("Lưu lượng"),
+    "investigate",
+    t("Quyết định cho phép/từ chối tại Gateway, chuỗi sự kiện bảo mật và truy vết theo mã yêu cầu."),
+    () => import("./TelemetrySection"),
+  ),
+  section(
+    "requests",
+    t("Mô phỏng tấn công"),
+    "investigate",
+    t("Kiểm thử trực tiếp 6 tầng PEP với 24 kịch bản tấn công và mô phỏng chặn tràn DDoS tại Edge Guard."),
+    () => import("./RequestStudioSection"),
+  ),
+
+  // Group 3 — Tin cậy & bằng chứng (3)
   section(
     "keys",
-    t("Khóa ký & Phiên DPoP"),
-    "infra",
-    t("Vòng đời khóa Ed25519/ES256 (JWKS), xoay khóa không gián đoạn, quản lý phiên DPoP P-256 và xác thực DB HMAC."),
+    t("Khóa & phiên"),
+    "trust",
+    t("Vòng đời khóa ký Ed25519/ES256 (JWKS), xoay khóa không gián đoạn, phiên DPoP P-256 và xác thực DB HMAC."),
     () => import("./KeysSection"),
   ),
   section(
     "audit",
-    t("Chuỗi Audit & Merkle"),
-    "infra",
-    t("Chuỗi băm SHA-256 chống sửa xóa, niêm phong lô Merkle RFC 6962 ký bằng khóa ngoài DB và xác minh toàn vẹn 4 điểm."),
+    t("Chuỗi audit"),
+    "trust",
+    t("Chuỗi băm SHA-256 chống sửa xóa, niêm phong lô Merkle RFC 6962 ký ngoài DB và xác minh toàn vẹn."),
     () => import("./AuditSection"),
   ),
-
-  // Group 3 — Kiểm chứng & Kiến trúc (1)
   section(
     "verify",
-    t("Kiến trúc & Kiểm chứng"),
-    "verify",
-    t("Bản đồ 10 lớp bảo vệ Zero-Trust, ma trận kiểm soát SR-01..16, đo hiệu năng p50/p95/p99 và sổ cái bằng chứng SHA-256."),
+    t("Bằng chứng"),
+    "trust",
+    t("Kiến trúc phòng thủ 10 lớp, bản đồ tin cậy, ma trận kiểm soát SR, đo hiệu năng và sổ cái bằng chứng SHA-256."),
     () => import("./VerifySection"),
   ),
 ];
 
-/** Legacy sub-paths redirected into the 7 unified workspaces while preserving extra query params. */
+/** Legacy sub-paths redirected into the 8 workspaces while preserving extra query params. */
 const LEGACY_REDIRECTS: Record<string, { path: string; defaultTab?: string }> = {
   guard: { path: "/crypto/detections", defaultTab: "guard" },
   shield: { path: "/crypto/requests", defaultTab: "ddos" },

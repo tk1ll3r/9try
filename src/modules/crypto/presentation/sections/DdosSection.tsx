@@ -160,7 +160,7 @@ export default function DdosSection({ api }: SectionProps) {
         title={t("2 · Phản ứng của Edge Guard theo từng giây")}
         subtitle={t("Phân bổ số yêu cầu cho qua, sai chữ ký, quá hạn mức 429 và bị khóa cứng Durable Object.")}
         icon={<SectionGlyph id="guard" size={20} />}
-        badge={progress && <Badge tone={running ? "blue" : progress.stopped ? "amber" : "green"}>{running ? `${progress.sent}/${progress.plan.total}` : progress.stopped ? t("đã dừng") : t("hoàn tất")}</Badge>}
+        badge={progress && <Badge tone={running ? "ink" : progress.stopped ? "alert" : "quiet"}>{running ? `${progress.sent}/${progress.plan.total}` : progress.stopped ? t("đã dừng") : t("hoàn tất")}</Badge>}
         defaultOpen={true}
       >
         {progress ? (
@@ -201,7 +201,7 @@ export default function DdosSection({ api }: SectionProps) {
           defaultOpen={true}
         >
           {raised.status === "sweeping" ? (
-            <p role="status" className="flex items-center gap-2 text-sm text-[var(--ops-muted)]"><ScanSearch size={16} className="animate-pulse motion-reduce:animate-none" aria-hidden="true" /> {t("Đang quét tương quan H1–H13…")}</p>
+            <p role="status" className="flex items-center gap-2 text-sm text-[var(--ops-muted)]"><ScanSearch size={16} className="animate-pulse motion-reduce:animate-none" aria-hidden="true" /> {t("Đang quét tương quan H1–H14…")}</p>
           ) : raised.status === "failed" ? (
             <p role="alert" className="text-sm text-[var(--ops-danger)]">{raised.message}</p>
           ) : !raised.items.length ? (

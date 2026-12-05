@@ -34,8 +34,12 @@ export default function Overview({ days, health, hasCrypto }: { days: Period; he
   const admin = useAdmin();
   const [chartMode, setChartMode] = useState<"trend" | "tiers">("trend");
   const board = useQuery({ queryKey: [...adminKey, "dashboard", days], queryFn: () => admin.dashboard(days), placeholderData: previous => previous });
+  const myApprovals = useQuery({ queryKey: [...adminKey, "approvals", "mine"], queryFn: () => admin.myApprovals(), retry: false });
   if (board.isError) return <Failed error={board.error} />;
   if (!board.data) return <Loading className="h-96" />;
+
+  const readyApprovals = (myApprovals.data ?? []).filter(item => item.status === "approved");
+  const pendingApprovals = (myApprovals.data ?? []).filter(item => item.status === "pending");
 
   const data = board.data;
   const { now, before } = figures(data);
@@ -65,6 +69,20 @@ export default function Overview({ days, health, hasCrypto }: { days: Period; he
   return <div className="admin-grid">
     {/* Tier 1: Smart Insights & Live Operational Posture */}
     <section aria-label={t("Cảnh báo và điểm nổi bật")} className="admin-insights">
+      {readyApprovals.length > 0 && (
+        <Link to={`/admin/members?user=${encodeURIComponent(readyApprovals[0].target)}`} className="admin-insight" data-tone="ok">
+          <ShieldCheck size={16} aria-hidden="true" className="shrink-0" />
+          <span>{t("Yêu cầu của bạn: {0} đã được duyệt — Thực hiện", readyApprovals.length)}</span>
+          <ArrowRight size={14} aria-hidden="true" className="opacity-70" />
+        </Link>
+      )}
+      {readyApprovals.length === 0 && pendingApprovals.length > 0 && (
+        <Link to={hasCrypto ? "/crypto/review" : `/admin/members?user=${encodeURIComponent(pendingApprovals[0].target)}`} className="admin-insight" data-tone="warn">
+          <Lock size={16} aria-hidden="true" className="shrink-0" />
+          <span>{t("Yêu cầu của bạn: {0} đang chờ duyệt trên CryptoTrust", pendingApprovals.length)}</span>
+          <ArrowRight size={14} aria-hidden="true" className="opacity-70" />
+        </Link>
+      )}
       {insights.map(item => (
         <Link key={item.key} to={item.to} className="admin-insight" data-tone={item.tone}>
           <item.icon size={16} aria-hidden="true" className="shrink-0" />
@@ -92,12 +110,12 @@ export default function Overview({ days, health, hasCrypto }: { days: Period; he
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/admin/controls" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 font-bold text-[var(--chart-2)] hover:bg-[var(--a-hover)]">
+          <Link to="/admin/controls" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 font-bold text-[var(--a-ink)] hover:bg-[var(--a-hover)]">
             <SlidersHorizontal size={13} aria-hidden="true" />{t("Điều khiển")}
           </Link>
           {hasCrypto && (
             <Link to="/crypto" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 font-bold text-[var(--a-ink)] hover:bg-[var(--a-hover)]">
-              <Lock size={13} aria-hidden="true" className="text-[var(--chart-2)]" />CryptoTrust SOC →
+              <Lock size={13} aria-hidden="true" />CryptoTrust SOC →
             </Link>
           )}
         </div>
@@ -107,24 +125,24 @@ export default function Overview({ days, health, hasCrypto }: { days: Period; he
     {/* Tier 2: 4 Executive Hero KPIs */}
     <section aria-label={t("Chỉ số chính")} className="admin-kpis-hero">
       <KpiCard label={t("Người dùng mỗi ngày")} value={count(data.current.dau)} current={data.current.dau} previous={data.previous.dau}
-        spark={dau} accent="rose" icon={<Activity size={18} />} note={t("trung bình {0} ngày", days)} />
+        spark={dau} icon={<Activity size={18} />} note={t("trung bình {0} ngày", days)} />
       <KpiCard label={t("Người dùng trong kỳ")} value={count(data.current.active)} current={data.current.active} previous={data.previous.active}
-        spark={series.map(day => day.wau)} accent="blue" icon={<Users size={18} />} note={t("mở app ít nhất một lần")} />
+        spark={series.map(day => day.wau)} icon={<Users size={18} />} note={t("mở app ít nhất một lần")} />
       <KpiCard label={t("Thành viên mới")} value={count(data.current.newMembers)} current={data.current.newMembers} previous={data.previous.newMembers}
-        spark={series.map(day => day.signups)} accent="emerald" icon={<UserPlus size={18} />} note={t("tổng {0} thành viên", formatNumber(totalMembers))} />
+        spark={series.map(day => day.signups)} icon={<UserPlus size={18} />} note={t("tổng {0} thành viên", formatNumber(totalMembers))} />
       <KpiCard label={t("Hành động mỗi người")} value={now.perPerson === null ? "—" : formatNumber(Math.round(now.perPerson * 10) / 10)}
-        current={now.perPerson} previous={before.perPerson} accent="violet" icon={<Sparkles size={18} />} note={t("tổng {0} hành động trong kỳ", formatNumber(data.current.actions))} />
+        current={now.perPerson} previous={before.perPerson} icon={<Sparkles size={18} />} note={t("tổng {0} hành động trong kỳ", formatNumber(data.current.actions))} />
     </section>
 
     {/* Tier 3: 4 Retention & Activation Compact Target Strip */}
     <section aria-label={t("Giữ chân và kích hoạt")} className="admin-kpis-strip">
-      <KpiCard variant="compact" accent="emerald" label={t("Kích hoạt")} value={shown(now.activation)} current={now.activation} previous={before.activation}
+      <KpiCard variant="compact" label={t("Kích hoạt")} value={shown(now.activation)} current={now.activation} previous={before.activation}
         points progressPct={now.activation} note={t("người mới có bạn & đã đăng/nhắn")} />
-      <KpiCard variant="compact" accent="blue" label={t("Quay lại ngày hôm sau")} value={shown(now.d1)} current={now.d1} previous={before.d1}
+      <KpiCard variant="compact" label={t("Quay lại ngày hôm sau")} value={shown(now.d1)} current={now.d1} previous={before.d1}
         points progressPct={now.d1} note={t("{0} trên {1} người mới", data.current.d1, data.current.d1Base)} />
-      <KpiCard variant="compact" accent="violet" label={t("Quay lại trong 7 ngày")} value={shown(now.d7)} current={now.d7} previous={before.d7}
+      <KpiCard variant="compact" label={t("Quay lại trong 7 ngày")} value={shown(now.d7)} current={now.d7} previous={before.d7}
         points progressPct={now.d7} note={t("{0} trên {1} người mới", data.current.d7, data.current.d7Base)} />
-      <KpiCard variant="compact" accent="rose" label={t("Độ gắn bó")} value={shown(now.stickiness)} current={now.stickiness} previous={before.stickiness}
+      <KpiCard variant="compact" label={t("Độ gắn bó")} value={shown(now.stickiness)} current={now.stickiness} previous={before.stickiness}
         points progressPct={now.stickiness} note={t("DAU / MAU (chuẩn tốt ≥ 25%)")} />
     </section>
 

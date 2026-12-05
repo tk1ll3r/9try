@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Download, FlaskConical, Image, Play } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { t } from "../../../../kernel/i18n";
 import { markDemo } from "../../application/demoProgress";
@@ -32,16 +32,6 @@ const shownOf = (run: RunDraft): Shown => ({
   sampleCount: run.samples.length,
 });
 
-const exportLightStyle = {
-  "--ops-panel": "#ffffff",
-  "--ops-soft": "#f1f5f9",
-  "--ops-ink": "#0f172a",
-  "--ops-muted": "#475569",
-  "--ops-line": "#cbd5e1",
-  background: "#ffffff",
-  color: "#0f172a",
-} as CSSProperties;
-
 function RunView({ shown }: { shown: Shown }) {
   const [lightCanvas, setLightCanvas] = useState(false);
   const unit = shown.benchmarks.every(row => (row.p99_ms ?? 0) < 1) ? { name: "µs", factor: 1000 } : { name: "ms", factor: 1 };
@@ -50,7 +40,7 @@ function RunView({ shown }: { shown: Shown }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--ops-muted)]">
+        <p className="text-xs text-[var(--q-muted)]">
           {t("{0} mẫu đo thô", shown.sampleCount)}
           {shown.checks.length
             ? ` · ${t("{0}/{1} kiểm tra đạt", shown.checks.filter(check => check.status === "pass").length, shown.checks.filter(check => check.status !== "skip").length)}`
@@ -70,10 +60,10 @@ function RunView({ shown }: { shown: Shown }) {
       </div>
       {shown.benchmarks.length > 0 && (
         <div
-          className={lightCanvas ? "rounded-[8px] border border-slate-300 p-5 text-[15px]" : ""}
-          style={lightCanvas ? exportLightStyle : undefined}
+          data-surface={lightCanvas ? "ops" : undefined}
+          className={lightCanvas ? "rounded-[8px] border border-[var(--q-line-strong)] bg-[var(--q-panel)] p-5 text-[15px]" : ""}
         >
-          {lightCanvas && <p className="mb-3 text-base font-bold text-slate-900">{shown.title}</p>}
+          {lightCanvas && <p className="mb-3 text-base font-semibold text-[var(--q-ink)]">{shown.title}</p>}
           <GroupedBars
             unit={unit.name}
             measures={PERCENTILE_MEASURES}
@@ -83,7 +73,7 @@ function RunView({ shown }: { shown: Shown }) {
             }))}
           />
           {lightCanvas && (
-            <p className="mt-3 font-mono text-xs" style={{ color: "#475569" }}>
+            <p className="mt-3 font-mono text-xs text-[var(--q-muted)]">
               n = {shown.benchmarks.map(row => row.iterations).join(" / ")} · nearest-rank percentiles
             </p>
           )}
@@ -117,7 +107,7 @@ function LastRun({ run }: { run?: RunSummary }) {
   if (!run) return <span className="text-[var(--ops-muted)]">{t("chưa chạy")}</span>;
   return (
     <>
-      <Badge tone={run.failed ? "red" : "green"}>
+      <Badge tone={run.failed ? "alert" : "quiet"}>
         {run.total ? t("{0}/{1} đạt", run.passed, run.total) : t("{0} mẫu", run.sample_count)}
       </Badge>
       <div className="mt-1 font-mono text-xs text-[var(--ops-muted)]">{time(run.started_at)}</div>
@@ -191,7 +181,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
   const newest = (id: string) => items.find(run => run.experiment === id);
   const collectable = experiments.filter(item => item.collect && item.run);
   const states = traceability.data ? checklist.map(item => ({ item, ...checklistState(item, traceability.data.items, items) })) : [];
-  const stateTone: Record<string, Tone> = { supported: "green", "partly supported": "amber", "no evidence yet": "slate", document: "blue" };
+  const stateTone: Record<string, Tone> = { supported: "quiet", "partly supported": "ink", "no evidence yet": "quiet", document: "quiet" };
   const stateLabel: Record<string, string> = {
     supported: t("đã chứng minh"),
     "partly supported": t("một phần"),
@@ -268,7 +258,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
           code="BENCH-LATEST"
           title={finished.run.title}
           icon={<SectionGlyph id="results" size={20} />}
-          badge={<Badge tone="blue">{t("vừa hoàn tất")}</Badge>}
+          badge={<Badge tone="ink">{t("vừa hoàn tất")}</Badge>}
           defaultOpen={true}
         >
           <RunView shown={shownOf(finished.run)} />
@@ -295,7 +285,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
                 <p className="mt-0.5 leading-5 text-[var(--ops-muted)]">{experiment.goal}</p>
               </Cell>
               <Cell>
-                <Badge tone={experiment.where === "console" ? "violet" : "slate"}>
+                <Badge tone={experiment.where === "console" ? "ink" : "quiet"}>
                   {experiment.where === "console" ? t("trực tiếp tại đây") : t("Lab cách ly")}
                 </Badge>
               </Cell>
@@ -345,7 +335,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
                 </Cell>
                 <Cell>{run.environment}</Cell>
                 <Cell>{run.sample_count}</Cell>
-                <Cell>{run.total ? <Badge tone={run.failed ? "red" : "green"}>{run.passed}/{run.total}</Badge> : "—"}</Cell>
+                <Cell>{run.total ? <Badge tone={run.failed ? "alert" : "quiet"}>{run.passed}/{run.total}</Badge> : "—"}</Cell>
                 <Cell className="whitespace-nowrap">
                   <button
                     type="button"

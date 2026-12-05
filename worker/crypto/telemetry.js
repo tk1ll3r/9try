@@ -88,6 +88,28 @@ function tally(rows, pick) {
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
 
+function hourlyBuckets(rows) {
+  const HOUR_MS = 3_600_000;
+  const buckets = new Map();
+  for (const row of rows) {
+    const time = Number(row.event_time);
+    if (!Number.isFinite(time)) continue;
+    const hour = Math.floor(time / HOUR_MS) * HOUR_MS;
+    let bucket = buckets.get(hour);
+    if (!bucket) {
+      bucket = { hour, total: 0, allow: 0, deny: 0, unauthorized: 0, limited: 0, errors: 0 };
+      buckets.set(hour, bucket);
+    }
+    bucket.total += 1;
+    if (row.decision === "allow") bucket.allow += 1;
+    else if (row.decision === "deny") bucket.deny += 1;
+    if (row.status === 401) bucket.unauthorized += 1;
+    if (row.status === 429) bucket.limited += 1;
+    if (typeof row.status === "number" && row.status >= 500) bucket.errors += 1;
+  }
+  return [...buckets.values()].sort((a, b) => a.hour - b.hour);
+}
+
 export class CryptoTelemetry extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -140,6 +162,7 @@ export class CryptoTelemetry extends DurableObject {
         by_status: tally(rows, row => row.status ?? 0).map(([status, total]) => ({ status, total })),
         by_reason: tally(rows.filter(row => row.decision === "deny"), row => row.reason ?? "(none)").slice(0, 12).map(([reason, total]) => ({ reason, total })),
         by_day: tally(rows, row => new Date(row.event_time).toISOString().slice(0, 10)).map(([day, total]) => ({ day, total })).sort((a, b) => a.day.localeCompare(b.day)),
+        by_hour: hourlyBuckets(rows),
         recent: rows.slice(0, 50),
       });
     }

@@ -1,20 +1,31 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowLeft, ArrowRight, Flame, KeyRound, RefreshCw, ScanSearch, Search, ShieldCheck, SunMoon, X } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, FilePlus2, Flame, KeyRound, Lock, PlayCircle, RefreshCw,
+  ScanSearch, Search, ShieldCheck, SunMoon, X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "../../../kernel/i18n";
 import { theme } from "../../../kernel/theme";
 import { SectionGlyph } from "./CryptoGlyphs";
 import { groups, pathOf, sections } from "./sections";
 
-/** Tactical Ctrl+K Command Palette for CryptoTrust SOC: jump to any workspace, preset attack, sweep H1–H13, or switch roles. */
-export function CryptoCommandPalette({ open, onClose, hasAppAdmin, onNavigate, onSweep, onRefresh, onToggleGraph }: {
+/** Ctrl+K Command Palette for CryptoTrust SOC: jump to any of the 8 modules or run quick commands. */
+export function CryptoCommandPalette({
+  open,
+  onClose,
+  hasAppAdmin,
+  onNavigate,
+  onSweep,
+  onRefresh,
+  onOpenDemo,
+}: {
   open: boolean;
   onClose(): void;
   hasAppAdmin: boolean;
   onNavigate(path: string): void;
   onSweep(): void;
   onRefresh(): void;
-  onToggleGraph(): void;
+  onOpenDemo(): void;
 }) {
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -31,11 +42,14 @@ export function CryptoCommandPalette({ open, onClose, hasAppAdmin, onNavigate, o
   );
 
   const quickActions = [
-    { id: "sweep", label: t("Quét H1–H13 phát hiện xâm nhập ngay"), badge: "SIEM", keywords: "sweep scan quet h1 h13 hacker", Icon: ScanSearch, run: onSweep },
+    { id: "sweep", label: t("Quét H1–H14 phát hiện xâm nhập ngay"), badge: "SIEM", keywords: "sweep scan quet h1 h14 hacker", Icon: ScanSearch, run: onSweep },
+    { id: "seal", label: t("Niêm phong lô Merkle & kiểm chứng chuỗi"), badge: "Audit", keywords: "seal merkle verify chain chuoi audit", Icon: Lock, run: () => onNavigate("/crypto/audit") },
+    { id: "record", label: t("Ghi bằng chứng SHA-256"), badge: t("Bằng chứng"), keywords: "record evidence sha256 ghi bang chung", Icon: FilePlus2, run: () => onNavigate("/crypto/verify?tab=record") },
+    { id: "demo", label: t("Mở lộ trình Trình diễn (7 bước)"), badge: t("Trình diễn"), keywords: "demo trinh dien showcase 7 buoc", Icon: PlayCircle, run: onOpenDemo },
+    { id: "map", label: t("Mở Bản đồ tin cậy (Trust Mesh)"), badge: "Mesh", keywords: "map graph mesh ban do tin cay", Icon: ShieldCheck, run: () => onNavigate("/crypto/verify?tab=architecture&map=1") },
     { id: "replay", label: t("Thử tấn công phát lại DPoP (401)"), badge: "PEP", keywords: "replay dpop attack thu tan cong", Icon: Flame, run: () => onNavigate("/crypto/requests?preset=proof.replay") },
     { id: "ddos", label: t("Mở mô phỏng chặn tràn DDoS"), badge: "Guard", keywords: "ddos flood shield tran", Icon: Flame, run: () => onNavigate("/crypto/requests?tab=ddos") },
     { id: "sessions", label: t("Kiểm tra phiên DPoP & DB HMAC"), badge: "DPoP", keywords: "session phien hmac attestation", Icon: KeyRound, run: () => onNavigate("/crypto/keys?tab=sessions") },
-    { id: "map", label: t("Bật / Tắt bản đồ Trust Mesh"), badge: "Mesh", keywords: "map graph mesh graphidy ban do", Icon: ShieldCheck, run: onToggleGraph },
     ...(hasAppAdmin ? [{ id: "admin", label: t("Mở trang Quản trị (/admin)"), badge: "Admin", keywords: "admin quan tri member user", Icon: ShieldCheck, run: () => onNavigate("/admin") }] : []),
     { id: "user", label: t("Chuyển về vai trò User"), badge: "User", keywords: "user app thoat back", Icon: ArrowLeft, run: () => onNavigate("/") },
     { id: "theme", label: t("Đổi giao diện Sáng / Tối"), badge: t("Giao diện"), keywords: "theme dark light sang toi", Icon: SunMoon, run: () => theme.set(theme.look() === "dark" ? "light" : "dark") },
@@ -58,64 +72,89 @@ export function CryptoCommandPalette({ open, onClose, hasAppAdmin, onNavigate, o
     else entry.run();
   };
 
-  return <Dialog.Root open={open} onOpenChange={v => { if (!v) onClose(); }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="ops-drawer-overlay" />
-      <Dialog.Content className="ops-cmdk" data-surface="ops"
-        onKeyDown={e => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setCursor(c => Math.min(entries.length - 1, c + 1)); }
-          else if (e.key === "ArrowUp") { e.preventDefault(); setCursor(c => Math.max(0, c - 1)); }
-          else if (e.key === "Enter" && entries.length > 0) { e.preventDefault(); execute(entries[Math.min(cursor, entries.length - 1)]); }
-        }}>
-        <Dialog.Title className="sr-only">{t("Tìm nhanh trong CryptoTrust SOC")}</Dialog.Title>
-        <Dialog.Description className="sr-only">{t("Nhập tên bảng giám sát hoặc lệnh phản ứng nhanh.")}</Dialog.Description>
-        <div className="flex items-center gap-2 border-b border-[var(--ops-line)] px-3.5 py-2.5">
-          <Search size={17} aria-hidden="true" className="shrink-0 text-[var(--ops-muted)]" />
-          <input
-            autoFocus
-            type="search"
-            value={query}
-            onChange={e => { setQuery(e.target.value); setCursor(0); }}
-            placeholder={t("Tìm bảng SOC, kịch bản tấn công, quy tắc H1–H13…")}
-            className="min-h-11 flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-[var(--ops-muted)]"
-          />
-          <Dialog.Close aria-label={t("Đóng")} className="ops-icon-button !size-11 !border-transparent"><X size={17} aria-hidden="true" /></Dialog.Close>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          {entries.length === 0 ? (
-            <p className="p-6 text-center text-sm text-[var(--ops-muted)]">{t("Không tìm thấy mục nào khớp.")}</p>
-          ) : (
-            <ul role="listbox" aria-label={t("Kết quả tìm nhanh SOC")} className="grid gap-1">
-              {entries.map((entry, idx) => {
-                const active = idx === Math.min(cursor, entries.length - 1);
-                if (entry.kind === "section") {
-                  return <li key={entry.key} role="presentation">
-                    <button type="button" role="option" aria-selected={active} className="ops-cmdk-item" data-active={active ? "true" : undefined}
-                      onMouseEnter={() => setCursor(idx)} onClick={() => execute(entry)}>
-                      <SectionGlyph id={entry.id} size={16} />
-                      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                      <span className="font-mono text-xs text-[var(--ops-muted)]">{entry.group}</span>
-                      <ArrowRight size={14} aria-hidden="true" className="opacity-60" />
-                    </button>
-                  </li>;
-                }
-                return <li key={entry.key} role="presentation">
-                  <button type="button" role="option" aria-selected={active} className="ops-cmdk-item" data-active={active ? "true" : undefined}
-                    onMouseEnter={() => setCursor(idx)} onClick={() => execute(entry)}>
-                    <entry.Icon size={16} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                    <span className="rounded border border-[var(--ops-line)] bg-[var(--ops-soft)] px-1.5 py-0.5 font-mono text-xs text-[var(--ops-muted)]">{entry.badge}</span>
-                  </button>
-                </li>;
-              })}
-            </ul>
-          )}
-        </div>
-        <div className="flex items-center justify-between border-t border-[var(--ops-line)] bg-[var(--ops-soft)] px-3.5 py-2 text-xs text-[var(--ops-muted)]">
-          <span>↑↓ {t("chọn")} · Enter {t("mở")} · Esc {t("đóng")}</span>
-          <span className="font-mono">Ctrl K</span>
-        </div>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+  return (
+    <Dialog.Root open={open} onOpenChange={v => { if (!v) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="ops-drawer-overlay" />
+        <Dialog.Content
+          className="ops-cmdk"
+          data-surface="ops"
+          onKeyDown={e => {
+            if (e.key === "ArrowDown") { e.preventDefault(); setCursor(c => Math.min(entries.length - 1, c + 1)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setCursor(c => Math.max(0, c - 1)); }
+            else if (e.key === "Enter" && entries.length > 0) { e.preventDefault(); execute(entries[Math.min(cursor, entries.length - 1)]); }
+          }}
+        >
+          <Dialog.Title className="sr-only">{t("Tìm nhanh trong CryptoTrust SOC")}</Dialog.Title>
+          <Dialog.Description className="sr-only">{t("Nhập tên bảng giám sát hoặc lệnh phản ứng nhanh.")}</Dialog.Description>
+          <div className="flex items-center gap-2 border-b border-[var(--q-line)] px-3.5 py-2.5">
+            <Search size={17} aria-hidden="true" className="shrink-0 text-[var(--q-muted)]" />
+            <input
+              autoFocus
+              type="search"
+              value={query}
+              onChange={e => { setQuery(e.target.value); setCursor(0); }}
+              placeholder={t("Tìm bảng SOC, kịch bản tấn công, quy tắc H1–H14…")}
+              className="min-h-11 flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-[var(--q-muted)]"
+            />
+            <Dialog.Close aria-label={t("Đóng")} className="ops-icon-button !size-11 !border-transparent">
+              <X size={17} aria-hidden="true" />
+            </Dialog.Close>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2">
+            {entries.length === 0 ? (
+              <p className="p-6 text-center text-sm text-[var(--q-muted)]">{t("Không tìm thấy mục nào khớp.")}</p>
+            ) : (
+              <ul role="listbox" aria-label={t("Kết quả tìm nhanh SOC")} className="grid gap-1">
+                {entries.map((entry, idx) => {
+                  const active = idx === Math.min(cursor, entries.length - 1);
+                  if (entry.kind === "section") {
+                    return (
+                      <li key={entry.key} role="presentation">
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className="ops-cmdk-item"
+                          data-active={active ? "true" : undefined}
+                          onMouseEnter={() => setCursor(idx)}
+                          onClick={() => execute(entry)}
+                        >
+                          <SectionGlyph id={entry.id} size={16} />
+                          <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                          <span className="font-mono text-xs text-[var(--q-muted)]">{entry.group}</span>
+                          <ArrowRight size={14} aria-hidden="true" className="opacity-60" />
+                        </button>
+                      </li>
+                    );
+                  }
+                  return (
+                    <li key={entry.key} role="presentation">
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className="ops-cmdk-item"
+                        data-active={active ? "true" : undefined}
+                        onMouseEnter={() => setCursor(idx)}
+                        onClick={() => execute(entry)}
+                      >
+                        <entry.Icon size={16} aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                        <span className="rounded border border-[var(--q-line)] bg-[var(--q-soft)] px-1.5 py-0.5 font-mono text-xs text-[var(--q-muted)]">{entry.badge}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="flex items-center justify-between border-t border-[var(--q-line)] bg-[var(--q-soft)] px-3.5 py-2 text-xs text-[var(--q-muted)]">
+            <span>↑↓ {t("chọn")} · Enter {t("mở")} · Esc {t("đóng")}</span>
+            <span className="font-mono">Ctrl K</span>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
 }

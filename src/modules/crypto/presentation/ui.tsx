@@ -30,18 +30,26 @@ export function time(value: string | number | null | undefined) {
   return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
 }
 
-/** "just now", "4 min ago", "in 3 min", "2 h ago"… and the date once it is a week away. */
+/** Localized relative time ("vừa xong", "4 phút trước", "còn 3 phút"…), or local date once a week away. */
 export function relative(value: string | number | null | undefined, now = Date.now()) {
   if (value === null || value === undefined || value === "") return "—";
   const at = new Date(value).getTime();
   if (Number.isNaN(at)) return String(value);
   const seconds = Math.round((at - now) / 1000);
   const size = Math.abs(seconds);
-  const say = (amount: number, unit: string) => (seconds < 0 ? `${amount} ${unit} ago` : `in ${amount} ${unit}`);
-  if (size < 45) return "just now";
-  if (size < 3600) return say(Math.max(1, Math.round(size / 60)), "min");
-  if (size < 86_400) return say(Math.round(size / 3600), "h");
-  if (size < 7 * 86_400) return say(Math.round(size / 86_400), "d");
+  if (size < 45) return t("vừa xong");
+  if (size < 3600) {
+    const mins = Math.max(1, Math.round(size / 60));
+    return seconds < 0 ? t("{0} phút trước", mins) : t("còn {0} phút", mins);
+  }
+  if (size < 86_400) {
+    const hours = Math.round(size / 3600);
+    return seconds < 0 ? t("{0} giờ trước", hours) : t("còn {0} giờ", hours);
+  }
+  if (size < 7 * 86_400) {
+    const days = Math.round(size / 86_400);
+    return seconds < 0 ? t("{0} ngày trước", days) : t("còn {0} ngày", days);
+  }
   return new Date(at).toLocaleDateString();
 }
 
@@ -159,11 +167,11 @@ export function LabModule({
 }
 
 const buttonVariants = {
-  primary: "bg-[var(--ops-accent)] text-[var(--ops-on-accent)] border-[var(--ops-accent)]",
-  secondary: "bg-[var(--ops-soft)] text-[var(--ops-ink)] border-[var(--ops-line-strong)]",
-  ghost: "bg-transparent text-[var(--ops-ink)] border-[var(--ops-line)]",
-  danger: "bg-red-600 text-white border-red-600",
-  white: "bg-white text-slate-950 border-slate-300",
+  primary: "bg-[var(--q-ink)] text-[var(--q-on-ink)] border-[var(--q-ink)]",
+  secondary: "bg-[var(--q-soft)] text-[var(--q-ink)] border-[var(--q-line-strong)]",
+  ghost: "bg-transparent text-[var(--q-ink)] border-[var(--q-line)]",
+  danger: "bg-[var(--q-sig)] text-[var(--q-on-sig)] border-[var(--q-sig)]",
+  white: "bg-[var(--q-panel)] text-[var(--q-ink)] border-[var(--q-line-strong)]",
 };
 
 export function Button({
@@ -178,54 +186,68 @@ export function Button({
     <button
       type={type}
       data-variant={variant}
-      className={`app-button inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[7px] border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] disabled:pointer-events-none disabled:opacity-50 ${buttonVariants[variant]} ${className}`}
+      className={`app-button inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] disabled:pointer-events-none disabled:opacity-50 ${buttonVariants[variant]} ${className}`}
       {...props}
     />
   );
 }
 
-export type Tone = "green" | "red" | "orange" | "amber" | "blue" | "slate" | "violet";
+/** Quiet Signal 4-level semantic tone: normal stays monochrome; red marks anomaly/destructive states only. */
+export type Tone = "critical" | "alert" | "ink" | "quiet";
 
-// High-contrast semantic status badges (WCAG AA >= 4.5:1 in BOTH Light and Dark).
 export const tones: Record<Tone, string> = {
-  green: "border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] text-[var(--ops-ok)]",
-  red: "border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)] text-[var(--ops-danger)]",
-  orange: "border-[color-mix(in_srgb,var(--ops-warn)_50%,transparent)] bg-[var(--ops-warn-bg)] text-[var(--ops-warn)]",
-  amber: "border-[color-mix(in_srgb,var(--ops-warn)_45%,transparent)] bg-[var(--ops-warn-bg)] text-[var(--ops-warn)]",
-  blue: "border-[color-mix(in_srgb,var(--ops-accent)_45%,transparent)] bg-[var(--ops-info-bg)] text-[var(--ops-accent)]",
-  slate: "border-[var(--ops-line)] bg-[var(--ops-soft)] text-[var(--ops-ink)]",
-  violet: "border-[color-mix(in_srgb,var(--ops-violet)_45%,transparent)] bg-[var(--ops-violet-bg)] text-[var(--ops-violet)]",
+  critical: "border-[var(--q-sig)] bg-[var(--q-sig)] text-[var(--q-on-sig)]",
+  alert: "border-[color-mix(in_srgb,var(--q-sig-ink)_45%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]",
+  ink: "border-[var(--q-ink)] bg-[var(--q-panel)] text-[var(--q-ink)]",
+  quiet: "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-muted)]",
 };
 
-export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?: Tone }) {
+export const TONE_MARK: Record<Tone, string> = {
+  critical: "■",
+  alert: "▲",
+  ink: "◆",
+  quiet: "○",
+};
+
+export function Badge({ children, tone = "quiet", mark }: { children: ReactNode; tone?: Tone; mark?: string | boolean }) {
+  const glyph = mark === true ? TONE_MARK[tone] : typeof mark === "string" ? mark : null;
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[5px] border px-2 py-0.5 font-mono text-xs font-bold tracking-wide tabular-nums ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 py-0.5 text-xs font-semibold tabular-nums ${tones[tone]}`}>
+      {glyph && <span aria-hidden="true">{glyph}</span>}
       {children}
     </span>
   );
 }
 
+const PASS_VALUES = new Set(["pass", "allow", "active", "ok", "verified", "closed", "enforced", "resolved", "executed"]);
+
 export function toneFor(value: string): Tone {
   const normalized = value.toLowerCase();
-  if (["pass", "allow", "active", "ok", "verified", "closed", "enforced"].includes(normalized)) return "green";
-  if (["fail", "deny", "critical", "revoked", "broken"].includes(normalized)) return "red";
-  if (normalized === "high") return "orange";
-  if (["open", "pending", "medium", "warn", "warning", "off"].includes(normalized)) return "amber";
-  if (["acknowledged", "info"].includes(normalized)) return "blue";
-  if (normalized === "crypto_admin") return "violet";
-  return "slate";
+  if (PASS_VALUES.has(normalized)) return "quiet";
+  if (["critical", "broken", "tampered"].includes(normalized)) return "critical";
+  if (["fail", "high", "revoked", "suspicious", "overdue", "rejected"].includes(normalized)) return "alert";
+  if (["open", "pending", "medium", "warn", "warning", "off", "acknowledged", "verify"].includes(normalized)) return "ink";
+  return "quiet";
+}
+
+export function isPassValue(value: string): boolean {
+  return PASS_VALUES.has(value.toLowerCase());
 }
 
 export function severityTone(severity: string): Tone {
-  return ({ critical: "red", high: "orange", medium: "amber", low: "slate" } as Record<string, Tone>)[severity] ?? "slate";
+  return ({ critical: "critical", high: "alert", medium: "ink", low: "quiet" } as Record<string, Tone>)[severity.toLowerCase()] ?? "quiet";
 }
 
-export function Metric({ label, value, hint, rail = "cyan" }: { label: string; value: ReactNode; hint?: ReactNode; rail?: "cyan" | "ok" | "danger" | "warn" | "violet" }) {
+export function severityMark(severity: string): string {
+  return TONE_MARK[severityTone(severity)];
+}
+
+export function Metric({ label, value, hint, rail }: { label: string; value: ReactNode; hint?: ReactNode; rail?: "danger" | "neutral" }) {
   return (
-    <div className="ops-kpi" data-rail={rail}>
-      <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">{label}</p>
-      <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums tracking-tight text-[var(--ops-ink)]">{value}</div>
-      {hint && <div className="mt-1 text-xs leading-5 text-[var(--ops-muted)]">{hint}</div>}
+    <div className="ops-kpi" data-rail={rail === "danger" ? "danger" : undefined}>
+      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--q-muted)]">{label}</p>
+      <div className={`mt-1.5 font-mono text-2xl font-semibold tabular-nums tracking-tight ${rail === "danger" ? "text-[var(--q-sig-ink)]" : "text-[var(--q-ink)]"}`}>{value}</div>
+      {hint && <div className="mt-1 text-xs leading-5 text-[var(--q-muted)]">{hint}</div>}
     </div>
   );
 }

@@ -9,8 +9,8 @@ import { Link } from "react-router-dom";
 import { locale, t } from "../../../../kernel/i18n";
 import { Avatar } from "../../../../kernel/ui/Avatar";
 import { Button } from "../../../../kernel/ui/Button";
-import type { MemberDetail, SecurityRole } from "../../domain/Admin";
-import { adminKey, Failed, Loading, number, seen, serviceName, Stat, useAdmin, when } from "../parts";
+import type { AdminApproval, MemberDetail, SecurityRole } from "../../domain/Admin";
+import { adminKey, Failed, Loading, number, seen, serviceName, Stat, useAct, useAdmin, when } from "../parts";
 import { Drawer } from "../ui/Drawer";
 import { Badge } from "../ui/kit";
 import { ActionDialog, featureNames, roleNames, type Pending } from "./accountActions";
@@ -70,7 +70,7 @@ function FriendPicker({ exclude, onPick }: { exclude: Set<string>; onPick(person
       <li key={item.id}>
         <button type="button" onClick={() => onPick({ id: item.id, name: item.name || item.username || item.email || t("Thành viên") })}
           className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-left text-sm font-semibold hover:bg-[var(--a-panel)]">
-          <UserPlus size={14} aria-hidden="true" className="shrink-0 text-[var(--chart-2)]" />
+          <UserPlus size={14} aria-hidden="true" className="shrink-0 text-[var(--a-ink)]" />
           <span className="truncate">{item.name || t("Thành viên")}</span>
           {item.username && <span className="truncate font-mono text-xs font-normal text-[var(--a-muted)]">@{item.username}</span>}
         </button>
@@ -79,11 +79,50 @@ function FriendPicker({ exclude, onPick }: { exclude: Set<string>; onPick(person
   </div>;
 }
 
+function approvalLabel(item: AdminApproval): string {
+  if (item.kind === "account_delete") return t("Xóa hẳn tài khoản");
+  const role = String(item.args?.role ?? "");
+  if (role === "crypto_admin") return t("Cấp quyền Admin Crypto");
+  if (role === "app_admin") return t("Cấp quyền {0}", featureNames.app_admin);
+  return t("Cấp quyền quản trị");
+}
+
+function formatLeft(iso: string | null): string {
+  if (!iso) return "—";
+  const leftSec = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
+  const mins = Math.floor(leftSec / 60);
+  const secs = leftSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 function Body({ person, act, hasCryptoAdmin }: { person: MemberDetail; act(pending: Pending): void; hasCryptoAdmin: boolean }) {
+  const admin = useAdmin();
+  const { run, busy } = useAct();
   const [tab, setTab] = useState<"overview" | "content" | "social" | "actions" | "history">("overview");
   const [copiedId, setCopiedId] = useState(false);
   const [addingFriend, setAddingFriend] = useState(false);
   const [customFeature, setCustomFeature] = useState("");
+  const myApprovals = useQuery({
+    queryKey: [...adminKey, "approvals", person.id],
+    queryFn: () => admin.myApprovals(person.id),
+    retry: false,
+  });
+  const activeApprovals = (myApprovals.data ?? []).filter(item => item.status === "pending" || item.status === "approved" || item.status === "rejected");
+
+  function executeApproval(item: AdminApproval) {
+    if (item.kind === "account_delete") {
+      act({ kind: "delete", executeApproved: true });
+      return;
+    }
+    const role = String(item.args?.role ?? "");
+    if (role === "crypto_admin") {
+      act({ kind: "role_grant", role: "crypto_admin", executeApproved: true });
+      return;
+    }
+    if (role === "app_admin") {
+      act({ kind: "grant", feature: "app_admin", executeApproved: true });
+    }
+  }
 
   const protectedAccount = person.admin || person.cryptoAdmin;
   const on = new Set(person.activeDays.map(day => day.slice(0, 10)));
@@ -357,6 +396,57 @@ function Body({ person, act, hasCryptoAdmin }: { person: MemberDetail; act(pendi
     </div>}
 
     {tab === "actions" && <>
+      {activeApprovals.length > 0 && (
+        <section className="admin-actions" aria-label={t("Yêu cầu duyệt hai người")}>
+          <h3>{t("Yêu cầu duyệt hai người")}</h3>
+          <ul className="grid gap-2">
+            {activeApprovals.map(item => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--a-line)] bg-[var(--a-panel)] p-3 text-sm">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="flex flex-wrap items-center gap-2 font-bold">
+                    <span>{approvalLabel(item)}</span>
+                    <Badge tone={item.status === "approved" ? "ok" : item.status === "rejected" ? "danger" : "warn"}>
+                      {item.status === "approved"
+                        ? t("Đã duyệt — còn {0}", formatLeft(item.executeBy))
+                        : item.status === "rejected"
+                          ? t("Từ chối")
+                          : t("Chờ duyệt")}
+                    </Badge>
+                  </p>
+                  <p className="text-xs text-[var(--a-muted)]">
+                    {item.decisionNote ? `${t("Ghi chú:")} ${item.decisionNote}` : item.reason}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {item.status === "approved" && (
+                    <Button
+                      variant={item.kind === "account_delete" ? "danger" : "primary"}
+                      className="!min-h-11 text-xs"
+                      disabled={busy}
+                      onClick={() => executeApproval(item)}
+                    >
+                      {t("Thực hiện")}
+                    </Button>
+                  )}
+                  {(item.status === "pending" || item.status === "approved") && (
+                    <Button
+                      variant="ghost"
+                      className="!min-h-11 text-xs"
+                      disabled={busy}
+                      onClick={() => void run(async () => {
+                        await admin.cancelApproval(item.id);
+                        return t("Đã hủy yêu cầu duyệt.");
+                      })}
+                    >
+                      {t("Hủy yêu cầu")}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="admin-actions" aria-label={t("Liên lạc")}>
         <h3>{t("Liên lạc")}</h3>
         <div>
@@ -395,7 +485,7 @@ function Body({ person, act, hasCryptoAdmin }: { person: MemberDetail; act(pendi
             return <li key={role} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--a-line)] bg-[var(--a-panel)] p-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 font-bold">
-                  <Lock size={14} aria-hidden="true" className="text-[var(--chart-2)]" />
+                  <Lock size={14} aria-hidden="true" className="text-[var(--a-ink)]" />
                   {roleNames[role].label}
                   <Badge tone={granted ? "info" : undefined}>{granted ? t("Đang cấp") : t("Chưa cấp")}</Badge>
                 </p>

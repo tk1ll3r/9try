@@ -194,77 +194,73 @@ export function BarChart({ label, days, values, height = 200, format = formatNum
   </figure>;
 }
 
-/** Stacked multi-channel content bar chart with interactive category toggles and composition share bar. */
+/** Small-multiples multi-channel content breakdown (Quiet Signal monochrome) + ranked summary bar. */
 export interface ContentChannel { key: string; label: string; tone: ChartTone; values: number[]; total: number }
 
 export function StackedContentChart({ label, days, channels }: { label: string; days: string[]; channels: ContentChannel[] }) {
-  const [box, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
-  const [enabled, setEnabled] = useState<Set<string>>(() => new Set(channels.map(c => c.key)));
-  const active = channels.filter(c => enabled.has(c.key));
-  const toggle = (key: string) => setEnabled(prev => {
-    const next = new Set(prev);
-    if (next.has(key) && next.size > 1) next.delete(key);
-    else next.add(key);
-    return next;
-  });
+  const [focused, setFocused] = useState<string | null>(null);
+  const grandTotal = channels.reduce((sum, ch) => sum + ch.total, 0);
+  const ranked = [...channels].sort((a, b) => b.total - a.total);
+  const topTotal = Math.max(1, ranked[0]?.total ?? 1);
 
-  const totals = days.map((_, i) => active.reduce((sum, ch) => sum + (ch.values[i] ?? 0), 0));
-  const grandTotal = active.reduce((sum, ch) => sum + ch.total, 0);
-  const height = 220;
-  const frame: Frame = { width, height, left: 42, right: 12, top: 10, bottom: 24 };
-  const steps = ticks(Math.max(1, ...totals));
-  const top0 = steps.at(-1)!;
-  const room = width - frame.left - frame.right;
-  const inner = height - frame.top - frame.bottom;
-  const slot = room / Math.max(1, days.length);
-  const bar = Math.max(2, Math.min(26, slot - 3));
-  const y = (value: number) => frame.top + inner - (value / top0) * inner;
-  const center = (index: number) => frame.left + index * slot + slot / 2;
-
-  return <figure className="admin-chart space-y-3" aria-label={label}>
-    <div className="flex flex-wrap gap-2">
-      {channels.map(ch => {
-        const on = enabled.has(ch.key);
-        const pct = grandTotal > 0 && on ? Math.round((ch.total / grandTotal) * 100) : 0;
-        return <button key={ch.key} type="button" aria-pressed={on} onClick={() => toggle(ch.key)}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-xs font-bold transition ${on ? "border-[var(--a-line-strong)] bg-[var(--a-soft)] text-[var(--a-ink)]" : "border-transparent bg-transparent text-[var(--a-muted)] opacity-55"}`}>
-          <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: toneVar(ch.tone) }} />
-          <span>{ch.label}</span>
-          <span className="font-mono text-[var(--a-muted)]">{formatNumber(ch.total)}{on && grandTotal > 0 ? ` · ${pct}%` : ""}</span>
-        </button>;
+  return <figure className="admin-chart space-y-4" aria-label={label}>
+    <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      {ranked.map((ch, rankIdx) => {
+        const pct = grandTotal > 0 ? Math.round((ch.total / grandTotal) * 100) : 0;
+        const maxVal = Math.max(1, ...ch.values);
+        const isSelected = focused === ch.key;
+        const dimmed = focused !== null && !isSelected;
+        return (
+          <button
+            key={ch.key}
+            type="button"
+            aria-pressed={isSelected}
+            onClick={() => setFocused(prev => (prev === ch.key ? null : ch.key))}
+            className={`flex min-h-11 flex-col gap-2 rounded-xl border p-3 text-left transition ${
+              isSelected
+                ? "border-[var(--a-ink)] bg-[var(--a-panel)]"
+                : "border-[var(--a-line)] bg-[var(--a-soft)] hover:border-[var(--a-line-strong)]"
+            } ${dimmed ? "opacity-55" : ""}`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="truncate text-xs font-bold text-[var(--a-ink)]">{ch.label}</span>
+              <span className="shrink-0 font-mono text-xs font-bold text-[var(--a-ink)]">
+                {formatNumber(ch.total)} <small className="font-normal text-[var(--a-muted)]">({pct}%)</small>
+              </span>
+            </div>
+            <svg viewBox="0 0 180 42" className="h-10 w-full overflow-visible" aria-hidden="true">
+              {ch.values.map((val, idx) => {
+                const slot = 180 / Math.max(1, ch.values.length);
+                const bw = Math.max(2, slot - 1.5);
+                const bh = val > 0 ? Math.max(2, (val / maxVal) * 38) : 1;
+                return (
+                  <rect
+                    key={idx}
+                    x={idx * slot}
+                    y={40 - bh}
+                    width={bw}
+                    height={bh}
+                    rx={1}
+                    fill={rankIdx === 0 || isSelected ? "var(--q-ink)" : "var(--q-series)"}
+                    opacity={val > 0 ? 1 : 0.25}
+                  />
+                );
+              })}
+            </svg>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--a-line)]" aria-hidden="true">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${ch.total > 0 ? Math.max(3, (ch.total / topTotal) * 100) : 0}%`,
+                  background: rankIdx === 0 || isSelected ? "var(--q-ink)" : "var(--q-muted)",
+                }}
+              />
+            </div>
+          </button>
+        );
       })}
     </div>
 
-    {grandTotal > 0 && <div className="admin-sharebar" aria-hidden="true">
-      {active.filter(c => c.total > 0).map(ch => (
-        <span key={ch.key} style={{ flex: ch.total, background: toneVar(ch.tone) }} title={`${ch.label}: ${formatNumber(ch.total)}`} />
-      ))}
-    </div>}
-
-    <div ref={box} className="relative">
-      <svg width={width} height={height} aria-hidden="true" className="block">
-        <Axes frame={frame} steps={steps} days={days} format={formatNumber} />
-        {days.map((day, idx) => {
-          let acc = 0;
-          const left = frame.left + idx * slot + (slot - bar) / 2;
-          return <g key={day} opacity={hover !== null && hover !== idx ? 0.38 : 1}>
-            {active.map(ch => {
-              const val = ch.values[idx] ?? 0;
-              if (val <= 0) return null;
-              const yBottom = y(acc);
-              acc += val;
-              const yTop = y(acc);
-              return <rect key={ch.key} x={left} y={yTop} width={bar} height={Math.max(1, yBottom - yTop)} rx={1.5} fill={toneVar(ch.tone)} />;
-            })}
-          </g>;
-        })}
-        {days.map((_, idx) => <rect key={idx} x={frame.left + idx * slot} y={frame.top} width={slot} height={inner} fill="transparent"
-          onPointerEnter={() => setHover(idx)} onPointerDown={() => setHover(idx)} onPointerLeave={() => setHover(null)} />)}
-      </svg>
-      {hover !== null && days[hover] && <Tooltip x={center(hover)} width={width} title={`${longDay(days[hover]!)} · ${formatNumber(totals[hover] ?? 0)}`}
-        lines={active.filter(c => (c.values[hover] ?? 0) > 0).map(ch => ({ tone: ch.tone, text: `${ch.label}: ${formatNumber(ch.values[hover] ?? 0)}` }))} />}
-    </div>
     <table className="sr-only">
       <caption>{label}</caption>
       <thead><tr><th scope="col">{t("Ngày")}</th>{channels.map(ch => <th key={ch.key} scope="col">{ch.label}</th>)}</tr></thead>
@@ -311,39 +307,38 @@ export function FunnelChart({ label, steps }: { label: string; steps: { key: str
   </ol>;
 }
 
-/** Donut ring chart with center total and labeled legend. */
+/** Ranked horizontal bar breakdown (replaces rainbow donut ring; preserves figure aria-label). */
 export function DonutChart({ label, items, centerLabel }: {
   label: string;
   items: { key: string; label: string; value: number; tone: ChartTone }[];
   centerLabel: string;
 }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
-  const size = 148, stroke = 20, radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  let offset = 0;
-  return <figure className="admin-donut-wrap" aria-label={label}>
-    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--a-soft)" strokeWidth={stroke} />
-        {total > 0 && items.filter(i => i.value > 0).map(item => {
-          const dash = (item.value / total) * circ;
-          const node = <circle key={item.key} cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={toneVar(item.tone)}
-            strokeWidth={stroke} strokeDasharray={`${Math.max(1, dash - 2)} ${circ}`} strokeDashoffset={-offset} />;
-          offset += dash;
-          return node;
-        })}
-      </svg>
-      <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-        <b className="font-mono text-2xl font-black leading-none">{formatNumber(total)}</b>
-        <span className="mt-1 text-[11px] font-semibold text-[var(--a-muted)]">{centerLabel}</span>
-      </div>
+  const ranked = [...items].sort((a, b) => b.value - a.value);
+  const top = Math.max(1, ranked[0]?.value ?? 1);
+  return <figure className="space-y-3" aria-label={label}>
+    <div className="flex items-baseline justify-between gap-2 border-b border-[var(--a-line)] pb-2">
+      <span className="text-xs font-semibold text-[var(--a-muted)]">{centerLabel}</span>
+      <b className="text-2xl font-bold leading-none tabular-nums text-[var(--a-ink)]">{formatNumber(total)}</b>
     </div>
-    <ul className="admin-donut-legend">
-      {items.map(item => <li key={item.key}>
-        <span className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className="admin-donut-swatch" style={{ background: toneVar(item.tone) }} /><span className="truncate font-semibold">{item.label}</span></span>
-        <span className="shrink-0 font-mono font-bold">{formatNumber(item.value)} <small className="font-normal text-[var(--a-muted)]">({total > 0 ? Math.round((item.value / total) * 100) : 0}%)</small></span>
-      </li>)}
-    </ul>
+    <ol className="admin-hbars">
+      {ranked.map((item, idx) => {
+        const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
+        const fill = item.tone === 5 ? "var(--q-sig)" : idx === 0 ? "var(--q-ink)" : "var(--q-series)";
+        return (
+          <li key={item.key}>
+            <span className="admin-hbars-label truncate">{item.label}</span>
+            <span className="admin-hbars-track" aria-hidden="true">
+              <span style={{ width: `${item.value > 0 ? Math.max(3, (item.value / top) * 100) : 0}%`, background: fill }} />
+            </span>
+            <span className="admin-hbars-value">
+              <b>{formatNumber(item.value)}</b>
+              <small>({pct}%)</small>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   </figure>;
 }
 
@@ -472,8 +467,8 @@ export function Sparkline({ values }: { values: (number | null)[] }) {
   return <svg width={width} height={height} aria-hidden="true" className="admin-spark">
     <defs>
       <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="var(--kpi-accent, var(--chart-1))" stopOpacity={0.28} />
-        <stop offset="100%" stopColor="var(--kpi-accent, var(--chart-1))" stopOpacity={0} />
+        <stop offset="0%" stopColor="var(--a-ink)" stopOpacity={0.16} />
+        <stop offset="100%" stopColor="var(--a-ink)" stopOpacity={0} />
       </linearGradient>
     </defs>
     <path d={closedArea} fill={`url(#${id})`} />

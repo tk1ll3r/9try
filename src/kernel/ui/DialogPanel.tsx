@@ -2,18 +2,21 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { t } from "../i18n";
+import { useSurface, type ConsoleSurface } from "./SurfaceContext";
 
 // Original styling over Radix's maintained focus/keyboard primitives. `size="sm"` is for a short form.
 export function DialogPanel({ open, onOpenChange, title, description, children, busy = false, alert = false, dismissible = true, returnFocusId, size = "lg", surface }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; children: ReactNode; busy?: boolean; alert?: boolean; dismissible?: boolean; returnFocusId?: string; size?: "sm" | "lg";
-  /** "ops": a dialog of the CryptoTrust console, in its dark look and with its utilities (they apply under data-surface="ops" only). */
-  surface?: "ops";
+  /** "ops" | "admin": applies Quiet Signal console tokens inside the Radix portal without forcing dark theme. */
+  surface?: ConsoleSurface;
 }) {
+  const inheritedSurface = useSurface();
+  const resolvedSurface = surface ?? inheritedSurface;
   const locked = busy || !dismissible;
   return <Dialog.Root open={open} onOpenChange={value => { if (!locked) onOpenChange(value); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-[var(--overlay)]" />
-      <Dialog.Content role={alert ? "alertdialog" : "dialog"} aria-busy={busy} data-surface={surface} data-theme={surface ? "dark" : undefined}
+      <Dialog.Content role={alert ? "alertdialog" : "dialog"} aria-busy={busy} data-surface={resolvedSurface}
         onEscapeKeyDown={event => { if (locked) event.preventDefault(); }}
         onPointerDownOutside={event => { if (locked) event.preventDefault(); }}
         onInteractOutside={event => { if (locked) event.preventDefault(); }}

@@ -3,7 +3,7 @@ import { evaluate } from "../detect.js";
 import { auditKeys, rotateAuditKey } from "../guard.js";
 import { HttpError, callDb, readBody, sha256Hex } from "../http.js";
 import { query } from "../telemetry.js";
-import { publicKeys, retire } from "../tokens.js";
+import { describeKeys, publicKeys, retire } from "../tokens.js";
 import { route } from "./route.js";
 
 // Detection and response (flow F6): sweep the logs for the H rules, close what was handled, switch
@@ -130,6 +130,12 @@ export const responseRoutes = [
     event: "key_retired",
     handler: async call => {
       const kid = call.params[0];
+      // Early retirement while a key is still in its verify overlap window requires two-person approval (0129).
+      const keys = await describeKeys(call.env);
+      const target = (keys.items ?? []).find(item => item.kid === kid);
+      if (target && target.status === "verify" && target.verify_until && target.verify_until * 1000 > Date.now()) {
+        await callDb(call, "crypto_take_key_retire_approval", { p_kid: kid });
+      }
       // The intent is in the chain before the key store changes (SR-12).
       await logAction(call, "key_retired", { kid });
       const result = await retire(call.env, kid);

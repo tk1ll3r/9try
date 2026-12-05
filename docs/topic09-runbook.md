@@ -83,8 +83,8 @@ and "Needs attention" says what to fix first.
 | 3 | Request Studio | Another person's object · roles only, then · relationship | gateway allows and the backend refuses; with the relationship rule the gateway refuses |
 | 4 | DDoS Shield | Invalid signatures, 300 requests | refusals turn into a block within a second; card 4 lists the detections raised (H12, H13) |
 | 5 | Detections | open H11/H13 → Block caller (another address) or Close with a note | detection → response, both in the chain; the console's own address cannot be blocked |
-| 6 | Keys | Rotate to EdDSA (tick the compromise drill to retire the old key at once) | new key signs; the old one verifies during the overlap, or is refused at once after retirement |
-| 7 | Accounts | open a test account, suspend 1 h with a reason, lift it; Admin history | the change, its reason, before/after, in the chained log |
+| 6 | Keys | Rotate to EdDSA; for early retirement during overlap click "Yêu cầu thu hồi" on the verify-overlap key row | new key signs; old key verifies during the 6-minute overlap; early retirement requires two-person approval |
+| 7 | `/admin/members` → `/crypto/review` | Submit an `app_admin` grant or account deletion request, approve from a second `crypto_admin` (or solo self-approve after 30 min → H14), then execute within 1 h; also review admin trail | two-person approval (`approval_requested` → `approval_decided` → `approval_executed`) and admin trail review (`admin_events_reviewed`) in the hash chain |
 | 8 | Audit | Seal now → Verify | a signed batch: signature, range, Merkle root, head all pass |
 | 9 | Experiments | Run and download the bundle | CSV/JSON of every run, the signed batches, traceability matrix, checklist; its SHA-256 recorded in the chain (Evidence → Files and bundles) |
 | 10 | terminal | `npm run lab:topic09:experiment -- E2-cert E11` | certificate-bound tokens; failure injection on the lab path |
@@ -98,15 +98,14 @@ minute): the status bar then says "rate limited" for a minute.
 
 - **Routine (console):** Keys → choose ES256 or EdDSA → Rotate. The new key signs at once; the previous key
   verifies for 6 minutes (token lifetime + 1 minute) and is then retired. Recorded in the chain.
-- **Retire now:** Keys → the key in its overlap → Retire now. Its tokens are refused from the next request
-  (`unknown_kid`); the signing key itself can only be retired by rotating first.
+- **Early retirement (two-person approval):** Keys → verify-overlap row → "Yêu cầu thu hồi" (writes `approval_requested`) → approve on `/crypto/review` by a second `crypto_admin` (or solo self-approve after 30 min, raising H14) → "Thực hiện thu hồi" within 1 hour. Keys past their overlap window can be retired directly. The active signing key cannot be retired before a rotation.
 - **Audit key:** Keys → Rotate audit key. New batches are signed by the new key; old batches keep verifying
   with the old public key, which stays at `/crypto/api/.well-known/audit-keys.json`.
 - **Configured key (secret):** generate a P-256 JWK, `npx wrangler secret put CRYPTO_ADMIN_PRIVATE_JWK` and
   `CRYPTO_ADMIN_KID` with a new id, deploy. Tokens of the old key fail at their next request and the console
   takes a new token by itself.
-- **Suspected compromise:** rotate with the compromise drill ticked (or Rotate, then Retire now), replace the
-  secret, then Access → End other sessions. A rotated key in the store only stops signing; retiring ends its
+- **Suspected compromise:** rotate, submit early retirement approval ("Yêu cầu thu hồi") and execute once approved, replace the
+  secret, then Keys → Phiên → End other sessions. A rotated key in the store only stops signing; retiring ends its
   overlap; replacing the secret removes it.
 
 ## 7. Incidents
@@ -124,6 +123,8 @@ minute): the status bar then says "rate limited" for a minute.
 | H6 (chain or batch mismatch) | Stored events changed. See "Chain verification fails" below; the detection names the first bad event or the batch. |
 | H10 (logs disagree) | Kind `unknown`: a chained admin event the gateway never saw — someone called the database directly; turn attestation on (§2 step 5) and rotate the admin's password. Kind `missing`: a gateway write without its chained event — check the database for failed writes around that time. |
 | H12 (caller blocked) | The guard acted; nothing to do unless it is your own test (lift it in Guard). |
+| H14 (solo self-approved high-risk action) | A sole active `crypto_admin` self-approved a dual-control request after the 30-minute waiting window. Audit the linked `approval_self_approved` event in `/crypto/review` and `/crypto/audit`, verify legitimacy, and close the detection with a note. |
+| Pending/overdue approval (`> 1 h`) or break-glass emergency | Review pending requests in `/crypto/review`. In a break-glass emergency where no `crypto_admin` can approve through the UI, `service_role` or direct SQL (`postgres` role, outside `authenticated`) bypasses the dual-control trigger intentionally and is recorded in Postgres/audit logs. |
 | Abusive user | Accounts → delete content, end friendships as needed, Suspend with a reason. |
 | Chain verification fails (Audit → Verify) | Do not repair rows. Verify every signed batch: the first failing batch bounds the change. Export the Audit view and the evidence bundle, note the first bad event id; treat as a database-level compromise. A chain that verifies while a batch fails means the chain was rewritten end to end. |
 | `guard_unavailable` (503) | The Durable Object did not answer; requests are refused (fail closed). Check Cloudflare status; nothing in the app degrades open. |
@@ -143,7 +144,7 @@ minute): the status bar then says "rate limited" for a minute.
 
 ## 9. Residual risks (what this design does not cover)
 
-- An admin can make any listed change to any account; the chained record makes it visible, not impossible. Two-person approval is not implemented.
+- High-risk mutations (`crypto_admin` / `app_admin` role grants, permanent account deletion, and early overlap key retirement) enforce two-person approval at the database/gateway boundary (`0129`); other routine account operations remain single-admin with mandatory reason, before/after diff, and post-hoc review in `/crypto/review`. A sole active `crypto_admin` retains a 30-minute break-glass self-approval path that automatically raises H14.
 - Suspension stops new sign-ins and refreshes; an access token already issued works until it expires (≤ 1 h).
 - The guard counts per address hash; a distributed flood needs the Cloudflare edge (WAF/rate limiting) in front.
 - The admin token is bound to a browser key (DPoP), not to a hardware key; a compromised browser holds both.

@@ -105,7 +105,7 @@ function RecordedBanner({
           <CheckCircle2 size={16} aria-hidden="true" />
           {t("Đã neo vào chuỗi Audit băm liên kết · sự kiện #{0}", result.eventId)}
         </p>
-        <Badge tone="green">{result.item.kind}</Badge>
+        <Badge tone="quiet">{result.item.kind}</Badge>
       </div>
       <p className="mt-1.5 text-xs text-[var(--ops-ink)]">
         <b>{result.item.title}</b> · <Mono>{result.item.path}</Mono>
@@ -331,7 +331,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
     <div className="space-y-4">
       <Card
         title={t("Ghi nhận bằng chứng & Neo SHA-256")}
-        action={<Badge tone="green">{t("SHA-256 tại trình duyệt · SR-10")}</Badge>}
+        action={<Badge tone="quiet">{t("SHA-256 tại trình duyệt · SR-10")}</Badge>}
       >
         <p className="mb-4 text-xs leading-5 text-[var(--ops-muted)]">
           {t("Tính băm SHA-256 cục bộ qua Web Crypto cho mọi tệp bằng chứng (.pcap, .json, .csv, .log, ảnh chụp, PDF, ZIP) hoặc lập biên bản kiểm thử. Dữ liệu tệp gốc không rời khỏi máy bạn — chỉ mã băm 64 ký tự và siêu dữ liệu được neo vào chuỗi Audit.")}
@@ -576,7 +576,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
       <Card
         title={t("Đối chiếu tính toàn vẹn tệp tức thời (SHA-256)")}
         action={
-          <Badge tone={matchedEvidence ? "green" : activeVerifyHash ? "amber" : "slate"}>
+          <Badge tone={matchedEvidence ? "quiet" : activeVerifyHash ? "alert" : "quiet"}>
             {matchedEvidence ? t("khớp sổ cái") : activeVerifyHash ? t("chưa có trong sổ cái") : t("kiểm tra ngoại tuyến")}
           </Badge>
         }
@@ -629,7 +629,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
                     <FileCheck2 size={16} aria-hidden="true" />
                     {t("Đã xác minh khớp trong sổ cái bằng chứng")}
                   </p>
-                  <Badge tone="green">{matchedEvidence.kind}</Badge>
+                  <Badge tone="quiet">{matchedEvidence.kind}</Badge>
                 </div>
                 <dl className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div>
@@ -742,7 +742,7 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
         </div>
       </Card>
 
-      <Card title={t("Gói bằng chứng ZIP đã niêm phong")} action={<Badge tone="violet">{t("{0} gói", bundles.length)}</Badge>}>
+      <Card title={t("Gói bằng chứng ZIP đã niêm phong")} action={<Badge tone="ink">{t("{0} gói", bundles.length)}</Badge>}>
         <p className="mb-3 text-xs leading-5 text-[var(--ops-muted)]">
           {t("Mỗi gói ZIP xuất từ mục Hiệu năng & Kiểm thử đều được băm SHA-256 ngay trên trình duyệt và ghi nối chuỗi Audit để đối chiếu độc lập bằng lệnh sha256sum.")}
         </p>
@@ -791,7 +791,7 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
           {files.map(item => (
             <Row key={item.id}>
               <Cell>
-                <Badge tone={item.kind === "report" ? "green" : "blue"}>{item.kind}</Badge>
+                <Badge tone={item.kind === "report" ? "quiet" : "ink"}>{item.kind}</Badge>
               </Cell>
               <Cell>
                 <b>{item.title}</b>

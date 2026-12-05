@@ -44,7 +44,7 @@ select lives_ok($$ select public.crypto_overview('00000000-0000-4000-8000-000000
 select lives_ok($$ select public.crypto_telemetry('00000000-0000-4000-8000-000000006101') $$,'the admin reads telemetry with default bounds');
 select lives_ok($$ select public.crypto_access('00000000-0000-4000-8000-000000006101') $$,'the admin reads access state');
 select lives_ok($$ select public.crypto_detections('00000000-0000-4000-8000-000000006101') $$,'the admin reads detections with default bounds');
-select is((select jsonb_array_length(public.crypto_detections('00000000-0000-4000-8000-000000006101')->'rules')),13,'the detection rule catalogue is visible');
+select is((select jsonb_array_length(public.crypto_detections('00000000-0000-4000-8000-000000006101')->'rules')),14,'the detection rule catalogue is visible');
 select lives_ok($$ select public.crypto_lab('00000000-0000-4000-8000-000000006101') $$,'the admin reads lab results');
 select lives_ok($$ select public.crypto_benchmarks('00000000-0000-4000-8000-000000006101') $$,'the admin reads benchmarks');
 select lives_ok($$ select public.crypto_traceability('00000000-0000-4000-8000-000000006101') $$,'the admin reads traceability');

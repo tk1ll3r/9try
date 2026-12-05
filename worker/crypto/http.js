@@ -164,6 +164,10 @@ export async function rpc(env, token, name, args, { requestId = null, sessionId 
   if (!response.ok) {
     const message = String(data?.message ?? data?.error_description ?? "database request failed");
     if (response.status === 401) throw new HttpError(401, "supabase_token_invalid");
+    if (/approval_required/i.test(message)) throw new HttpError(403, "approval_required", message);
+    if (/approval_self/i.test(message)) throw new HttpError(403, "approval_self", message);
+    if (/approval_wait/i.test(message)) throw new HttpError(409, "approval_wait", message);
+    if (/approval_expired/i.test(message)) throw new HttpError(409, "approval_expired", message);
     if (response.status === 403 || /not authorized|not allowed|session expired|not authenticated|permission denied/i.test(message)) {
       throw new HttpError(403, "not_authorized", message, { reason: refusalReason(message) });
     }

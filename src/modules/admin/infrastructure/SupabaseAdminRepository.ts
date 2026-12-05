@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   actionArgs,
-  type AccountAction, type AdminAction, type AdminFeedPost, type AdminGroup, type AdminPin, type AdminRepository, type Analytics, type Audience, type BannerTone,
+  type AccountAction, type AdminAction, type AdminApproval, type AdminFeedPost, type AdminGroup, type AdminPin, type AdminRepository, type Analytics, type Audience, type BannerTone,
   type Broadcast, type BulkActionRequest, type ClientError, type Cohorts, type CronJob, type Dashboard, type DashboardDay, type ErrorState,
   type FeedbackItem, type FeedbackState, type Figures, type GroupFilter, type Health, type Member, type MemberDetail, type MemberFilter,
   type MemberPage, type MemberSort, type Mute, type Period, type PinKind, type PublicChatMode, type PublicItem, type PublicKind, type PushCounts,
@@ -55,7 +55,9 @@ export class SupabaseAdminRepository implements AdminRepository {
       daily: (row?.daily ?? []).map((item: any) => ({ day: String(item.day), active: number(item.active) })),
       pushUsers: n("push_users"), pushServices: services(row?.push_services),
       withUsername: n("with_username"), withAvatar: n("with_avatar"), withName: n("with_name"),
-      openReports: n("open_reports"), unreadFeedback: n("unread_feedback"), errors24h: n("errors_24h"), errorKinds24h: n("error_kinds_24h"),
+      openReports: n("open_reports"), unreadFeedback: n("unread_feedback"),
+      suspendedUsers: row?.suspended_users != null ? n("suspended_users") : undefined,
+      errors24h: n("errors_24h"), errorKinds24h: n("error_kinds_24h"),
       databaseBytes: n("database_bytes"), mediaFiles: n("media_files"), mediaToday: n("media_today"),
       adminsCount: row?.admins_count != null ? n("admins_count") : undefined,
       cryptoAdminsCount: row?.crypto_admins_count != null ? n("crypto_admins_count") : undefined,
@@ -376,4 +378,47 @@ export class SupabaseAdminRepository implements AdminRepository {
       targetName: row.target_name ?? null, detail: (row.detail ?? {}) as Record<string, unknown>, createdAt: row.created_at,
     }));
   }
+
+  async requestApproval(kind: "role_grant" | "account_delete", target: string, args: Record<string, unknown>, reason: string): Promise<AdminApproval> {
+    const row = await this.call<Record<string, any>>("admin_request_approval", {
+      p_kind: kind,
+      p_target: target,
+      p_args: args,
+      p_reason: reason,
+    });
+    return mapApproval(row);
+  }
+
+  async myApprovals(target?: string): Promise<AdminApproval[]> {
+    const row = await this.call<{ items?: Record<string, any>[] }>("admin_my_approvals", { p_target: target ?? null });
+    return (row?.items ?? []).map(mapApproval);
+  }
+
+  async cancelApproval(id: string): Promise<AdminApproval> {
+    const row = await this.call<Record<string, any>>("admin_cancel_approval", { p_id: id });
+    return mapApproval(row);
+  }
+}
+
+function mapApproval(row: Record<string, any>): AdminApproval {
+  return {
+    id: String(row.id ?? ""),
+    kind: (row.kind ?? "role_grant") as AdminApproval["kind"],
+    target: String(row.target ?? ""),
+    targetName: text(row.target_name),
+    targetUsername: text(row.target_username),
+    args: (row.args && typeof row.args === "object" ? row.args : {}) as Record<string, unknown>,
+    reason: String(row.reason ?? ""),
+    status: (row.status ?? "pending") as AdminApproval["status"],
+    requestedBy: String(row.requested_by ?? ""),
+    requestedAt: String(row.requested_at ?? ""),
+    expiresAt: String(row.expires_at ?? ""),
+    decidedBy: text(row.decided_by),
+    deciderName: text(row.decider_name),
+    decidedAt: text(row.decided_at),
+    decisionNote: text(row.decision_note),
+    selfApproved: !!row.self_approved,
+    executeBy: text(row.execute_by),
+    executedAt: text(row.executed_at),
+  };
 }

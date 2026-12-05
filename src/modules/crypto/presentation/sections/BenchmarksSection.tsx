@@ -15,10 +15,10 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label={t("Tổng mẫu đo")} value={data.rows.length} rail="cyan" />
-        <Metric label={t("Nhóm bài đo")} value={new Set(data.summary.map(row => row.experiment)).size} rail="violet" />
-        <Metric label={t("Thuật toán")} value={new Set(data.summary.map(row => row.algorithm)).size} rail="ok" />
-        <Metric label={t("Phiên đo")} value={data.runs.length} rail="cyan" />
+        <Metric label={t("Tổng mẫu đo")} value={data.rows.length} />
+        <Metric label={t("Nhóm bài đo")} value={new Set(data.summary.map(row => row.experiment)).size} />
+        <Metric label={t("Thuật toán")} value={new Set(data.summary.map(row => row.algorithm)).size} />
+        <Metric label={t("Phiên đo")} value={data.runs.length} />
       </div>
 
       <Card title={t("Tổng hợp độ trễ mật mã (p50 / p95 / p99)")}>
@@ -46,7 +46,7 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
       <Card
         title={t("Hồ sơ đo hiệu năng Gateway (mTLS / Envoy / OPA)")}
         action={
-          <Badge tone={siemBenchmarks.data ? "violet" : siemBenchmarks.error ? "amber" : "slate"}>
+          <Badge tone={siemBenchmarks.data ? "ink" : siemBenchmarks.error ? "alert" : "quiet"}>
             {siemBenchmarks.data ? t("{0} bản ghi SIEM", siemBenchmarks.data.total) : siemBenchmarks.error ? t("SIEM ngoại tuyến") : t("đang tải")}
           </Badge>
         }
@@ -73,7 +73,7 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
                   <Mono>{short(item.run_id, 18)}</Mono>
                   <div className="mt-1 font-mono text-xs text-[var(--ops-muted)]">{time(item.created_at)}</div>
                 </Cell>
-                <Cell><Badge tone="violet">{item.profile}</Badge></Cell>
+                <Cell><Badge tone="quiet">{item.profile}</Badge></Cell>
                 <Cell>
                   <b>{item.mode}</b>
                   <div className="mt-1 max-w-56 text-[var(--ops-muted)]">{item.algorithm}</div>

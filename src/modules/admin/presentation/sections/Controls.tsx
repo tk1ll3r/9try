@@ -105,8 +105,8 @@ export default function Controls() {
   const previewToneClass = draft.bannerTone === "warn"
     ? "border-[var(--a-warn)]/40 bg-[var(--a-warn-bg)] text-[var(--a-ink)]"
     : draft.bannerTone === "promo"
-      ? "border-[var(--chart-1)]/40 bg-[var(--a-brand-soft)] text-[var(--a-ink)]"
-      : "border-[var(--chart-2)]/40 bg-[var(--a-info-bg)] text-[var(--a-ink)]";
+      ? "border-[var(--a-line-strong)] bg-[var(--a-soft)] text-[var(--a-ink)]"
+      : "border-[var(--a-line-strong)] bg-[var(--a-soft)] text-[var(--a-ink)]";
 
   if (config.isError) return <Failed error={config.error} />;
   if (config.isPending) return <Loading className="h-64" />;
@@ -150,17 +150,17 @@ export default function Controls() {
       <div className="grid gap-4">
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--a-line)] bg-[var(--a-soft)] px-3.5 py-2">
           <span className="flex items-center gap-2 text-sm font-bold">
-            <Megaphone size={16} aria-hidden="true" className="text-[var(--chart-1)]" />
+            <Megaphone size={16} aria-hidden="true" className="text-[var(--a-ink)]" />
             {t("Bật banner thông báo toàn app")}
           </span>
-          <input type="checkbox" className="size-5 accent-[var(--chart-1)]" checked={draft.bannerEnabled}
+          <input type="checkbox" className="size-5 accent-[var(--a-ink)]" checked={draft.bannerEnabled}
             onChange={event => setDraft(d => ({ ...d, bannerEnabled: event.target.checked }))} />
         </label>
 
         <fieldset className="grid gap-2 sm:grid-cols-3">
           <legend className="mb-1 text-sm font-semibold">{t("Mức độ hiển thị")}</legend>
           {tones.map(option => (
-            <label key={option.value} className={`flex min-h-11 cursor-pointer flex-col gap-1 rounded-xl border p-3 text-xs transition ${draft.bannerTone === option.value ? "border-[var(--chart-1)] bg-[var(--a-brand-soft)]" : "border-[var(--a-line)] bg-[var(--a-soft)]"}`}>
+            <label key={option.value} className={`flex min-h-11 cursor-pointer flex-col gap-1 rounded-xl border p-3 text-xs transition ${draft.bannerTone === option.value ? "border-[var(--a-ink)] bg-[var(--a-hover)]" : "border-[var(--a-line)] bg-[var(--a-soft)]"}`}>
               <span className="flex items-center gap-2 font-bold text-[var(--a-ink)]">
                 <input type="radio" name="banner-tone" className="size-4" checked={draft.bannerTone === option.value}
                   onChange={() => setDraft(d => ({ ...d, bannerTone: option.value }))} />
@@ -202,7 +202,7 @@ export default function Controls() {
             <div className="min-w-0 flex-1">
               <p className="font-bold">{draft.bannerTitle.trim() || t("Tiêu đề banner sẽ hiện ở đây")}</p>
               {draft.bannerBody.trim() && <p className="mt-0.5 text-xs text-[var(--a-muted)]">{draft.bannerBody.trim()}</p>}
-              {draft.bannerPath.trim() && validPath && <p className="mt-1 font-mono text-xs font-semibold text-[var(--chart-1)]">{draft.bannerPath.trim()} →</p>}
+              {draft.bannerPath.trim() && validPath && <p className="mt-1 font-mono text-xs font-semibold text-[var(--a-ink)]">{draft.bannerPath.trim()} →</p>}
             </div>
             {!draft.bannerEnabled && <Badge>{t("Đang tắt")}</Badge>}
           </div>
@@ -219,11 +219,11 @@ export default function Controls() {
       <div className="grid gap-4">
         <fieldset className="grid gap-2">
           <legend className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
-            <ShieldAlert size={15} aria-hidden="true" className="text-[var(--chart-1)]" />
+            <ShieldAlert size={15} aria-hidden="true" className="text-[var(--a-ink)]" />
             {t("Chế độ gửi tin Kênh chung")}
           </legend>
           {chatModes.map(mode => (
-            <label key={mode.value} className={`flex min-h-11 cursor-pointer flex-col gap-0.5 rounded-xl border p-3 text-xs transition ${draft.publicChatMode === mode.value ? "border-[var(--chart-1)] bg-[var(--a-brand-soft)]" : "border-[var(--a-line)] bg-[var(--a-soft)]"}`}>
+            <label key={mode.value} className={`flex min-h-11 cursor-pointer flex-col gap-0.5 rounded-xl border p-3 text-xs transition ${draft.publicChatMode === mode.value ? "border-[var(--a-ink)] bg-[var(--a-hover)]" : "border-[var(--a-line)] bg-[var(--a-soft)]"}`}>
               <span className="flex items-center gap-2 text-sm font-bold text-[var(--a-ink)]">
                 <input type="radio" name="public-chat-mode" className="size-4" checked={draft.publicChatMode === mode.value}
                   onChange={() => setDraft(d => ({ ...d, publicChatMode: mode.value }))} />
@@ -238,7 +238,7 @@ export default function Controls() {
           <legend className="mb-1 text-sm font-semibold">{t("Chế độ chậm (Slow Mode)")}</legend>
           <div className="grid grid-cols-2 gap-2">
             {slowOptions.map(opt => (
-              <label key={opt.value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition ${draft.publicChatSlowSeconds === opt.value ? "border-[var(--chart-1)] bg-[var(--a-brand-soft)] text-[var(--a-ink)]" : "border-[var(--a-line)] bg-[var(--a-soft)] text-[var(--a-muted)]"}`}>
+              <label key={opt.value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition ${draft.publicChatSlowSeconds === opt.value ? "border-[var(--a-ink)] bg-[var(--a-hover)] text-[var(--a-ink)]" : "border-[var(--a-line)] bg-[var(--a-soft)] text-[var(--a-muted)]"}`}>
                 <input type="radio" name="slow-mode" className="size-4" checked={draft.publicChatSlowSeconds === opt.value}
                   onChange={() => setDraft(d => ({ ...d, publicChatSlowSeconds: opt.value }))} />
                 {opt.label}
@@ -253,7 +253,7 @@ export default function Controls() {
             <span className="text-sm font-bold text-[var(--a-ink)]">{t("Tự động chào thành viên mới")}</span>
             <span className="text-xs text-[var(--a-muted)]">{t("Gửi tin chào mừng vào Kênh chung khi có tài khoản mới tạo hồ sơ.")}</span>
           </span>
-          <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--chart-1)]" checked={draft.publicWelcomeEnabled}
+          <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--a-ink)]" checked={draft.publicWelcomeEnabled}
             onChange={event => setDraft(d => ({ ...d, publicWelcomeEnabled: event.target.checked }))} />
         </label>
       </div>

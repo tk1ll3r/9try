@@ -14,6 +14,7 @@ export interface Health {
   withName: number;
   openReports: number;
   unreadFeedback: number;
+  suspendedUsers?: number;
   errors24h: number;
   errorKinds24h: number;
   databaseBytes: number;
@@ -543,6 +544,30 @@ export interface AdminRepository {
   startChallenge(startsOn: string, title: string): Promise<void>;
   cancelChallenge(id: string): Promise<void>;
   actions(): Promise<AdminAction[]>;
+  requestApproval(kind: "role_grant" | "account_delete", target: string, args: Record<string, unknown>, reason: string): Promise<AdminApproval>;
+  myApprovals(target?: string): Promise<AdminApproval[]>;
+  cancelApproval(id: string): Promise<AdminApproval>;
+}
+
+export interface AdminApproval {
+  id: string;
+  kind: "role_grant" | "account_delete" | "key_retire";
+  target: string;
+  targetName: string | null;
+  targetUsername: string | null;
+  args: Record<string, unknown>;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "cancelled" | "expired" | "executed";
+  requestedBy: string;
+  requestedAt: string;
+  expiresAt: string;
+  decidedBy: string | null;
+  deciderName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  selfApproved: boolean;
+  executeBy: string | null;
+  executedAt: string | null;
 }
 
 // ── Pure helpers for the pages: tested in admin.test.ts ─────────────────────────────────────────────────

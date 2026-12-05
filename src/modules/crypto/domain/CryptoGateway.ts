@@ -331,8 +331,94 @@ export interface CryptoConsoleApi extends RequestPort {
   auditKeys(): Promise<{ keys: AuditKey[] }>;
   rotateAuditKey(alg: string): Promise<{ ok: boolean; kid: string; alg: string }>;
   retireKey(kid: string): Promise<{ ok: boolean; kid: string }>;
+  requestKeyRetire(kid: string, reason: string): Promise<ApprovalItem>;
   revokeOtherSessions(): Promise<{ revoked: number }>;
   recordEvidence(item: EvidenceRecord): Promise<{ id: string; event_id: number }>;
+  adminHealth(): Promise<AdminHealthSummary>;
+  adminTrail(filters?: { status?: "unreviewed" | "suspicious" | "reviewed" | "all"; limit?: number; before?: number }): Promise<AdminTrailPage>;
+  reviewAdminEvents(ids: number[], verdict: "ok" | "suspicious" | "resolved", note?: string): Promise<{ updated: number; verdict: string; event_id: number }>;
+  approvals(status?: "pending" | "approved" | "history" | "all"): Promise<ApprovalsList>;
+  decideApproval(id: string, decision: "approve" | "reject", note: string): Promise<ApprovalItem>;
+  cancelApproval(id: string): Promise<ApprovalItem>;
+}
+
+export type ApprovalKind = "role_grant" | "account_delete" | "key_retire";
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled" | "expired" | "executed";
+
+export interface ApprovalItem {
+  id: string;
+  kind: ApprovalKind;
+  target: string;
+  args: Record<string, unknown>;
+  reason: string;
+  status: ApprovalStatus;
+  requested_by: string;
+  requester_name?: string | null;
+  requester_username?: string | null;
+  requested_at: string;
+  expires_at: string;
+  decided_by: string | null;
+  decider_name?: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  self_approved: boolean;
+  execute_by: string | null;
+  executed_by: string | null;
+  executed_at: string | null;
+  target_name?: string | null;
+  target_username?: string | null;
+}
+
+export interface ApprovalsList {
+  items: ApprovalItem[];
+  solo_crypto_admin: boolean;
+  self_approve_after_seconds: number;
+  counts: { pending: number; overdue: number; approved: number; history: number };
+}
+
+export interface AdminTrailItem {
+  id: number;
+  event_time: string;
+  event_type: string;
+  request_id: string | null;
+  actor_id: string | null;
+  actor_name: string | null;
+  actor_username: string | null;
+  session_id: string | null;
+  decision: string | null;
+  reason: string | null;
+  action: string;
+  target: string | null;
+  target_name: string | null;
+  target_username: string | null;
+  before: unknown;
+  after: unknown;
+  metadata: Record<string, unknown>;
+  verdict: "unreviewed" | "ok" | "suspicious" | "resolved";
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  resolved_by: string | null;
+  resolved_by_name: string | null;
+  resolved_at: string | null;
+}
+
+export interface AdminTrailPage {
+  items: AdminTrailItem[];
+  next_before: number | null;
+  counts: { unreviewed: number; suspicious: number; reviewed: number; total: number };
+}
+
+export interface AdminHealthSummary {
+  users: number;
+  openReports: number;
+  unreadFeedback: number;
+  errors24h: number;
+  errorKinds24h: number;
+  suspendedUsers: number;
+  adminsCount?: number;
+  cryptoAdminsCount?: number;
 }
 
 export interface Overview {
@@ -353,6 +439,8 @@ export interface Overview {
   audit?: { batches: number; last_sealed_at: string | null; sealed_until: number; pending_events: number; oldest_pending_at: string | null; failed_batches: number };
   /** Whether the database refuses crypto calls that did not come through the gateway (migration 0090). */
   attestation?: "off" | "enforced";
+  reviews?: { unreviewed: number; suspicious: number };
+  approvals?: { pending: number; overdue: number; waiting_for_others: number; approved_mine: number };
 }
 
 export interface TelemetrySummary {
@@ -378,6 +466,16 @@ export interface Telemetry {
   recent: SecurityEvent[];
 }
 
+export interface HourlyBucket {
+  hour: number;
+  total: number;
+  allow: number;
+  deny: number;
+  unauthorized: number;
+  limited: number;
+  errors: number;
+}
+
 export interface EdgeTelemetry {
   generated_at: string;
   from: number;
@@ -386,6 +484,7 @@ export interface EdgeTelemetry {
   by_route: { route: string; total: number }[];
   by_status: { status: number; total: number }[];
   by_day: { day: string; total: number }[];
+  by_hour?: HourlyBucket[];
   by_reason?: { reason: string; total: number }[];
   recent: SecurityEvent[];
 }

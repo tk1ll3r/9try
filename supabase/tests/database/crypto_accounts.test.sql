@@ -37,6 +37,11 @@ select lives_ok($$ select public.crypto_account_action('00000000-0000-4000-8000-
 select throws_ok($$ select public.crypto_account_action('00000000-0000-4000-8000-000000008811','00000000-0000-4000-8000-000000008802','profile.update','{"username":"acc_bob"}','rename') $$,'23505','username already taken','a username in use is refused');
 
 select lives_ok($$ select public.crypto_account_action('00000000-0000-4000-8000-000000008811','00000000-0000-4000-8000-000000008802','friend.add','{"other_id":"00000000-0000-4000-8000-000000008803"}','they asked for it') $$,'the admin makes two accounts friends');
+reset role;
+insert into public.crypto_approvals (kind, target, args, reason, status, requested_by, decided_by, decided_at, decision_note, execute_by)
+values ('role_grant', '00000000-0000-4000-8000-000000008802', '{"role":"crypto_admin"}'::jsonb, 'second admin', 'approved', '00000000-0000-4000-8000-000000008801', '00000000-0000-4000-8000-000000008802', now(), 'approved in test', now() + interval '1 hour');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008801',true);
 select lives_ok($$ select public.crypto_account_action('00000000-0000-4000-8000-000000008811','00000000-0000-4000-8000-000000008802','role.grant','{"role":"crypto_admin"}','second admin') $$,'the admin makes another admin');
 select lives_ok($$ select public.crypto_account_action('00000000-0000-4000-8000-000000008811','00000000-0000-4000-8000-000000008803','feature.grant','{"feature":"couple_expenses"}','expense books') $$,'the admin grants a feature');
 select throws_ok($$ select public.crypto_account_action('00000000-0000-4000-8000-000000008811','00000000-0000-4000-8000-000000008803','feature.grant','{"feature":"crypto_admin"}','sneaky') $$,'22023','unknown feature','the admin capability is a role, not a feature');

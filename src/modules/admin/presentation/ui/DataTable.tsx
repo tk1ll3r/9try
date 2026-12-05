@@ -29,7 +29,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey, onOpen, openLabel
       <thead><tr>
         {selectable && <th scope="col" className="admin-check-cell">
           <label className="admin-check-hit">
-            <input type="checkbox" className="size-4 accent-[var(--chart-1)]" checked={allSelected}
+            <input type="checkbox" className="size-4 accent-[var(--a-ink)]" checked={allSelected}
               aria-label={t("Chọn tất cả dòng hiện tại")}
               onChange={e => onToggleAll?.(e.target.checked)} />
           </label>
@@ -50,7 +50,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey, onOpen, openLabel
         return <tr key={key} data-selected={isSelected ? "true" : undefined}>
           {selectable && <td className="admin-check-cell">
             <label className="admin-check-hit">
-              <input type="checkbox" className="size-4 accent-[var(--chart-1)]" checked={isSelected}
+              <input type="checkbox" className="size-4 accent-[var(--a-ink)]" checked={isSelected}
                 aria-label={selectLabel ? selectLabel(row) : openLabel ? t("Chọn {0}", openLabel(row)) : t("Chọn dòng")}
                 onChange={() => onToggle(key)} />
             </label>

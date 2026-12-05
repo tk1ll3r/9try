@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
-import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, CheckCircle2, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { t } from "../../../../kernel/i18n";
 import { getArchitectureLayers } from "../../domain/architecture";
 import { SectionGlyph } from "../CryptoGlyphs";
 import { Segmented } from "../parts";
-import { Badge, Card, Tabs, key } from "../ui";
+import { Badge, Card, Loading, Tabs, key } from "../ui";
 import BenchmarksSection from "./BenchmarksSection";
 import DatasetSection from "./DatasetSection";
 import { EvidenceFilesView, EvidenceRecordView } from "./EvidenceSection";
@@ -15,49 +15,91 @@ import LabSection from "./LabSection";
 import TraceabilitySection from "./TraceabilitySection";
 import type { SectionProps } from ".";
 
+const GraphidyCanvas = lazy(() => import("../GraphidyCanvas").then(m => ({ default: m.GraphidyCanvas })));
+
+const NODE_SECTIONS: Record<string, string> = {
+  gateway: "/crypto/telemetry",
+  dpop: "/crypto/keys?tab=sessions",
+  ed25519: "/crypto/keys",
+  policy: "/crypto/detections?tab=guard",
+  siem: "/crypto/detections",
+  audit: "/crypto/audit",
+  vector: "/crypto/verify",
+};
+
 type VerifyTab = "architecture" | "matrix" | "benchmarks" | "files" | "record" | "datasets";
 type BenchView = "live" | "latency" | "lab";
 
 const VALID_TABS: readonly VerifyTab[] = ["architecture", "matrix", "benchmarks", "files", "record", "datasets"];
 
-function ArchitectureBlueprintView() {
+function ArchitectureBlueprintView({ api, initialMapOpen }: { api: SectionProps["api"]; initialMapOpen: boolean }) {
   const layers = getArchitectureLayers();
+  const navigate = useNavigate();
   const [selectedStep, setSelectedStep] = useState(1);
+  const [showMap, setShowMap] = useState(initialMapOpen);
   const active = layers.find(layer => layer.step === selectedStep) ?? layers[0];
+
+  useEffect(() => {
+    if (initialMapOpen) setShowMap(true);
+  }, [initialMapOpen]);
+
+  const overview = useQuery({
+    queryKey: key("overview"),
+    queryFn: () => api.overview(),
+    enabled: showMap,
+    staleTime: 25_000,
+  });
+  const guard = useQuery({
+    queryKey: key("guard"),
+    queryFn: () => api.guard(),
+    enabled: showMap,
+    staleTime: 15_000,
+  });
 
   return (
     <div className="space-y-4">
       {/* Executive Blueprint Banner */}
-      <section aria-label={t("Kiến trúc bảo mật Zero-Trust 10 lớp")} className="ops-schematic rounded-[10px] border border-slate-700/80 p-5 text-white">
+      <section aria-label={t("Kiến trúc bảo mật Zero-Trust 10 lớp")} className="ops-schematic rounded-[10px] border border-[var(--q-line)] p-5">
         <div className="grid gap-4 lg:grid-cols-[1.25fr_.75fr] lg:items-center">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-sky-300">
-              <Layers size={13} aria-hidden="true" />
-              ZERO-TRUST CRYPTOGRAPHIC ARCHITECTURE · 10 LAYERS
-            </span>
-            <h2 className="mt-2 text-xl font-black tracking-tight text-white sm:text-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--q-line-strong)] bg-[var(--q-soft)] px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--q-ink)]">
+                <Layers size={13} aria-hidden="true" />
+                ZERO-TRUST CRYPTOGRAPHIC ARCHITECTURE · 10 LAYERS
+              </span>
+              <button
+                type="button"
+                aria-expanded={showMap}
+                onClick={() => setShowMap(v => !v)}
+                className="ops-icon-button !px-2.5 !text-xs"
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                <span>{showMap ? t("Ẩn bản đồ tin cậy") : t("Bản đồ tin cậy")}</span>
+              </button>
+            </div>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-[var(--q-ink)] sm:text-xl">
               {t("Kiến trúc Bảo mật Mật mã 10 Lớp — Từ Biên Mạng tới Sổ cái Merkle")}
-            </h2>
-            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-slate-300">
+            </h3>
+            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[var(--q-muted)]">
               {t("Chọn từng lớp để xem nguyên lý mật mã chuẩn RFC, tiêu chuẩn kiểm soát SR tương ứng và mở thẳng bảng điều khiển trực tiếp để kiểm chứng ngay bằng dữ liệu thật.")}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-2.5">
-              <b className="block font-mono text-base text-sky-300">4</b>
-              <span className="text-xs text-slate-300">{t("Mặt phẳng tin cậy")}</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-2.5">
+              <b className="block font-mono text-base font-semibold text-[var(--q-ink)]">4</b>
+              <span className="text-xs text-[var(--q-muted)]">{t("Mặt phẳng tin cậy")}</span>
             </div>
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-2.5">
-              <b className="block font-mono text-base text-emerald-300">6</b>
-              <span className="text-xs text-slate-300">{t("Tầng PEP 145 µs")}</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-2.5">
+              <b className="block font-mono text-base font-semibold text-[var(--q-ink)]">6</b>
+              <span className="text-xs text-[var(--q-muted)]">{t("Tầng PEP 145 µs")}</span>
             </div>
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-2.5">
-              <b className="block font-mono text-base text-purple-300">H1–H13</b>
-              <span className="text-xs text-slate-300">{t("Luật săn xâm nhập")}</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-2.5">
+              <b className="block font-mono text-base font-semibold text-[var(--q-ink)]">H1–H14</b>
+              <span className="text-xs text-[var(--q-muted)]">{t("Luật săn xâm nhập")}</span>
             </div>
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-2.5">
-              <b className="block font-mono text-base text-amber-300">SR-01..16</b>
-              <span className="text-xs text-slate-300">{t("Tiêu chuẩn đối chiếu")}</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-2.5">
+              <b className="block font-mono text-base font-semibold text-[var(--q-ink)]">SR-01..17</b>
+              <span className="text-xs text-[var(--q-muted)]">{t("Tiêu chuẩn đối chiếu")}</span>
             </div>
           </div>
         </div>
@@ -75,10 +117,10 @@ function ArchitectureBlueprintView() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedStep(layer.step)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border px-2 py-2 font-mono text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border px-2 py-2 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
                     isSelected
-                      ? "border-sky-400 bg-sky-500/20 text-white"
-                      : "border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-sky-400/60 hover:text-white"
+                      ? "border-[var(--q-ink)] bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                      : "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-ink)] hover:border-[var(--q-line-strong)] hover:bg-[var(--q-hover)]"
                   }`}
                 >
                   <SectionGlyph id={layer.glyph} size={14} />
@@ -89,6 +131,31 @@ function ArchitectureBlueprintView() {
           })}
         </ol>
       </section>
+
+      {/* On-demand Trust Mesh Canvas */}
+      {showMap && (
+        <section aria-label="Cryptographic Trust Mesh" className="ops-graphidy-stage p-3 sm:p-4">
+          <Suspense fallback={<Loading />}>
+            <GraphidyCanvas
+              height={300}
+              interactive
+              showControls
+              activeNodeId="gateway"
+              onSelectNode={nodeId => {
+                if (nodeId && NODE_SECTIONS[nodeId]) navigate(NODE_SECTIONS[nodeId]);
+              }}
+              gatewayOk={!overview.isError}
+              openDetections={overview.data?.detections?.open ?? overview.data?.open_detections ?? 0}
+              pendingAudit={overview.data?.audit?.pending_events ?? 0}
+              blockedCount={guard.data?.items.length ?? 0}
+              sealedBatches={overview.data?.audit?.batches ?? 0}
+              attestation={overview.data?.attestation ?? "enforced"}
+              events24h={overview.data?.events_last_24h ?? 0}
+              deny24h={overview.data?.deny_last_24h ?? 0}
+            />
+          </Suspense>
+        </section>
+      )}
 
       {/* Active Layer Detail Spotlight */}
       <Card
@@ -126,7 +193,7 @@ function ArchitectureBlueprintView() {
       >
         <div className="grid gap-4 lg:grid-cols-[1.25fr_.75fr]">
           <div className="space-y-3">
-            <Badge tone="blue">{active.tagline}</Badge>
+            <Badge tone="ink">{active.tagline}</Badge>
             <p className="text-sm leading-6 text-[var(--ops-ink)]">{active.summary}</p>
             <div className="rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
               <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
@@ -181,7 +248,7 @@ function ArchitectureBlueprintView() {
       {/* Complete 10-Layer Scannable Matrix */}
       <Card
         title={t("Toàn cảnh 10 lớp phòng thủ sâu (Defense-in-Depth)")}
-        action={<Badge tone="green">{t("10/10 lớp vận hành thật")}</Badge>}
+        action={<Badge tone="quiet">{t("10/10 lớp vận hành thật")}</Badge>}
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {layers.map(layer => {
@@ -291,7 +358,7 @@ export default function VerifySection({ api }: SectionProps) {
       />
 
       {tab === "architecture" ? (
-        <ArchitectureBlueprintView />
+        <ArchitectureBlueprintView api={api} initialMapOpen={params.get("map") === "1"} />
       ) : tab === "matrix" ? (
         <TraceabilitySection api={api} />
       ) : tab === "benchmarks" ? (

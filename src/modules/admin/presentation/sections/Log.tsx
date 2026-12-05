@@ -162,7 +162,7 @@ export default function Log() {
               {describe(item)}
               {canOpenUser && (
                 <>{" "}
-                  <button type="button" onClick={() => openMember(item.targetId!)} className="text-xs font-bold text-[var(--chart-1)] underline-offset-4 hover:underline">
+                  <button type="button" onClick={() => openMember(item.targetId!)} className="text-xs font-bold text-[var(--a-ink)] underline-offset-4 hover:underline">
                     {t("Xem hồ sơ")}
                   </button>
                 </>

@@ -36,7 +36,7 @@ export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?
       title={t("Nguồn đang bị chặn ở Edge Guard")}
       action={
         <div className="flex items-center gap-2">
-          <Badge tone={items.length ? "red" : "green"}>
+          <Badge tone={items.length ? "alert" : "quiet"}>
             {items.length ? t("{0} đang chặn", items.length) : t("không có nguồn bị chặn")}
           </Badge>
           <Button variant="ghost" className="min-h-11 px-3" onClick={() => void guard.refetch()} aria-label={t("Tải lại danh sách chặn")}>
@@ -85,6 +85,7 @@ export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?
                       body: t("Nguồn này sẽ gửi yêu cầu trở lại được ngay lập tức. Thao tác gỡ chặn được ghi vào chuỗi nhật ký bảo mật."),
                       action: t("Gỡ chặn ngay"),
                       danger: false,
+                      surface: "ops",
                     })) lift.mutate(block.key);
                   }}
                 >

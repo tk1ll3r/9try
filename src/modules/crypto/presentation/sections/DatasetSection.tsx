@@ -64,38 +64,38 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
 
   return (
     <div className="space-y-4">
-      <div className="ops-schematic rounded-[10px] border border-slate-700/80 p-5 text-white">
+      <div className="ops-schematic rounded-[10px] border border-[var(--q-line)] p-5">
         <div className="grid gap-4 lg:grid-cols-[1.2fr_.8fr] lg:items-center">
           <div>
-            <span className="inline-flex items-center rounded-[5px] border border-purple-400/50 bg-purple-500/15 px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-purple-300">
+            <span className="inline-flex items-center rounded-[6px] border border-[var(--q-line-strong)] bg-[var(--q-soft)] px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--q-ink)]">
               CTGAN · SYNTHETIC ATTACK TELEMETRY
             </span>
-            <h2 className="mt-2 text-xl font-black tracking-tight text-white sm:text-2xl">
+            <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--q-ink)] sm:text-xl">
               {t("Bộ sinh Dữ liệu Tấn công AI (Conditional GAN)")}
             </h2>
-            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-slate-300">
+            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[var(--q-muted)]">
               {t("Huấn luyện CTGAN tạo mẫu sự kiện tấn công hiếm (DPoP replay, BOLA, hạ cấp thuật toán, đứt đoạn SIEM) có ràng buộc ngữ nghĩa để đánh giá độc lập độ nhạy của 10 quy tắc săn mối đe dọa.")}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-3">
-              <b className="block font-mono text-xl text-sky-300">11</b>
-              <span className="text-xs text-slate-300">{t("lớp sự kiện")}</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
+              <b className="block font-mono text-xl font-semibold text-[var(--q-ink)]">11</b>
+              <span className="text-xs text-[var(--q-muted)]">{t("lớp sự kiện")}</span>
             </div>
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-3">
-              <b className="block font-mono text-xl text-emerald-300">10</b>
-              <span className="text-xs text-slate-300">{t("luật SIEM")}</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
+              <b className="block font-mono text-xl font-semibold text-[var(--q-ink)]">10</b>
+              <span className="text-xs text-[var(--q-muted)]">{t("luật SIEM")}</span>
             </div>
-            <div className="rounded-[8px] border border-slate-700/90 bg-slate-900/75 p-3">
-              <b className="block font-mono text-xl text-purple-300">CPU</b>
-              <span className="text-xs text-slate-300">Docker Lab</span>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
+              <b className="block font-mono text-xl font-semibold text-[var(--q-ink)]">CPU</b>
+              <span className="text-xs text-[var(--q-muted)]">Docker Lab</span>
             </div>
           </div>
         </div>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[.9fr_1.1fr]">
-        <Card title={t("Sinh tập dữ liệu tấn công giả lập")} action={<Badge tone="violet">CTGAN · CPU</Badge>}>
+        <Card title={t("Sinh tập dữ liệu tấn công giả lập")} action={<Badge tone="ink">CTGAN · CPU</Badge>}>
           <form
             className="space-y-4"
             onSubmit={event => {
@@ -174,7 +174,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
 
         <Card
           title={t("Phân bố các lớp sự kiện tấn công")}
-          action={completed ? <Badge tone="green">{t("{0} mẫu đã sinh", completed.sample_count)}</Badge> : <Badge>{t("chờ chạy")}</Badge>}
+          action={completed ? <Badge tone="quiet">{t("{0} mẫu đã sinh", completed.sample_count)}</Badge> : <Badge>{t("chờ chạy")}</Badge>}
         >
           {completed ? (
             <ClassMix counts={completed.class_counts} />
@@ -195,11 +195,11 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
       {completed && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <Metric label={t("Sự kiện đã lập chỉ mục")} value={completed.indexed_events} hint={t("yêu cầu {0}", completed.sample_count)} rail="cyan" />
+            <Metric label={t("Sự kiện đã lập chỉ mục")} value={completed.indexed_events} hint={t("yêu cầu {0}", completed.sample_count)} />
             <Metric label={t("Dòng tấn công")} value={completed.attack_count} hint={`${percent(completed.sample_count ? completed.attack_count / completed.sample_count : 0)}`} rail="danger" />
-            <Metric label={t("Luật SIEM kích hoạt")} value={`${completed.hunt_count}/10`} hint={t("không lộ nhãn gốc")} rail="violet" />
-            <Metric label="JS · macro" value={number(completed.quality.conditioned_categorical_js_distance_mean, 3)} hint={t("độ lệch phân loại")} rail="ok" />
-            <Metric label="W₁ · macro" value={number(completed.quality.conditioned_normalized_wasserstein_mean, 3)} hint={t("độ lệch liên tục")} rail="ok" />
+            <Metric label={t("Luật SIEM kích hoạt")} value={`${completed.hunt_count}/10`} hint={t("không lộ nhãn gốc")} />
+            <Metric label="JS · macro" value={number(completed.quality.conditioned_categorical_js_distance_mean, 3)} hint={t("độ lệch phân loại")} />
+            <Metric label="W₁ · macro" value={number(completed.quality.conditioned_normalized_wasserstein_mean, 3)} hint={t("độ lệch liên tục")} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -207,7 +207,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Metric label={t("Tỷ lệ trùng")} value={percent(completed.quality.duplicate_rate)} />
                 <Metric label={t("Dòng duy nhất")} value={completed.quality.distinct_rows} />
-                <Metric label={t("Ràng buộc ngữ nghĩa")} value={completed.constraints.all_rows_valid ? "pass" : "fail"} rail={completed.constraints.all_rows_valid ? "ok" : "danger"} />
+                <Metric label={t("Ràng buộc ngữ nghĩa")} value={completed.constraints.all_rows_valid ? "pass" : "fail"} rail={completed.constraints.all_rows_valid ? undefined : "danger"} />
                 <Metric label="Train / holdout" value={`${completed.train_rows} / ${completed.holdout_rows}`} />
                 <Metric label="Pairwise JSD ↓" value={number(completed.quality.conditioned_pairwise_categorical_js_distance_mean, 3)} />
                 <Metric label="Corr MAE ↓" value={number(completed.quality.conditioned_numeric_pairwise_correlation_mae_mean, 3)} />
@@ -216,7 +216,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
                 {t("So sánh khoảng cách JS / Wasserstein và sai số tương quan giữa mẫu tổng hợp với tập đối chứng (holdout) theo từng lớp sự kiện.")}
               </p>
             </Card>
-            <Card title={t("Đường cong huấn luyện CTGAN")} action={<Badge tone="violet">CTGAN · {completed.batch_size} / PAC {completed.pac}</Badge>}>
+            <Card title={t("Đường cong huấn luyện CTGAN")} action={<Badge tone="ink">CTGAN · {completed.batch_size} / PAC {completed.pac}</Badge>}>
               <TrainingLossChart items={completed.loss_curve} />
               <p className="mt-2 text-xs leading-5 text-[var(--ops-muted)]">
                 {t("Biểu đồ hàm mất mát trung bình theo từng epoch dùng để theo dõi quá trình hội tụ.")}
@@ -248,7 +248,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
               </Table>
             </Card>
 
-            <Card title={t("Độ phủ luật săn mối đe dọa (SIEM)")} action={<Badge tone={completed.hunt_count ? "violet" : "amber"}>{t("{0} luật khớp", completed.hunt_count)}</Badge>}>
+            <Card title={t("Độ phủ luật săn mối đe dọa (SIEM)")} action={<Badge tone={completed.hunt_count ? "ink" : "quiet"}>{t("{0} luật khớp", completed.hunt_count)}</Badge>}>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {completed.hunts.map(hunt => (
                   <div key={hunt.rule_id} className="rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
@@ -279,7 +279,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
       <Card
         title={t("Lịch sử sinh tập dữ liệu AI")}
         action={
-          <Badge tone={datasets.data ? "blue" : datasets.error ? "amber" : "slate"}>
+          <Badge tone={datasets.data ? "ink" : datasets.error ? "alert" : "quiet"}>
             {datasets.data ? t("{0} phiên", datasets.data.total) : datasets.error ? t("SIEM ngoại tuyến") : t("đang tải")}
           </Badge>
         }
@@ -301,7 +301,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
               <Row key={run.dataset_id}>
                 <Cell>{time(run.created_at)}</Cell>
                 <Cell><Mono>{short(run.run_id, 18)}</Mono></Cell>
-                <Cell><Badge tone="violet">{run.profile}</Badge></Cell>
+                <Cell><Badge tone="quiet">{run.profile}</Badge></Cell>
                 <Cell>{run.condition}</Cell>
                 <Cell>{run.sample_count}</Cell>
                 <Cell>{run.attack_count}</Cell>

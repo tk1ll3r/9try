@@ -10,6 +10,8 @@ The Vietnamese NT219 report follows one admin request through all ten course sta
 
 ## 0. Status on 2026-11-18
 
+> **2026-12-05:** the figures in this section come from the 2026-11-14 runs and are kept as written then. The generated [`evidence/topic09-lab-results.md`](evidence/topic09-lab-results.md) shows later runs, and [`evidence/topic09-independent-review.md`](evidence/topic09-independent-review.md) lists what still has to be measured. Cite results by run id.
+
 What exists now, and the answers the measurements give. Every number below comes from a recorded run; the
 full tables, settings and limits of each run are in [`evidence/topic09-lab-results.md`](evidence/topic09-lab-results.md)
 (generated from the run files), and the operating procedures in [`topic09-runbook.md`](topic09-runbook.md).

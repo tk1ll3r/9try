@@ -54,6 +54,11 @@ select throws_ok(
   $$ select public.admin_account_action('00000000-0000-4000-8000-000000006001', 'role.revoke', '{"role":"crypto_admin"}'::jsonb, 'self revoke') $$,
   'P0001', 'an admin cannot remove their own admin role', 'admin cannot revoke own crypto_admin role'
 );
+reset role;
+insert into public.crypto_approvals (kind, target, args, reason, status, requested_by, decided_by, decided_at, decision_note, execute_by)
+values ('role_grant', '00000000-0000-4000-8000-000000006002', '{"role":"crypto_admin"}'::jsonb, 'promote sec ops', 'approved', '00000000-0000-4000-8000-000000006001', '00000000-0000-4000-8000-000000006002', now(), 'approved in test', now() + interval '1 hour');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000006001', true);
 select lives_ok(
   $$ select public.admin_account_action('00000000-0000-4000-8000-000000006002', 'role.grant', '{"role":"crypto_admin"}'::jsonb, 'promote sec ops') $$,
   'crypto_admin can grant crypto_admin role from /admin'

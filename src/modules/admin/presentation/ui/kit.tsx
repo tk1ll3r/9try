@@ -4,8 +4,6 @@ import { locale, t } from "../../../../kernel/i18n";
 import { change, toCsv } from "../../domain/Admin";
 import { formatNumber, Sparkline } from "./charts";
 
-export type KpiAccent = "rose" | "blue" | "emerald" | "amber" | "violet";
-
 /** A titled Bento panel with hint, optional action controls, and clean elevation. */
 export function Panel({ title, hint, actions, children, className = "" }: { title: string; hint?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   const id = useId();
@@ -39,12 +37,12 @@ export function CsvButton({ name, what, rows }: { name: string; what: string; ro
 }
 
 /**
- * Executive KPI card (hero or compact target-bar variant): icon badge, tabular Fira Code value,
- * area sparkline, pill delta badge (color + arrow + text), and optional progress bar.
+ * Executive KPI card (hero or compact target-bar variant): quiet monochrome surface, tabular
+ * Be Vietnam Pro value, monochrome area sparkline, pill delta badge, and optional progress bar.
  */
-export function KpiCard({ label, value, current, previous, points = false, goodWhenDown = false, spark, note, icon, accent = "rose", variant = "hero", progressPct }: {
+export function KpiCard({ label, value, current, previous, points = false, goodWhenDown = false, spark, note, icon, variant = "hero", progressPct }: {
   label: string; value: string; current: number | null; previous: number | null; points?: boolean; goodWhenDown?: boolean;
-  spark?: (number | null)[]; note?: string; icon?: ReactNode; accent?: KpiAccent; variant?: "hero" | "compact"; progressPct?: number | null;
+  spark?: (number | null)[]; note?: string; icon?: ReactNode; variant?: "hero" | "compact"; progressPct?: number | null;
 }) {
   const moved = change(current, previous, points);
   const good = moved.direction === "flat" ? null : (moved.direction === "up") !== goodWhenDown;
@@ -56,7 +54,7 @@ export function KpiCard({ label, value, current, previous, points = false, goodW
 
   if (variant === "compact") {
     const compactLabel = moved.value === null ? "—" : moved.direction === "flat" ? "±0" : amount!;
-    return <div className="admin-kpi-compact" data-accent={accent}>
+    return <div className="admin-kpi-compact">
       <div className="flex items-baseline justify-between gap-2">
         <p className="admin-kpi-label truncate">{label}</p>
         <p className="admin-kpi-delta !mt-0 !px-2 !py-0.5" data-good={good === null ? undefined : String(good)}>
@@ -71,7 +69,7 @@ export function KpiCard({ label, value, current, previous, points = false, goodW
     </div>;
   }
 
-  return <div className="admin-kpi" data-accent={accent}>
+  return <div className="admin-kpi">
     <div className="admin-kpi-top">
       <p className="admin-kpi-label">{label}</p>
       {icon && <span className="admin-kpi-icon" aria-hidden="true">{icon}</span>}

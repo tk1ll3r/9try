@@ -1,575 +1,535 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle, ArrowRight, Ban, Check, CheckCircle2, ChevronDown, CircleCheck, KeyRound,
-  Lock, PlayCircle, RefreshCw, RotateCcw, ScanSearch, ShieldAlert, ShieldCheck, UserCheck, Zap,
-} from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Pause, Play } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { t } from "../../../../kernel/i18n";
-import { DEMO_STEPS, loadProgress, nextStep, resetDemo, subscribeDemo } from "../../application/demoProgress";
-import type { Detection, DetectionEvidence, SecurityEvent } from "../../domain/CryptoGateway";
-import { isLabService } from "../../domain/reasons";
-import { ActivityChart } from "../charts";
-import { PepPipelineSchematic } from "../CryptoGlyphs";
-import { refreshAfterSweep, useSweep } from "../live";
-import { Reason } from "../parts";
-import {
-  Badge, Button, Card, ChainPanel, InlineSkeleton, Loading, Mono, QueryError, When,
-  errorText, key, number, severityTone, short, toneFor,
-} from "../ui";
+import { useAdminRoleAccess } from "../../../../kernel/ui/RoleSwitch";
+import { analyzeHourly, bucketFromEdgeEvents, changes, DAY_MS } from "../../application/anomaly";
+import { attention, SEAL_OVERDUE, type AttentionTone } from "../../application/attention";
+import type { DetectionEvidence } from "../../domain/CryptoGateway";
+import { explain } from "../../domain/reasons";
+import { HourlyAnomalyChart } from "../charts";
+import { useNow } from "../live";
+import { Badge, InlineSkeleton, key, Mono, number, relative, short } from "../ui";
 import type { SectionProps } from ".";
 
-export type ThreatLaneId = "privilege" | "token" | "tamper" | "flood";
+type Range = "24h" | "7d";
 
-export const THREAT_LANES: readonly {
-  id: ThreatLaneId;
+interface StatusTile {
+  id: string;
+  to: string;
   label: string;
-  rules: readonly string[];
-  tone: "danger" | "warn" | "violet" | "cyan";
-  summary: string;
-}[] = [
-  {
-    id: "privilege",
-    label: t("Leo thang & Lạm quyền"),
-    rules: ["H3", "H4", "H10"],
-    tone: "danger",
-    summary: t("Tài khoản thường đòi token admin (H3), dùng lại phiên đã hủy (H4), ghi thẳng DB né Gateway (H10)."),
-  },
-  {
-    id: "token",
-    label: t("Đánh cắp / Giả mạo Token"),
-    rules: ["H1", "H2", "H11", "H13"],
-    tone: "warn",
-    summary: t("Sai khóa DPoP (H1), thiếu/lỗi proof (H2), phát lại DPoP (H11), giả mạo chữ ký / hạ cấp thuật toán (H13)."),
-  },
-  {
-    id: "tamper",
-    label: t("Xâm phạm Log Kiểm toán"),
-    rules: ["H6"],
-    tone: "violet",
-    summary: t("Đứt chuỗi băm SHA-256 hoặc lô Merkle ký số không khớp — dấu hiệu sửa xóa log trong DB (H6)."),
-  },
-  {
-    id: "flood",
-    label: t("Dò quét & Tấn công tràn"),
-    rules: ["H5", "H8", "H12"],
-    tone: "cyan",
-    summary: t("Quá tải endpoint cấp token (H5), dò đường dẫn bí mật (H8), tự động khóa nguồn sau nhiều lần sai (H12)."),
-  },
-];
+  value: string;
+  sub: string;
+  alert: boolean;
+  readAt: number;
+  every: number;
+}
 
-const PRIVILEGED_EVENT_RE = /^(account_|app_admin_|admin_role_changed|key_rotated|key_retired|session_revoked|sessions_revoked|block_removed|rule_changed)/;
-const evidenceOf = (item: Detection) => item.evidence as DetectionEvidence;
+const ATTENTION_MARK: Record<AttentionTone, string> = {
+  critical: "■",
+  attention: "▲",
+  info: "◆",
+};
 
-function GuidedShowcaseStrip() {
-  const progress = useSyncExternalStore(subscribeDemo, loadProgress, loadProgress);
-  const [open, setOpen] = useState(true);
-  const doneCount = DEMO_STEPS.filter(step => Boolean(progress[step.id])).length;
-  const upcoming = nextStep(progress);
+function useCompactHeight() {
+  const [compact, setCompact] = useState(() => (typeof window !== "undefined" ? window.innerHeight <= 820 : false));
+  useEffect(() => {
+    const onResize = () => setCompact(window.innerHeight <= 820);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return compact;
+}
+
+function decisionText(decision: string, status?: number | null) {
+  if (status === 429) return t("Giới hạn");
+  if (decision === "allow") return t("Cho qua");
+  if (decision === "deny") return t("Từ chối");
+  return decision;
+}
+
+function formatClock(value: string | number) {
+  const ms = typeof value === "number" ? value : Date.parse(value);
+  if (!Number.isFinite(ms)) return "—";
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/**
+ * 1-Screen Quiet Signal SOC Command Center (/crypto).
+ * Fits 100dvh on desktop (1280x800 and 1440x900) without outer page scroll; stacks cleanly on phone.
+ */
+export default function OverviewSection({ api }: SectionProps) {
+  const { hasAppAdmin } = useAdminRoleAccess();
+  const [range, setRange] = useState<Range>("24h");
+  const [paused, setPaused] = useState(false);
+  const now = useNow(5000);
+  const compactHeight = useCompactHeight();
+
+  // Stable 5-minute window anchor so 7d telemetry doesn't change query key every tick
+  const anchor = Math.floor(now / 300_000) * 300_000;
+
+  const overview = useQuery({
+    queryKey: key("overview"),
+    queryFn: () => api.overview(),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    staleTime: 25_000,
+  });
+
+  const guard = useQuery({
+    queryKey: key("guard"),
+    queryFn: () => api.guard(),
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    staleTime: 10_000,
+  });
+
+  const keys = useQuery({
+    queryKey: key("keys"),
+    queryFn: () => api.keys(),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 50_000,
+  });
+
+  const edgeTelemetry = useQuery({
+    queryKey: key("edge-telemetry", "7d", String(anchor)),
+    queryFn: () => api.edgeTelemetry(anchor - 7 * DAY_MS, anchor + 300_000),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 50_000,
+  });
+
+  const edgeEvents = useQuery({
+    queryKey: key("edge-events", "live"),
+    queryFn: () => api.edgeEvents({ limit: 12 }),
+    refetchInterval: paused ? false : 5_000,
+    refetchIntervalInBackground: false,
+    staleTime: 4_000,
+  });
+
+  const openDetectionsQuery = useQuery({
+    queryKey: key("detections", "open"),
+    queryFn: () => api.detections("open"),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    staleTime: 25_000,
+  });
+
+  const adminHealth = useQuery({
+    queryKey: key("admin-health"),
+    queryFn: () => api.adminHealth(),
+    enabled: hasAppAdmin,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 50_000,
+    retry: false,
+  });
+
+  const data = overview.data;
+  const activeKey = keys.data?.items.find(item => item.status === "active");
+  const overlapKeys = keys.data?.items.filter(item => item.status === "verify").length ?? 0;
+  const blockedItems = guard.data?.items ?? [];
+  const blockedCount = guard.data ? blockedItems.length : null;
+  const detections = data?.detections;
+  const audit = data?.audit;
+
+  const auditOverdue = Boolean(
+    audit &&
+      audit.pending_events > 0 &&
+      (!audit.batches ||
+        audit.pending_events >= SEAL_OVERDUE.events ||
+        (audit.oldest_pending_at ? now - Date.parse(audit.oldest_pending_at) >= SEAL_OVERDUE.ms : false)),
+  );
+
+  const tiles: StatusTile[] = [
+    {
+      id: "gateway",
+      to: "/crypto/telemetry",
+      label: "Gateway",
+      value: overview.isError ? t("mất kết nối") : data ? t("hoạt động") : "…",
+      sub: overview.dataUpdatedAt ? relative(overview.dataUpdatedAt, now) : t("đang kết nối"),
+      alert: overview.isError,
+      readAt: overview.dataUpdatedAt,
+      every: 30_000,
+    },
+    {
+      id: "detections",
+      to: "/crypto/detections",
+      label: t("Cảnh báo"),
+      value: detections ? t("{0} đang mở", detections.open) : overview.isError ? "—" : "…",
+      sub: detections?.critical_open ? t("{0} nghiêm trọng", detections.critical_open) : t("0 nghiêm trọng"),
+      alert: Boolean((detections?.open ?? 0) > 0),
+      readAt: overview.dataUpdatedAt,
+      every: 30_000,
+    },
+    {
+      id: "audit",
+      to: "/crypto/audit",
+      label: t("Chuỗi audit"),
+      value: audit
+        ? audit.failed_batches
+          ? t("{0} lô lỗi", audit.failed_batches)
+          : audit.pending_events
+            ? t("{0} chờ ký", audit.pending_events)
+            : t("đã niêm phong")
+        : overview.isError
+          ? "—"
+          : "…",
+      sub: audit?.last_sealed_at ? relative(audit.last_sealed_at, now) : t("chưa niêm phong"),
+      alert: Boolean((audit?.failed_batches ?? 0) > 0 || auditOverdue),
+      readAt: overview.dataUpdatedAt,
+      every: 30_000,
+    },
+    {
+      id: "keys",
+      to: "/crypto/keys",
+      label: t("Khóa ký"),
+      value: activeKey ? `${activeKey.alg} · ${short(activeKey.kid, 8)}` : keys.isError ? "—" : "…",
+      sub: overlapKeys ? t("{0} khóa chuyển tiếp", overlapKeys) : activeKey?.origin === "ephemeral" ? t("khóa tạm") : t("ổn định"),
+      alert: activeKey?.origin === "ephemeral",
+      readAt: keys.dataUpdatedAt,
+      every: 60_000,
+    },
+    {
+      id: "guard",
+      to: "/crypto/detections?tab=guard",
+      label: t("Bảo vệ"),
+      value: blockedCount === null ? (guard.isError ? "—" : "…") : blockedCount ? t("{0} đang chặn", blockedCount) : t("thông thoáng"),
+      sub: t("lọc 0 µs trước chữ ký"),
+      alert: Boolean(blockedCount && blockedCount > 0),
+      readAt: guard.dataUpdatedAt,
+      every: 15_000,
+    },
+    {
+      id: "attestation",
+      to: "/crypto/keys?tab=sessions",
+      label: t("Xác thực DB"),
+      value: data?.attestation === "enforced" ? t("đang bật") : data?.attestation === "off" ? t("đang tắt") : overview.isError ? "—" : "…",
+      sub: data?.attestation === "enforced" ? t("bắt buộc qua Gateway") : t("cần cấu hình secret"),
+      alert: data?.attestation === "off",
+      readAt: overview.dataUpdatedAt,
+      every: 30_000,
+    },
+  ];
+
+  // Hourly anomaly analysis (real worker by_hour, or graceful 24h fallback from edgeEvents)
+  const analysis = useMemo(() => {
+    const workerBuckets = edgeTelemetry.data?.by_hour;
+    if (workerBuckets) {
+      return analyzeHourly(workerBuckets, now, { hasBaselineData: true });
+    }
+    const fallback = bucketFromEdgeEvents(edgeEvents.data?.items ?? [], now);
+    return analyzeHourly(fallback, now, { hasBaselineData: false });
+  }, [edgeTelemetry.data?.by_hour, edgeEvents.data?.items, now]);
+
+  const changeNotes = useMemo(() => changes(analysis), [analysis]);
+
+  const queue = useMemo(
+    () =>
+      attention(
+        {
+          overview: overview.data,
+          guard: guard.data,
+          keys: keys.data,
+          adminHealth: hasAppAdmin ? adminHealth.data : null,
+        },
+        now,
+      ),
+    [overview.data, guard.data, keys.data, hasAppAdmin, adminHealth.data, now],
+  );
+
+  // Correlate live decisions with open detections or actively blocked guard sources
+  const openDetectionRequestIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const det of openDetectionsQuery.data?.items ?? []) {
+      const ev = det.evidence as DetectionEvidence | undefined;
+      for (const reqId of ev?.request_ids ?? []) set.add(reqId);
+    }
+    return set;
+  }, [openDetectionsQuery.data?.items]);
+
+  const blockedHashes = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of blockedItems) {
+      const hash = b.key.includes(":") ? b.key.split(":").slice(1).join(":") : b.key;
+      set.add(hash);
+    }
+    return set;
+  }, [blockedItems]);
+
+  const total24h = analysis.points.reduce((sum, p) => sum + p.total, 0);
+  const deny24h = analysis.points.reduce((sum, p) => sum + p.deny, 0);
+  const criticalCount = queue.filter(item => item.tone === "critical").length;
+  const attentionCount = queue.filter(item => item.tone === "attention").length;
+  const urgentCount = criticalCount + attentionCount;
+  const recentRows = (edgeEvents.data?.items ?? []).slice(0, compactHeight ? 5 : 8);
 
   return (
-    <section aria-label={t("Lộ trình kiểm chứng trực tiếp 6 bước")} className="ops-card rounded-[10px] border border-[var(--ops-line)] bg-[var(--ops-panel)] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[7px] border border-[color-mix(in_srgb,var(--ops-accent)_40%,var(--ops-line))] bg-[var(--ops-info-bg)] text-[var(--ops-accent)]" aria-hidden="true">
-            <PlayCircle size={18} />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-extrabold text-[var(--ops-ink)]">{t("Lộ trình Kiểm chứng Trực tiếp (6 bước)")}</h3>
-              <Badge tone={doneCount === DEMO_STEPS.length ? "green" : "blue"}>
-                {t("{0}/{1} đã hoàn thành", doneCount, DEMO_STEPS.length)}
-              </Badge>
-            </div>
-            <p className="text-xs text-[var(--ops-muted)]">
-              {upcoming
-                ? t("Bấm từng bước để kiểm chứng trực tiếp cơ chế mật mã từ DPoP, BOLA, DDoS tới xoay khóa và niêm phong Merkle.")
-                : t("Đã hoàn thành toàn bộ 6 bước kiểm chứng mật mã Zero-Trust trên phiên này.")}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {doneCount > 0 && (
-            <button type="button" onClick={() => resetDemo()} className="ops-icon-button !text-xs">
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>{t("Đặt lại")}</span>
-            </button>
+    <div className="ops-cmd-shell">
+      {/* 1. Compact Top Summary Strip + [24h | 7d] Range Toggle */}
+      <div
+        role="region"
+        aria-label={t("Tóm tắt tình hình SOC")}
+        className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] px-3 py-1.5 shadow-[var(--q-shadow)]"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+          {overview.isError ? (
+            <Badge tone="critical">{t("Mất kết nối Gateway")}</Badge>
+          ) : urgentCount > 0 ? (
+            <Badge tone={criticalCount > 0 ? "critical" : "alert"}>
+              {t("{0} việc cần xử lý", queue.length)}
+            </Badge>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--q-ink)]">
+              <span aria-hidden="true">✓</span>
+              <span>{t("Ổn định · Không có bất thường")}</span>
+            </span>
           )}
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(v => !v)}
-            className="ops-icon-button !text-xs"
-          >
-            <span>{open ? t("Thu gọn") : t("Mở lộ trình")}</span>
-            <ChevronDown size={14} className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-          </button>
+          {queue[0] && (
+            <span className="hidden truncate text-[var(--q-muted)] sm:inline">
+              {queue[0].title}
+            </span>
+          )}
+        </div>
+
+        <div className="inline-flex items-center rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-0.5" role="group" aria-label={t("Khung thời gian biểu đồ")}>
+          {(["24h", "7d"] as const).map(opt => {
+            const active = range === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRange(opt)}
+                className={`min-h-11 cursor-pointer rounded-[6px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
+                  active
+                    ? "bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                    : "text-[var(--q-muted)] hover:text-[var(--q-ink)]"
+                }`}
+              >
+                {opt === "24h" ? t("24 giờ") : t("7 ngày")}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {open && (
-        <ol className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
-          {DEMO_STEPS.map(step => {
-            const done = Boolean(progress[step.id]);
-            const isNext = upcoming?.id === step.id;
+      {/* 2. Row of 6 Status Tiles */}
+      <section aria-label={t("Trạng thái Gateway")} className="shrink-0">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {tiles.map(tile => {
+            const stale = tile.readAt > 0 && now - tile.readAt > tile.every * 2;
             return (
-              <li key={step.id} className="min-w-0">
+              <li key={tile.id} className="min-w-0">
                 <Link
-                  to={step.to}
-                  className={`flex h-full min-h-11 flex-col justify-between gap-2 rounded-[8px] border p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] ${
-                    done
-                      ? "border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)]"
-                      : isNext
-                        ? "border-[var(--ops-accent)] bg-[var(--ops-info-bg)]"
-                        : "border-[var(--ops-line)] bg-[var(--ops-soft)] hover:border-[var(--ops-line-strong)] hover:bg-[var(--ops-hover)]"
-                  }`}
+                  to={tile.to}
+                  data-alert={tile.alert ? "true" : undefined}
+                  aria-label={`${tile.label}: ${tile.value}, ${tile.sub}`}
+                  className="ops-status-tile"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-extrabold text-[var(--ops-ink)]">{step.title}</span>
-                      {done && <CheckCircle2 size={15} className="shrink-0 text-[var(--ops-ok)]" aria-hidden="true" />}
-                    </div>
-                    <p className="mt-1 text-xs leading-5 text-[var(--ops-muted)]">{step.body}</p>
-                  </div>
-                  <span className={`inline-flex items-center gap-1 font-mono text-xs font-bold ${done ? "text-[var(--ops-ok)]" : "text-[var(--ops-accent)]"}`}>
-                    {done ? t("Đã kiểm chứng") : t("Thử ngay")} <ArrowRight size={12} aria-hidden="true" />
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--q-muted)]">
+                    <span className="min-w-0 truncate">{tile.label}</span>
+                    {tile.alert && <span className="shrink-0 text-[var(--q-sig-ink)]" aria-hidden="true">▲</span>}
+                    {stale && (
+                      <span className="ml-auto shrink-0 rounded bg-[var(--q-sig-soft)] px-1 text-xs font-semibold text-[var(--q-sig-ink)]">
+                        {t("cũ")}
+                      </span>
+                    )}
                   </span>
+                  <span className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${tile.id === "keys" ? "font-mono" : ""} ${tile.alert ? "text-[var(--q-sig-ink)]" : "text-[var(--q-ink)]"}`}>
+                    {tile.value}
+                  </span>
+                  <span className="truncate text-xs text-[var(--q-muted)]">{tile.sub}</span>
                 </Link>
               </li>
             );
           })}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function LatestDecisions({ api }: SectionProps) {
-  const events = useQuery({
-    queryKey: key("edge-events", "recent"),
-    queryFn: () => api.edgeEvents({ limit: 150 }),
-    refetchInterval: 5000,
-    refetchIntervalInBackground: false,
-    staleTime: 3000,
-  });
-  const shown = (events.data?.items ?? [])
-    .filter(item => (item.decision !== "allow" || item.event_type !== "crypto_api_request") && !isLabService(item.reason))
-    .slice(0, 10);
-
-  return (
-    <Card
-      title={t("Luồng quyết định Gateway trực tiếp")}
-      action={
-        <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={events.isError ? "amber" : "green"}>
-            <span className="size-1.5 rounded-full bg-[var(--ops-ok)]" aria-hidden="true" />
-            {events.isError ? t("ngoại tuyến") : "live · 5s"}
-          </Badge>
-          <Link to="/crypto/telemetry" className="inline-flex min-h-11 items-center px-2 font-mono text-xs font-bold text-[var(--ops-accent)] hover:underline">
-            {t("Xem tất cả")} →
-          </Link>
-        </span>
-      }
-    >
-      {events.isPending ? (
-        <InlineSkeleton lines={4} label={t("Đang đọc nhật ký Gateway…")} />
-      ) : events.isError ? (
-        <p className="text-xs text-[var(--ops-muted)]">{errorText(events.error)}</p>
-      ) : !shown.length ? (
-        <p className="rounded-[7px] border border-dashed border-[var(--ops-line)] py-6 text-center text-xs text-[var(--ops-muted)]">
-          {t("Chưa có quyết định bất thường nào ngoài lưu lượng đọc của SOC. Hãy bấm một kịch bản ở Giả lập Tấn công & PEP để xem phản hồi trực tiếp.")}
-        </p>
-      ) : (
-        <ul className="divide-y divide-[var(--ops-line)]">
-          {shown.map(item => (
-            <li key={`${item.id}-${item.request_id}`} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5 text-xs transition-colors hover:bg-[var(--ops-hover)]/50">
-              <Badge tone={item.status === 429 ? "violet" : toneFor(item.decision)}>
-                {item.status === 429 ? "429" : item.decision}
-              </Badge>
-              <span className="min-w-0 flex-1 basis-44">
-                <Mono>{item.method ?? ""} {item.route ?? "—"}</Mono>
-                {item.decision === "deny"
-                  ? <div className="mt-1"><Reason code={item.reason} compact /></div>
-                  : <div className="mt-0.5 font-medium text-[var(--ops-muted)]">{item.event_type.replace(/_/g, " ")}</div>}
-              </span>
-              <span className="font-mono text-xs tabular-nums text-[var(--ops-muted)]">
-                <When value={item.event_time} />
-              </span>
-            </li>
-          ))}
         </ul>
-      )}
-    </Card>
-  );
-}
-
-function PrivilegedAuditFeed({ events, loading }: { events: SecurityEvent[]; loading: boolean }) {
-  const sensitive = events.filter(ev => PRIVILEGED_EVENT_RE.test(ev.event_type)).slice(0, 8);
-  return (
-    <Card
-      title={t("Theo dõi Thao tác Đặc quyền (Admin Trail)")}
-      action={
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Link to="/crypto/keys?tab=sessions" className="inline-flex min-h-11 items-center gap-1 rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-soft)] px-2.5 font-mono text-xs font-bold text-[var(--ops-ink)] hover:border-[var(--ops-line-strong)]">
-            <KeyRound size={12} aria-hidden="true" />{t("Phiên DPoP")}
-          </Link>
-          <Link to="/crypto/audit" className="inline-flex min-h-11 items-center px-2 font-mono text-xs font-bold text-[var(--ops-accent)] hover:underline">
-            {t("Chuỗi Audit")} →
-          </Link>
-        </div>
-      }
-    >
-      {loading ? <InlineSkeleton lines={4} label={t("Đang tải nhật ký đặc quyền…")} /> : !sensitive.length ? (
-        <p className="rounded-[7px] border border-dashed border-[var(--ops-line)] py-6 text-center text-xs text-[var(--ops-muted)]">
-          {t("Chưa ghi nhận thao tác thay đổi đặc quyền hoặc khóa ký nào gần đây trong chuỗi kiểm toán.")}
-        </p>
-      ) : (
-        <ul className="divide-y divide-[var(--ops-line)]">
-          {sensitive.map(ev => {
-            const meta = (ev.metadata ?? {}) as Record<string, unknown>;
-            const reason = typeof meta.reason === "string" ? meta.reason : ev.reason;
-            return (
-              <li key={ev.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-xs">
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={ev.event_type.includes("revoke") || ev.event_type.includes("delete") || ev.event_type.includes("retire") ? "red" : "violet"}>
-                      {ev.event_type}
-                    </Badge>
-                    <Mono>#{ev.id}</Mono>
-                    {ev.request_id && (
-                      <Link to={`/crypto/telemetry?request=${encodeURIComponent(ev.request_id)}`} className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--ops-accent)] hover:underline">
-                        req:{short(ev.request_id, 10)}
-                      </Link>
-                    )}
-                  </div>
-                  {reason && <p className="truncate text-[var(--ops-muted)]">{reason}</p>}
-                </div>
-                <span className="font-mono text-xs text-[var(--ops-muted)]"><When value={ev.event_time} /></span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
-/** CryptoTrust SOC Overview: Threat Posture -> 4 KPIs -> Interactive 6-Stage PEP -> 6-Step Guided Showcase -> Hacker Radar -> Live Decisions & Admin Trail. */
-export default function OverviewSection({ api }: SectionProps) {
-  const client = useQueryClient();
-  const overview = useQuery({ queryKey: key("overview"), queryFn: () => api.overview() });
-  const openList = useQuery({ queryKey: key("detections", "open"), queryFn: () => api.detections("open") });
-  const guard = useQuery({ queryKey: key("guard"), queryFn: () => api.guard() });
-  const me = useQuery({ queryKey: key("me"), queryFn: () => api.me() });
-  const audit = useQuery({ queryKey: key("audit"), queryFn: () => api.audit() });
-  const activity = useQuery({
-    queryKey: key("telemetry", "chart", "7d"),
-    queryFn: () => {
-      const to = new Date();
-      return api.telemetry(new Date(to.getTime() - 7 * 86_400_000).toISOString(), to.toISOString());
-    },
-  });
-  const sweep = useSweep(api);
-
-  const sweepNow = useMutation({
-    mutationFn: () => api.sweepDetections(),
-    onSuccess: result => {
-      client.setQueryData(key("sweep"), result);
-      refreshAfterSweep(client, result);
-    },
-  });
-  const ack = useMutation({
-    mutationFn: (id: number) => api.ackDetection(id),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: key("detections") });
-      void client.invalidateQueries({ queryKey: key("overview") });
-    },
-  });
-  const block = useMutation({
-    mutationFn: (item: Detection) => api.block(evidenceOf(item).guard_key!, 900, `soc-block ${item.rule_id} #${item.id}`.slice(0, 80)),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: key("guard") }); },
-  });
-
-  if (overview.isPending) return <Loading />;
-  if (overview.error) return <QueryError error={overview.error} retry={() => void overview.refetch()} />;
-
-  const data = overview.data;
-  const openItems = (openList.data?.items ?? []).filter(item => item.status === "open");
-  const blockedKeys = new Set((guard.data?.items ?? []).map(item => item.key));
-  const blockedCount = guard.data?.items.length ?? 0;
-  const openCount = data.detections?.open ?? data.open_detections;
-  const criticalCount = data.detections?.critical_open ?? 0;
-  const failedBatches = data.audit?.failed_batches ?? 0;
-  const allowPct = data.events_last_24h > 0 ? (data.allow_last_24h / data.events_last_24h) * 100 : 100;
-  const denyPct = data.events_last_24h > 0 ? (data.deny_last_24h / data.events_last_24h) * 100 : 0;
-  const lastSweep = sweepNow.data ?? sweep.data;
-
-  const postureState: "secure" | "warn" | "alert" =
-    criticalCount > 0 || failedBatches > 0 ? "alert"
-    : openCount > 0 || blockedCount > 0 || data.attestation !== "enforced" ? "warn"
-    : "secure";
-
-  return (
-    <div className="space-y-4">
-      {/* 1. Live Threat Posture Strip */}
-      <section aria-label={t("Trạng thái an ninh trực tiếp")} className="ops-posture" data-state={postureState}>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className={`grid size-10 shrink-0 place-items-center rounded-[7px] border ${
-            postureState === "alert"
-              ? "border-[var(--ops-danger)] bg-[var(--ops-danger-bg)] text-[var(--ops-danger)]"
-              : postureState === "warn"
-                ? "border-[var(--ops-warn)] bg-[var(--ops-warn-bg)] text-[var(--ops-warn)]"
-                : "border-[var(--ops-ok)] bg-[var(--ops-ok-bg)] text-[var(--ops-ok)]"
-          }`} aria-hidden="true">
-            {postureState === "alert" ? <ShieldAlert size={20} /> : postureState === "warn" ? <AlertTriangle size={20} /> : <CircleCheck size={20} />}
-          </span>
-          <div className="min-w-0">
-            <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-              {postureState === "alert"
-                ? t("MỨC CẢNH BÁO CAO · PHÁT HIỆN XÂM NHẬP / LẠM QUYỀN")
-                : postureState === "warn"
-                  ? t("CẦN RÀ SOÁT · CÓ CẢNH BÁO HOẶC NGUỒN BỊ CHẶN")
-                  : t("HỆ THỐNG AN TOÀN · ZERO-TRUST VERIFIED")}
-            </p>
-            <p className="mt-0.5 text-sm font-bold text-[var(--ops-ink)]">
-              {openCount > 0
-                ? t("{0} cảnh báo đang mở ({1} nghiêm trọng) · {2} nguồn đang bị khóa ở Edge Guard.", openCount, criticalCount, blockedCount)
-                : t("0 cảnh báo xâm nhập đang mở · chuỗi Audit toàn vẹn · DB Attestation: {0}.", data.attestation ?? "off")}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" disabled={sweepNow.isPending} onClick={() => sweepNow.mutate()}>
-            <ScanSearch size={14} className={sweepNow.isPending ? "animate-pulse" : ""} aria-hidden="true" />
-            {sweepNow.isPending ? t("Đang quét…") : t("Quét H1–H13 ngay")}
-          </Button>
-          <Link to="/crypto/requests?preset=proof.replay" className="ops-icon-button !text-xs">
-            <Zap size={14} aria-hidden="true" className="text-[var(--ops-accent)]" />
-            <span>{t("Thử tấn công 6 tầng PEP")}</span>
-          </Link>
-        </div>
       </section>
 
-      {/* 2. Four Sharp Tactical KPI Cards */}
-      <section aria-label={t("Chỉ số vận hành CryptoTrust")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="ops-kpi" data-rail="cyan">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-              <Zap size={13} className="text-[var(--ops-accent)]" aria-hidden="true" />
-              {t("Quyết định 24h")}
-            </span>
-            <span className="font-mono text-xs text-[var(--ops-muted)]">{t("{0} tổng", number(data.security_events, 0))}</span>
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums">{number(data.events_last_24h, 0)}</p>
-          <div className="mt-2.5 space-y-1">
-            <div className="relative h-2 w-full overflow-hidden rounded-[3px] border border-[var(--ops-line)] bg-[var(--ops-soft)]">
-              <div className="absolute inset-0 origin-left bg-[var(--ops-ok)]" style={{ transform: `scaleX(${Math.max(0, Math.min(1, allowPct / 100))})` }} />
-              <div className="absolute inset-0 origin-right bg-[var(--ops-danger)]" style={{ transform: `scaleX(${Math.max(0, Math.min(1, denyPct / 100))})` }} />
+      {/* 3. Main 2-Column Command Body (Desktop: 1.48fr left / 1fr right; Phone: Cần xử lý first) */}
+      <div className="ops-cmd-body">
+        {/* Left Column: Anomaly Chart + Recent Decisions */}
+        <div className="ops-cmd-col max-lg:order-2">
+          {/* Block A: Dominant 24h Anomaly Chart + "Điều gì đã thay đổi" */}
+          <section aria-label={t("Biến động 24 giờ so với nền 7 ngày")} className="ops-cmd-pane flex-[1.65]">
+            <div className="ops-cmd-pane-head">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                <h2 className="text-sm font-semibold text-[var(--q-ink)]">
+                  {range === "24h" ? t("Biến động 24 giờ so với nền 7 ngày") : t("Lưu lượng 7 ngày gần nhất")}
+                </h2>
+                <span className="text-xs tabular-nums text-[var(--q-muted)]">
+                  {t("Tổng {0} · Từ chối {1}", number(total24h, 0), number(deny24h, 0))}
+                </span>
+              </div>
+              <Link
+                to="/crypto/telemetry"
+                className="inline-flex min-h-11 items-center gap-1 rounded-[6px] px-2 text-xs font-semibold text-[var(--q-muted)] transition-colors hover:bg-[var(--q-hover)] hover:text-[var(--q-ink)]"
+              >
+                <span>{t("Lưu lượng")}</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
             </div>
-            <div className="flex justify-between font-mono text-xs tabular-nums">
-              <span className="font-bold text-[var(--ops-ok)]">{data.allow_last_24h} allow</span>
-              <span className="font-bold text-[var(--ops-danger)]">{data.deny_last_24h} deny</span>
+
+            <div className="flex min-h-0 flex-1 flex-col justify-between px-3.5 py-2.5">
+              {edgeTelemetry.isPending && !edgeEvents.data ? (
+                <InlineSkeleton lines={4} label={t("Đang tải biểu đồ lưu lượng…")} />
+              ) : (
+                <HourlyAnomalyChart analysis={analysis} range={range} />
+              )}
+
+              {/* "Điều gì đã thay đổi" (max 3 plain-language notes) */}
+              <div className="mt-2 shrink-0 border-t border-[var(--q-line)] pt-2">
+                <p className="text-xs font-semibold text-[var(--q-muted)]">{t("Điều gì đã thay đổi")}</p>
+                {changeNotes.length > 0 ? (
+                  <ul className="mt-1 space-y-0.5 text-xs">
+                    {changeNotes.map(note => (
+                      <li key={`${note.hour}-${note.kind}`} className="flex items-baseline gap-1.5 text-[var(--q-sig-ink)]">
+                        <span className="shrink-0 font-mono font-semibold" aria-hidden="true">▲</span>
+                        <span className="min-w-0 truncate font-medium">{note.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-0.5 text-xs text-[var(--q-muted)]">
+                    {analysis.baselineStatus === "ready"
+                      ? t("✓ Lưu lượng 24 giờ nằm trong dải nền 7 ngày.")
+                      : t("Đang tích lũy dữ liệu nền ({0}/3 ngày).", analysis.baselineDays)}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
+
+          {/* Block B: Recent Decisions Stream */}
+          <section aria-label={t("Quyết định mới nhất")} className="ops-cmd-pane flex-[0.95]">
+            <div className="ops-cmd-pane-head">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[var(--q-ink)]">{t("Quyết định mới nhất")}</h2>
+                <span className="text-xs text-[var(--q-muted)]">
+                  {paused ? t("tạm dừng") : t("cập nhật 5 giây")}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-pressed={paused}
+                onClick={() => setPaused(p => !p)}
+                className="ops-icon-button !px-2.5 !text-xs"
+              >
+                {paused ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
+                <span>{paused ? t("Tiếp tục") : t("Dừng")}</span>
+              </button>
+            </div>
+
+            <div className="ops-cmd-pane-scroll">
+              {edgeEvents.isPending ? (
+                <div className="p-3">
+                  <InlineSkeleton lines={3} label={t("Đang tải quyết định mới nhất…")} />
+                </div>
+              ) : !recentRows.length ? (
+                <p className="p-4 text-xs text-[var(--q-muted)]">{t("Chưa có quyết định nào được ghi nhận.")}</p>
+              ) : (
+                <ul className="divide-y divide-[var(--q-line)]">
+                  {recentRows.map(ev => {
+                    const correlated =
+                      ev.decision === "deny" &&
+                      Boolean(
+                        (ev.request_id && openDetectionRequestIds.has(ev.request_id)) ||
+                          (ev.ip_hash && blockedHashes.has(ev.ip_hash)),
+                      );
+                    const explained = explain(ev.reason);
+                    const reasonLabel = ev.decision === "deny" ? (explained?.text ?? ev.reason ?? "—") : "—";
+                    return (
+                      <li
+                        key={`${ev.id}-${ev.request_id ?? ev.event_time}`}
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-[var(--q-hover)]/60"
+                      >
+                        <Badge tone={correlated ? "alert" : "quiet"} mark={correlated ? "▲" : undefined}>
+                          {decisionText(ev.decision, ev.status)}
+                        </Badge>
+                        <span className="min-w-0 flex-1 truncate">
+                          <Mono>{ev.method ?? "GET"} {ev.route ?? "—"}</Mono>
+                          {ev.decision === "deny" && (
+                            <span className="ml-2 text-[var(--q-muted)]">{reasonLabel}</span>
+                          )}
+                        </span>
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--q-muted)]">
+                          {formatClock(ev.event_time)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
         </div>
 
-        <div className="ops-kpi" data-rail={criticalCount > 0 ? "danger" : openCount > 0 ? "warn" : "ok"}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-              <ShieldAlert size={13} className={openCount > 0 ? "text-[var(--ops-danger)]" : "text-[var(--ops-ok)]"} aria-hidden="true" />
-              {t("Hacker & Lạm quyền")}
-            </span>
-            <Badge tone={criticalCount > 0 ? "red" : openCount > 0 ? "amber" : "green"}>{criticalCount} critical</Badge>
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums">{openCount}</p>
-          <p className="mt-2 flex items-center justify-between font-mono text-xs text-[var(--ops-muted)]">
-            <span>{t("Đang chặn ở Guard")}</span>
-            <b className="text-[var(--ops-ink)]">{blockedCount}</b>
-          </p>
-        </div>
-
-        <div className="ops-kpi" data-rail={failedBatches > 0 ? "danger" : "violet"}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-              <Lock size={13} className="text-[var(--ops-violet)]" aria-hidden="true" />
-              {t("Chuỗi Audit & Merkle")}
-            </span>
-            <Badge tone={failedBatches > 0 ? "red" : data.audit?.batches ? "green" : "slate"}>
-              {failedBatches > 0 ? "tampered" : data.audit?.batches ? "sealed" : "unsealed"}
+        {/* Right Column: Actionable "Cần xử lý" Queue */}
+        <section aria-label={t("Cần xử lý")} className="ops-cmd-pane max-lg:order-1">
+          <div className="ops-cmd-pane-head">
+            <h2 className="text-sm font-semibold text-[var(--q-ink)]">{t("Cần xử lý")}</h2>
+            <Badge tone={criticalCount > 0 ? "critical" : attentionCount > 0 ? "alert" : "quiet"}>
+              {queue.length ? t("{0} mục", queue.length) : t("0 mục")}
             </Badge>
           </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums">{data.audit?.batches ?? 0}</p>
-          <p className="mt-2 flex items-center justify-between font-mono text-xs text-[var(--ops-muted)]">
-            <span>{data.audit?.last_sealed_at ? <When value={data.audit.last_sealed_at} /> : t("chưa niêm phong")}</span>
-            <b className="text-[var(--ops-ink)]">{t("{0} chờ", data.audit?.pending_events ?? 0)}</b>
-          </p>
-        </div>
 
-        <div className="ops-kpi" data-rail={data.attestation === "enforced" ? "ok" : "warn"}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-              <UserCheck size={13} className="text-[var(--ops-accent)]" aria-hidden="true" />
-              {t("Phiên DPoP & DB HMAC")}
-            </span>
-            <Badge tone={data.attestation === "enforced" ? "green" : "amber"}>{data.attestation ?? "off"}</Badge>
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums">{data.sessions.active}</p>
-          <p className="mt-2 flex items-center justify-between font-mono text-xs text-[var(--ops-muted)]">
-            <span>{t("Phiên admin hoạt động")}</span>
-            <b className="text-[var(--ops-ink)]">{t("{0} tổng", data.sessions.total)}</b>
-          </p>
-        </div>
-      </section>
-
-      {/* 3. Interactive 6-Stage PEP Pipeline Blueprint */}
-      <PepPipelineSchematic interactiveLinks />
-
-      {/* 4. 6-Step Guided Live Cryptographic Showcase Bar */}
-      <GuidedShowcaseStrip />
-
-      {/* 5. Hacker & Privilege Abuse Radar (Core SOC Watchboard) */}
-      <Card
-        title={t("Radar Giám sát Hacker & Lạm quyền (H1–H13)")}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            {lastSweep && (
-              <span className="font-mono text-xs text-[var(--ops-muted)]">
-                {t("Quét lúc")} <When value={lastSweep.swept_at} /> · {lastSweep.scanned.edge_events} edge
-              </span>
+          <div className="ops-cmd-pane-scroll">
+            {overview.isPending ? (
+              <div className="p-3">
+                <InlineSkeleton lines={4} label={t("Đang kiểm tra hàng đợi cần xử lý…")} />
+              </div>
+            ) : !queue.length ? (
+              <div className="p-4 text-xs leading-5 text-[var(--q-muted)]">
+                <p className="font-semibold text-[var(--q-ink)]">✓ {t("Không có mục nào cần xử lý lúc này.")}</p>
+                <p className="mt-1">
+                  {t("Các cảnh báo mở, lô Merkle quá hạn, khóa ký tạm và yêu cầu duyệt hai người sẽ hiện tại đây theo mức độ ưu tiên.")}
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-[var(--q-line)]">
+                {queue.map(item => {
+                  const isRed = item.tone === "critical" || item.tone === "attention";
+                  return (
+                    <li
+                      key={item.id}
+                      className={`flex items-start justify-between gap-2.5 px-3 py-2.5 ${
+                        item.tone === "critical" ? "border-l-[3px] border-l-[var(--q-sig)] bg-[color-mix(in_srgb,var(--q-sig-soft)_45%,var(--q-panel))]" : ""
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className={`flex items-baseline gap-1.5 text-xs font-semibold ${isRed ? "text-[var(--q-sig-ink)]" : "text-[var(--q-ink)]"}`}>
+                          <span className="shrink-0 font-mono" aria-hidden="true">{ATTENTION_MARK[item.tone]}</span>
+                          <span className="min-w-0">{item.title}</span>
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--q-muted)]">{item.detail}</p>
+                      </div>
+                      <Link
+                        to={item.action.to}
+                        className="ops-icon-button shrink-0 !px-2.5 !text-xs"
+                      >
+                        {item.action.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-            <Link to="/crypto/detections" className="inline-flex min-h-11 items-center gap-1 px-2 font-mono text-xs font-bold text-[var(--ops-accent)] hover:underline">
-              {t("Hàng đợi đầy đủ")} <ArrowRight size={13} aria-hidden="true" />
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between border-t border-[var(--q-line)] bg-[var(--q-soft)] px-3 py-1">
+            <span className="text-xs text-[var(--q-muted)]">{t("Duyệt hai người & soát thao tác")}</span>
+            <Link
+              to="/crypto/review"
+              className="inline-flex min-h-11 items-center gap-1 rounded-[6px] px-2 text-xs font-semibold text-[var(--q-ink)] transition-colors hover:bg-[var(--q-hover)]"
+            >
+              <span>{t("Mở Kiểm duyệt")}</span>
+              <ArrowRight size={13} aria-hidden="true" />
             </Link>
           </div>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {THREAT_LANES.map(lane => {
-            const laneHits = openItems.filter(item => lane.rules.includes(item.rule_id));
-            return (
-              <Link
-                key={lane.id}
-                to={`/crypto/detections?lane=${lane.id}`}
-                className="ops-lane flex min-w-0 flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)]"
-                data-tone={laneHits.length > 0 ? lane.tone : "ok"}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-                      {lane.rules.join(" · ")}
-                    </span>
-                    <Badge tone={laneHits.length > 0 ? (lane.tone === "danger" ? "red" : lane.tone === "warn" ? "amber" : lane.tone === "violet" ? "violet" : "blue") : "green"}>
-                      {laneHits.length > 0 ? t("{0} cảnh báo", laneHits.length) : t("An toàn")}
-                    </Badge>
-                  </div>
-                  <p className="mt-1.5 text-sm font-extrabold text-[var(--ops-ink)]">{lane.label}</p>
-                  <p className="mt-1 text-xs leading-5 text-[var(--ops-muted)]">{lane.summary}</p>
-                </div>
-                <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-[var(--ops-accent)]">
-                  {t("Kiểm tra chi tiết")} <ArrowRight size={12} aria-hidden="true" />
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Immediate 1-Click Rogue Actor Response Queue */}
-        <div className="mt-4 border-t border-[var(--ops-line)] pt-4">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-              {t("Sự cố xâm nhập / lạm quyền đang mở ({0})", openItems.length)}
-            </h3>
-            {(ack.error || block.error || sweepNow.error) && (
-              <p role="alert" className="text-xs font-bold text-[var(--ops-danger)]">
-                {errorText(ack.error ?? block.error ?? sweepNow.error)}
-              </p>
-            )}
-          </div>
-          {openList.isPending ? (
-            <InlineSkeleton lines={3} label={t("Đang tải cảnh báo đang mở…")} />
-          ) : openItems.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-[8px] border border-[color-mix(in_srgb,var(--ops-ok)_40%,transparent)] bg-[var(--ops-ok-bg)] p-3 text-xs font-semibold text-[var(--ops-ok)]">
-              <ShieldCheck size={18} className="shrink-0" aria-hidden="true" />
-              <span>{t("Không phát hiện hành vi hacker hoặc lạm quyền nào đang mở. Bộ quy tắc H1–H13 vẫn đang quét tự động mỗi phút.")}</span>
-            </div>
-          ) : (
-            <ul className="grid gap-2.5">
-              {openItems.slice(0, 6).map(item => {
-                const ev = evidenceOf(item);
-                const isBlocked = Boolean(ev.guard_key && blockedKeys.has(ev.guard_key));
-                const isOwn = Boolean(me.data?.guard_key && ev.guard_key === me.data.guard_key);
-                return (
-                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
-                    <div className="min-w-0 flex-1 basis-56 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={severityTone(item.severity)}>{item.severity}</Badge>
-                        <Mono>{item.rule_id}</Mono>
-                        <b className="text-sm text-[var(--ops-ink)]">{item.title}</b>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[var(--ops-muted)]">
-                        {ev.group && <span>{t("Nguồn:")} {short(ev.group, 28)}</span>}
-                        {ev.count !== undefined && <span>{ev.count}×</span>}
-                        <span><When value={ev.last_seen ?? item.created_at} /></span>
-                        {ev.request_ids?.[0] && (
-                          <Link to={`/crypto/telemetry?request=${encodeURIComponent(ev.request_ids[0])}`} className="inline-flex min-h-11 items-center font-bold text-[var(--ops-accent)] hover:underline">
-                            {t("Truy vết")} {short(ev.request_ids[0], 10)} →
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {ev.guard_key && !isOwn && (
-                        <Button variant="danger" disabled={block.isPending || isBlocked} onClick={() => block.mutate(item)}>
-                          <Ban size={13} aria-hidden="true" />{isBlocked ? t("Đã chặn") : t("Chặn nguồn")}
-                        </Button>
-                      )}
-                      <Button variant="secondary" disabled={ack.isPending} onClick={() => ack.mutate(item.id)}>
-                        <Check size={13} aria-hidden="true" />{t("Xác nhận")}
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </Card>
-
-      {/* 6. Live Gateway Decisions + Privileged Admin Activity Trail */}
-      <div className="grid items-start gap-4 xl:grid-cols-[1.15fr_.85fr]">
-        <LatestDecisions api={api} />
-        <PrivilegedAuditFeed events={audit.data?.events ?? []} loading={audit.isPending} />
-      </div>
-
-      {/* 7. 7-Day Telemetry Series + Hash-Chain Integrity Verifier */}
-      <div className="grid items-start gap-4 xl:grid-cols-[1.25fr_.75fr]">
-        <Card
-          title={t("Biểu đồ sự kiện bảo mật · 7 ngày")}
-          action={
-            <Badge tone={activity.data ? "green" : activity.error ? "amber" : "slate"}>
-              {activity.data ? t("{0} sự kiện", activity.data.summary.total) : activity.error ? t("tạm mất kết nối") : t("đang tải")}
-            </Badge>
-          }
-        >
-          {activity.isPending ? (
-            <InlineSkeleton lines={4} label={t("Đang tải chuỗi sự kiện 7 ngày…")} />
-          ) : activity.error ? (
-            <p role="status" className="py-6 text-xs text-[var(--ops-muted)]">{errorText(activity.error)}</p>
-          ) : (
-            <ActivityChart items={activity.data.by_day} />
-          )}
-        </Card>
-        <div className="space-y-4">
-          <ChainPanel chain={data.chain} api={api} />
-          <Card title={t("Phản ứng & Kiểm chứng nhanh")}>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <Link to="/crypto/detections?tab=guard" className="ops-icon-button justify-start"><Ban size={14} aria-hidden="true" className="text-[var(--ops-danger)]" />{t("Nguồn bị chặn")}</Link>
-              <Link to="/crypto/keys" className="ops-icon-button justify-start"><KeyRound size={14} aria-hidden="true" className="text-[var(--ops-warn)]" />{t("Xoay / Thu khóa")}</Link>
-              <Link to="/crypto/keys?tab=sessions" className="ops-icon-button justify-start"><ShieldCheck size={14} aria-hidden="true" className="text-[var(--ops-ok)]" />{t("Phiên DPoP & HMAC")}</Link>
-              <Link to="/crypto/audit" className="ops-icon-button justify-start"><RefreshCw size={14} aria-hidden="true" className="text-[var(--ops-accent)]" />{t("Niêm phong Merkle")}</Link>
-            </div>
-          </Card>
-        </div>
+        </section>
       </div>
     </div>
   );

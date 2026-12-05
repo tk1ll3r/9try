@@ -38,9 +38,9 @@ function markSteps(result: VariantResult) {
 }
 
 function Verdict({ result }: { result: VariantResult }) {
-  if (!result.ok) return <Badge tone="red">{t("kết quả bất thường")}</Badge>;
-  if (result.variant.weakness) return <Badge tone="amber">{t("cho qua — điểm yếu của cấu hình này")}</Badge>;
-  return <Badge tone="green">{result.exchange.status === 200 ? t("cho phép đúng như kỳ vọng") : t("chặn đúng như kỳ vọng")}</Badge>;
+  if (!result.ok) return <Badge tone="critical">{t("kết quả bất thường")}</Badge>;
+  if (result.variant.weakness) return <Badge tone="alert">{t("cho qua — điểm yếu của cấu hình này")}</Badge>;
+  return <Badge tone="quiet">{result.exchange.status === 200 ? t("cho phép đúng như kỳ vọng") : t("chặn đúng như kỳ vọng")}</Badge>;
 }
 
 function TargetForm({ target, fixed, onChange }: { target: SandboxTarget; fixed: Partial<SandboxTarget>; onChange: (target: SandboxTarget) => void }) {
@@ -197,7 +197,7 @@ function Result({ result, api }: { result: VariantResult; api: SectionProps["api
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Verdict result={result} />
-        <Badge tone={exchange.status === 200 ? "green" : exchange.status === 429 ? "violet" : "red"}>{outcomeOf(exchange)}</Badge>
+        <Badge tone={exchange.status === 200 ? "quiet" : exchange.status === 429 ? "alert" : "ink"}>{outcomeOf(exchange)}</Badge>
         <span className="font-mono text-xs text-[var(--ops-muted)]">
           {number(exchange.ms, 1)} ms{refusedAt(exchange) ? ` · ${t("chặn tại tầng {0}", refusedAt(exchange)!)}` : ""}
         </span>
@@ -389,7 +389,7 @@ export default function RequestStudioSection({ api }: SectionProps) {
                 <b>{variant.label}:</b> <span className="text-[var(--ops-muted)]">{variant.does}</span>
               </span>
               <span className="flex items-center gap-1.5 font-mono">
-                <Badge tone="blue">{formatControlId(variant.requirement)}</Badge>
+                <Badge tone="ink">{formatControlId(variant.requirement)}</Badge>
                 <Mono>{expectedOf(variant)}</Mono>
               </span>
             </div>
@@ -427,7 +427,7 @@ export default function RequestStudioSection({ api }: SectionProps) {
                 title={t("Kết quả toàn bộ 24 kịch bản bảo mật")}
                 subtitle={t("Tự động gửi lần lượt 24 biến thể hợp lệ và tấn công, đối chiếu kết quả thực tế với kỳ vọng.")}
                 icon={<SectionGlyph id="experiments" size={20} />}
-                badge={suite.data && <Badge tone={passed === suite.data.results.length ? "green" : "red"}>{t("{0}/{1} đúng kỳ vọng", passed, suite.data.results.length)}</Badge>}
+                badge={suite.data && <Badge tone={passed === suite.data.results.length ? "quiet" : "alert"}>{t("{0}/{1} đúng kỳ vọng", passed, suite.data.results.length)}</Badge>}
                 defaultOpen={true}
               >
                 {suite.error ? (
@@ -448,7 +448,7 @@ export default function RequestStudioSection({ api }: SectionProps) {
                           <Cell><Mono>{outcomeOf(item.exchange)}</Mono></Cell>
                           <Cell>{refusedAt(item.exchange) ?? "—"}</Cell>
                           <Cell>{number(item.exchange.ms, 1)}</Cell>
-                          <Cell><Badge tone={item.ok ? (item.variant.weakness ? "amber" : "green") : "red"}>{item.ok ? (item.variant.weakness ? t("đã chứng minh điểm yếu") : t("đạt")) : t("lệch")}</Badge></Cell>
+                          <Cell><Badge tone={item.ok ? (item.variant.weakness ? "ink" : "quiet") : "alert"}>{item.ok ? (item.variant.weakness ? t("đã chứng minh điểm yếu") : t("đạt")) : t("lệch")}</Badge></Cell>
                         </Row>
                       ))}
                     </Table>

@@ -1,26 +1,14 @@
-// Charts and tables of the CryptoTrust SOC console, drawn as plain SVG and HTML in the Tactical Slate Sharp aesthetic.
+// Charts and tables of the CryptoTrust SOC console in the Quiet Signal aesthetic (monochrome + red for anomalies).
 import { useState } from "react";
+import { t } from "../../../kernel/i18n";
 import { Card } from "../../../kernel/ui/Card";
+import type { HourlyAnalysis } from "../application/anomaly";
 import { Badge, Cell, Metric, Mono, Row, Table, number, percent, time, toneFor } from "./ui";
 import type { SecurityEvent, SiemDatasetRun } from "../domain/CryptoGateway";
-
-// High-contrast tactical palette tokens (readable on both Light Cool-Steel and Dark Obsidian Slate)
-export const VIBRANT = {
-  lime: "#10b981",
-  limeDeep: "#047857",
-  rose: "#f43f5e",
-  roseDeep: "#be123c",
-  cyan: "#0ea5e9",
-  violet: "#8b5cf6",
-  amber: "#f59e0b",
-  orange: "#f97316",
-} as const;
 
 export function BarList({ items, label }: { items: { label: string; value: number }[]; label: string }) {
   const max = Math.max(1, ...items.map(item => item.value));
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
-  const barColors = [VIBRANT.cyan, VIBRANT.lime, VIBRANT.violet, VIBRANT.rose, VIBRANT.amber];
 
   return (
     <div
@@ -29,15 +17,15 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
       className="space-y-2.5"
     >
       <div className="flex items-center justify-between text-xs">
-        <p className="font-mono font-bold uppercase tracking-wider text-[var(--muted)]">{label}</p>
-        <span className="font-mono text-xs tabular-nums text-[var(--muted)]">{items.length} routes</span>
+        <p className="font-mono font-semibold uppercase tracking-wider text-[var(--q-muted)]">{label}</p>
+        <span className="font-mono text-xs tabular-nums text-[var(--q-muted)]">{items.length} routes</span>
       </div>
 
       {items.length ? (
         <div className="space-y-1.5">
           {items.map((item, index) => {
             const pct = Math.max(2, (item.value / max) * 100);
-            const color = barColors[index % barColors.length];
+            const color = index === 0 ? "var(--q-ink)" : "var(--q-series)";
             const isHovered = hoveredIdx === index;
 
             return (
@@ -46,15 +34,15 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
                 onMouseEnter={() => setHoveredIdx(index)}
                 onMouseLeave={() => setHoveredIdx(null)}
                 className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-[6px] border px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)_auto] sm:gap-3 ${
-                  isHovered ? "border-[var(--ops-line-strong)] bg-[var(--soft)]" : "border-transparent hover:bg-[var(--soft)]/60"
+                  isHovered ? "border-[var(--q-line-strong)] bg-[var(--q-soft)]" : "border-transparent hover:bg-[var(--q-soft)]"
                 }`}
                 title={`${item.label}: ${number(item.value, 0)} (${Math.round((item.value / max) * 100)}%)`}
               >
-                <span className="min-w-0 truncate font-mono font-medium text-[var(--muted)] group-hover:text-[var(--ink)]" title={item.label}>
+                <span className="min-w-0 truncate font-mono font-medium text-[var(--q-muted)] group-hover:text-[var(--q-ink)]" title={item.label}>
                   {item.label}
                 </span>
 
-                <div className="relative h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)] max-sm:order-3 max-sm:col-span-2">
+                <div className="relative h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--q-line)] bg-[var(--q-soft)] max-sm:order-3 max-sm:col-span-2">
                   <div
                     className="h-full w-full origin-left rounded-[2px] transition-transform duration-300 motion-reduce:transition-none"
                     style={{
@@ -66,11 +54,11 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
 
                 <div className="flex shrink-0 items-center justify-end gap-2 max-sm:order-2">
                   {isHovered && (
-                    <span className="rounded-[4px] border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--muted)]">
+                    <span className="rounded-[4px] border border-[var(--q-line)] bg-[var(--q-panel)] px-1 py-0.5 font-mono text-xs font-semibold tabular-nums text-[var(--q-muted)]">
                       {Math.round((item.value / max) * 100)}%
                     </span>
                   )}
-                  <b className="w-10 text-right font-mono text-xs font-bold tabular-nums text-[var(--ink)]">
+                  <b className="w-10 text-right font-mono text-xs font-semibold tabular-nums text-[var(--q-ink)]">
                     {number(item.value, 0)}
                   </b>
                 </div>
@@ -79,7 +67,7 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
           })}
         </div>
       ) : (
-        <p className="rounded-[8px] border border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted)]">No rows.</p>
+        <p className="rounded-[8px] border border-dashed border-[var(--q-line)] py-6 text-center text-xs text-[var(--q-muted)]">No rows.</p>
       )}
     </div>
   );
@@ -181,7 +169,7 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
                     width={barWidth}
                     height={Math.max(2, allowHeight)}
                     rx="2"
-                    fill={VIBRANT.lime}
+                    fill="var(--q-series)"
                   >
                     <title>{`${item.day}: ${item.allow} allowed`}</title>
                   </rect>
@@ -194,7 +182,7 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
                     width={barWidth}
                     height={Math.max(2, denyHeight)}
                     rx="2"
-                    fill={VIBRANT.rose}
+                    fill="var(--q-sig)"
                   >
                     <title>{`${item.day}: ${item.deny} denied`}</title>
                   </rect>
@@ -236,13 +224,8 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
   );
 }
 
-function classColor(label: string): { bg: string; border: string; hex: string } {
-  const l = label.toLowerCase();
-  if (l.includes("benign")) return { bg: "bg-lime-500", border: "border-lime-400", hex: VIBRANT.lime };
-  if (l.includes("dos") || l.includes("flood") || l.includes("burst")) return { bg: "bg-rose-500", border: "border-rose-400", hex: VIBRANT.rose };
-  if (l.includes("inject") || l.includes("sql") || l.includes("xss")) return { bg: "bg-amber-500", border: "border-amber-400", hex: VIBRANT.amber };
-  if (l.includes("priv") || l.includes("replay") || l.includes("admin")) return { bg: "bg-violet-500", border: "border-violet-400", hex: VIBRANT.violet };
-  return { bg: "bg-sky-500", border: "border-sky-400", hex: VIBRANT.cyan };
+function classBarColor(label: string): string {
+  return label.toLowerCase().includes("benign") ? "var(--q-series)" : "var(--q-sig)";
 }
 
 export function ClassMix({ counts }: { counts: Record<string, number> }) {
@@ -259,43 +242,43 @@ export function ClassMix({ counts }: { counts: Record<string, number> }) {
     >
       {rows.length ? (
         rows.map(([label, count]) => {
-          const col = classColor(label);
+          const barColor = classBarColor(label);
           const pctOfMax = Math.max(2, (count / max) * 100);
           const pctOfTotal = total > 0 ? (count / total) * 100 : 0;
           const isHovered = hoveredLabel === label;
 
-            return (
+          return (
             <div
               key={label}
               onMouseEnter={() => setHoveredLabel(label)}
               onMouseLeave={() => setHoveredLabel(null)}
               className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-[6px] border px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(8.5rem,1.2fr)_minmax(0,2fr)_auto] sm:gap-3 ${
-                isHovered ? "border-[var(--ops-line-strong)] bg-[var(--soft)]" : "border-transparent hover:bg-[var(--soft)]/60"
+                isHovered ? "border-[var(--q-line-strong)] bg-[var(--q-soft)]" : "border-transparent hover:bg-[var(--q-soft)]"
               }`}
               title={`${label}: ${number(count, 0)} events (${pctOfTotal.toFixed(1)}% of total)`}
             >
               <div className="flex min-w-0 items-center gap-1.5 truncate">
-                <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: col.hex }} aria-hidden />
-                <span className="truncate font-mono font-medium text-[var(--muted)] group-hover:text-[var(--ink)]" title={label}>
+                <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: barColor }} aria-hidden />
+                <span className="truncate font-mono font-medium text-[var(--q-muted)] group-hover:text-[var(--q-ink)]" title={label}>
                   {label}
                 </span>
               </div>
 
-              <div className="relative h-3 w-full overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)] max-sm:order-3 max-sm:col-span-2">
+              <div className="relative h-3 w-full overflow-hidden rounded-[3px] border border-[var(--q-line)] bg-[var(--q-soft)] max-sm:order-3 max-sm:col-span-2">
                 <div
                   className="h-full w-full origin-left rounded-[2px] transition-transform duration-300 motion-reduce:transition-none"
                   style={{
                     transform: `scaleX(${Math.max(0, Math.min(1, pctOfMax / 100))})`,
-                    backgroundColor: col.hex,
+                    backgroundColor: barColor,
                   }}
                 />
               </div>
 
               <div className="flex shrink-0 items-center justify-end gap-2 max-sm:order-2">
-                <span className="font-mono text-xs tabular-nums text-[var(--muted)]">
+                <span className="font-mono text-xs tabular-nums text-[var(--q-muted)]">
                   {pctOfTotal.toFixed(1)}%
                 </span>
-                <b className="w-12 text-right font-mono text-xs font-bold tabular-nums text-[var(--ink)]">
+                <b className="w-12 text-right font-mono text-xs font-semibold tabular-nums text-[var(--q-ink)]">
                   {number(count, 0)}
                 </b>
               </div>
@@ -303,7 +286,7 @@ export function ClassMix({ counts }: { counts: Record<string, number> }) {
           );
         })
       ) : (
-        <p className="rounded-[8px] border border-dashed border-[var(--border)] py-6 text-center text-xs text-[var(--muted)]">
+        <p className="rounded-[8px] border border-dashed border-[var(--q-line)] py-6 text-center text-xs text-[var(--q-muted)]">
           Generate a dataset to see its scenario distribution.
         </p>
       )}
@@ -353,11 +336,11 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
               </span>
 
               <div className="space-y-1.5 max-sm:order-3 max-sm:col-span-2" aria-hidden="true">
-                <div className="relative h-2.5 overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)]">
-                  <div className="h-full w-full origin-left rounded-[2px] bg-sky-500 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, value))})` }} />
+                <div className="relative h-2.5 overflow-hidden rounded-[3px] border border-[var(--q-line)] bg-[var(--q-soft)]">
+                  <div className="h-full w-full origin-left rounded-[2px] bg-[var(--q-ink)] transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, value))})` }} />
                 </div>
-                <div className="relative h-2.5 overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--soft)]">
-                  <div className="h-full w-full origin-left rounded-[2px] bg-emerald-500 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, baseline))})` }} />
+                <div className="relative h-2.5 overflow-hidden rounded-[3px] border border-[var(--q-line)] bg-[var(--q-soft)]">
+                  <div className="h-full w-full origin-left rounded-[2px] bg-[var(--q-muted)] transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, baseline))})` }} />
                 </div>
               </div>
 
@@ -384,7 +367,7 @@ export function DetectionUtility({ run }: { run: SiemDatasetRun }) {
     <Card
       title="Downstream detection utility"
       action={
-        <Badge tone={utility?.status === "evaluated" ? "violet" : "amber"}>
+        <Badge tone={utility?.status === "evaluated" ? "quiet" : "ink"}>
           {utility?.status === "evaluated" ? "TSTR evaluated" : "mixed condition required"}
         </Badge>
       }
@@ -454,8 +437,8 @@ export function TrainingLossChart({ items }: { items: { epoch: number; generator
             );
           })}
 
-          <path d={pathFor("generator_loss")} fill="none" stroke={VIBRANT.cyan} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-          <path d={pathFor("discriminator_loss")} fill="none" stroke={VIBRANT.rose} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={pathFor("generator_loss")} fill="none" stroke="var(--q-ink)" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={pathFor("discriminator_loss")} fill="none" stroke="var(--q-muted)" strokeDasharray="5 3" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
 
           {[0, items.length - 1]
             .filter((value, index, all) => all.indexOf(value) === index)
@@ -703,7 +686,355 @@ export function GroupedBars({
 }
 
 export const PERCENTILE_MEASURES = [
-  { id: "p50", label: "p50", color: VIBRANT.cyan },
-  { id: "p95", label: "p95", color: VIBRANT.violet },
-  { id: "p99", label: "p99", color: VIBRANT.rose },
+  { id: "p50", label: "p50", color: "var(--q-muted)" },
+  { id: "p95", label: "p95", color: "var(--q-series)" },
+  { id: "p99", label: "p99", color: "var(--q-ink)" },
 ] as const;
+
+function hourText(epochMs: number) {
+  return `${String(new Date(epochMs).getHours()).padStart(2, "0")}:00`;
+}
+
+/**
+ * Quiet Signal 24-hour anomaly chart compared against a 7-day robust baseline (median ± 2σ),
+ * with a 7-day daily summary mode. Strictly monochrome except red anomaly bars/markers.
+ */
+export function HourlyAnomalyChart({
+  analysis,
+  range,
+}: {
+  analysis: HourlyAnalysis;
+  range: "24h" | "7d";
+}) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+
+  if (range === "7d") {
+    const days = analysis.days7;
+    const max = Math.max(1, ...days.map(d => d.total));
+    const width = 720;
+    const height = 216;
+    const padL = 40;
+    const padR = 14;
+    const padT = 22;
+    const padB = 26;
+    const innerW = width - padL - padR;
+    const innerH = height - padT - padB;
+    const step = innerW / Math.max(1, days.length);
+    const barW = Math.min(48, step * 0.56);
+    const active = activeIdx !== null ? days[activeIdx] : null;
+
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="flex min-h-5 shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-[var(--q-muted)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-[2px] bg-[var(--q-series)]" aria-hidden="true" />
+              {t("Tổng lưu lượng")}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-[2px] bg-[var(--q-ink)]" aria-hidden="true" />
+              {t("Từ chối")}
+            </span>
+          </div>
+          <span className="font-mono text-xs tabular-nums text-[var(--q-ink)]">
+            {active
+              ? t("{0} · Tổng {1} · Từ chối {2}", active.day, number(active.total, 0), number(active.deny, 0))
+              : t("7 ngày gần nhất")}
+          </span>
+        </div>
+
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="min-h-[168px] w-full flex-1 overflow-visible lg:min-h-[188px]"
+          role="img"
+          aria-label={t("Biểu đồ lưu lượng Gateway 7 ngày gần nhất")}
+        >
+          {[0, 0.25, 0.5, 0.75, 1].map(frac => {
+            const y = padT + innerH * (1 - frac);
+            return (
+              <g key={frac}>
+                <line
+                  x1={padL}
+                  y1={y}
+                  x2={width - padR}
+                  y2={y}
+                  stroke="var(--q-line)"
+                  strokeWidth="1"
+                  strokeDasharray={frac === 0 ? undefined : "2 3"}
+                />
+                {(frac === 0 || frac === 0.5 || frac === 1) && (
+                  <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                    {Math.round(max * frac)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {days.map((day, idx) => {
+            const cx = padL + step * idx + step / 2;
+            const totalH = (day.total / max) * innerH;
+            const denyH = (day.deny / max) * innerH;
+            const highDeny = day.deny >= 5 && day.total > 0 && day.deny / day.total > 0.4;
+            const hovered = activeIdx === idx;
+            return (
+              <g
+                key={day.day}
+                tabIndex={0}
+                className="cursor-pointer focus:outline-none"
+                aria-label={`${day.day}: ${day.total} total, ${day.deny} deny`}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onMouseLeave={() => setActiveIdx(null)}
+                onFocus={() => setActiveIdx(idx)}
+                onBlur={() => setActiveIdx(null)}
+              >
+                <rect x={cx - step / 2} y={padT} width={step} height={innerH} fill={hovered ? "var(--q-hover)" : "transparent"} />
+                <rect
+                  x={cx - barW / 2}
+                  y={padT + innerH - totalH}
+                  width={barW}
+                  height={Math.max(day.total ? 2 : 0, totalH)}
+                  rx="2.5"
+                  fill="var(--q-series)"
+                  opacity={hovered ? 1 : 0.72}
+                />
+                {day.deny > 0 && (
+                  <rect
+                    x={cx - barW / 2}
+                    y={padT + innerH - denyH}
+                    width={barW}
+                    height={Math.max(2, denyH)}
+                    rx="2.5"
+                    fill={highDeny ? "var(--q-sig)" : "var(--q-ink)"}
+                  />
+                )}
+                <text x={cx} y={height - 6} textAnchor="middle" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                  {day.day}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        <table className="sr-only">
+          <caption>{t("Lưu lượng Gateway 7 ngày")}</caption>
+          <thead>
+            <tr>
+              <th>{t("Ngày")}</th>
+              <th>{t("Tổng")}</th>
+              <th>{t("Từ chối")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map(d => (
+              <tr key={d.day}>
+                <td>{d.day}</td>
+                <td>{d.total}</td>
+                <td>{d.deny}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  const points = analysis.points;
+  const max = Math.max(4, analysis.maxTotal);
+  const width = 720;
+  const height = 216;
+  const padL = 40;
+  const padR = 14;
+  const padT = 24;
+  const padB = 26;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const step = innerW / Math.max(1, points.length);
+  const barW = Math.max(8, Math.min(18, step * 0.6));
+  const yOf = (val: number) => padT + innerH - (Math.min(max, Math.max(0, val)) / max) * innerH;
+  const xOf = (idx: number) => padL + step * idx + step / 2;
+
+  const hasBand = analysis.baselineStatus === "ready";
+  const bandPoints = hasBand
+    ? [
+        ...points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.bandHigh ?? 0).toFixed(1)}`),
+        ...[...points].reverse().map((p, ri) => `${xOf(points.length - 1 - ri).toFixed(1)},${yOf(p.bandLow ?? 0).toFixed(1)}`),
+      ].join(" ")
+    : "";
+  const medianLine = hasBand
+    ? points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.median ?? 0).toFixed(1)}`).join(" ")
+    : "";
+
+  const active = activeIdx !== null ? points[activeIdx] : null;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-5 shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-[var(--q-muted)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[2px] bg-[var(--q-series)]" aria-hidden="true" />
+            {t("Tổng")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[2px] bg-[var(--q-ink)]" aria-hidden="true" />
+            {t("Từ chối")}
+          </span>
+          {hasBand ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-[2px] border border-[var(--q-line-strong)] bg-[var(--q-band)]" aria-hidden="true" />
+              {t("Nền 7 ngày")}
+            </span>
+          ) : (
+            <span className="text-xs text-[var(--q-muted)]">
+              {t("Chưa đủ dữ liệu nền (cần ≥ 3 ngày)")}
+            </span>
+          )}
+          {analysis.anomalies.length > 0 && (
+            <span className="inline-flex items-center gap-1 font-semibold text-[var(--q-sig-ink)]">
+              <span className="size-2 rounded-full bg-[var(--q-sig)]" aria-hidden="true" />
+              {t("{0} điểm bất thường", analysis.anomalies.length)}
+            </span>
+          )}
+        </div>
+        {active && (
+          <span className={`font-mono text-xs tabular-nums ${active.anomaly ? "font-semibold text-[var(--q-sig-ink)]" : "text-[var(--q-ink)]"}`}>
+            {hourText(active.hour)} · {t("Tổng")} {active.total} · {t("Từ chối")} {active.deny}
+            {active.median !== null ? ` · ${t("Nền")} ${Math.round(active.median)}` : ""}
+          </span>
+        )}
+      </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="min-h-[168px] w-full flex-1 overflow-visible lg:min-h-[188px]"
+        role="img"
+        aria-label={t("Biểu đồ biến động 24 giờ so với nền 7 ngày")}
+      >
+        {[0, 0.25, 0.5, 0.75, 1].map(frac => {
+          const y = padT + innerH * (1 - frac);
+          return (
+            <g key={frac}>
+              <line
+                x1={padL}
+                y1={y}
+                x2={width - padR}
+                y2={y}
+                stroke="var(--q-line)"
+                strokeWidth="1"
+                strokeDasharray={frac === 0 ? undefined : "2 3"}
+              />
+              {(frac === 0 || frac === 0.5 || frac === 1) && (
+                <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                  {Math.round(max * frac)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {hasBand && bandPoints && (
+          <>
+            <polygon points={bandPoints} fill="var(--q-band)" opacity="0.78" />
+            <polyline points={medianLine} fill="none" stroke="var(--q-faint)" strokeWidth="1.5" strokeDasharray="4 3" />
+          </>
+        )}
+
+        {points.map((point, idx) => {
+          const cx = xOf(idx);
+          const totalH = (point.total / max) * innerH;
+          const denyH = (point.deny / max) * innerH;
+          const isAnomaly = point.anomaly !== null;
+          const hovered = activeIdx === idx;
+          const topY = padT + innerH - totalH;
+
+          return (
+            <g
+              key={point.hour}
+              tabIndex={0}
+              className="cursor-pointer focus:outline-none"
+              aria-label={`${hourText(point.hour)}: ${point.total} total, ${point.deny} deny${isAnomaly ? ", anomaly" : ""}`}
+              onMouseEnter={() => setActiveIdx(idx)}
+              onMouseLeave={() => setActiveIdx(null)}
+              onFocus={() => setActiveIdx(idx)}
+              onBlur={() => setActiveIdx(null)}
+            >
+              <rect
+                x={cx - step / 2}
+                y={padT}
+                width={step}
+                height={innerH}
+                fill={hovered ? "var(--q-hover)" : isAnomaly ? "var(--q-sig-soft)" : "transparent"}
+                opacity={isAnomaly && !hovered ? 0.55 : 1}
+              />
+              <rect
+                x={cx - barW / 2}
+                y={topY}
+                width={barW}
+                height={Math.max(point.total ? 2 : 0, totalH)}
+                rx="2"
+                fill={isAnomaly ? "var(--q-sig-soft)" : "var(--q-series)"}
+                stroke={isAnomaly ? "var(--q-sig)" : "none"}
+                strokeWidth={isAnomaly ? 1.5 : 0}
+                opacity={isAnomaly || hovered ? 1 : 0.68}
+              />
+              {point.deny > 0 && (
+                <rect
+                  x={cx - barW / 2}
+                  y={padT + innerH - denyH}
+                  width={barW}
+                  height={Math.max(2, denyH)}
+                  rx="2"
+                  fill={isAnomaly ? "var(--q-sig)" : "var(--q-ink)"}
+                />
+              )}
+              {isAnomaly && (
+                <>
+                  <circle cx={cx} cy={Math.max(padT + 4, topY - 6)} r="4" fill="var(--q-sig)" />
+                  <text
+                    x={cx}
+                    y={Math.max(13, topY - 13)}
+                    textAnchor="middle"
+                    fill="var(--q-sig-ink)"
+                    fontSize="11.5"
+                    fontWeight="600"
+                    fontFamily="var(--q-mono)"
+                  >
+                    {point.anomaly === "deny_spike" ? point.deny : point.total}
+                  </text>
+                </>
+              )}
+              {(idx % 4 === 0 || idx === points.length - 1) && (
+                <text x={cx} y={height - 6} textAnchor="middle" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                  {idx === points.length - 1 ? t("Nay") : `${String(new Date(point.hour).getHours()).padStart(2, "0")}h`}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+
+      <table className="sr-only">
+        <caption>{t("Biến động lưu lượng Gateway 24 giờ")}</caption>
+        <thead>
+          <tr>
+            <th>{t("Giờ")}</th>
+            <th>{t("Tổng")}</th>
+            <th>{t("Từ chối")}</th>
+            <th>{t("Nền 7 ngày")}</th>
+            <th>{t("Bất thường")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map(p => (
+            <tr key={p.hour}>
+              <td>{hourText(p.hour)}</td>
+              <td>{p.total}</td>
+              <td>{p.deny}</td>
+              <td>{p.median === null ? "—" : Math.round(p.median)}</td>
+              <td>{p.anomaly ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -31,7 +31,7 @@ async function server(page: Page) {
   await page.route("**/rest/v1/**", route => {
     const request = route.request(); const path = new URL(request.url()).pathname.replace(/^.*\/rest\/v1/, ""); const name = path.slice(5);
     if (path === "/profiles") return route.fulfill({ json: { id: user.id, display_name: "Vy", username: "vy", bio: "", timezone: "Asia/Ho_Chi_Minh", birthday: null, avatar_url: null } });
-    if (path === "/rpc/my_features") return route.fulfill({ json: ["crypto_admin"] });
+    if (path === "/rpc/my_features") return route.fulfill({ json: ["app_admin", "crypto_admin"] });
     if (path === "/rpc/list_friend_connections") return route.fulfill({ json: [friend(kha, "Kha"), friend(lan, "Lan"), friend(minh, "Minh")] });
     if (path === "/rpc/list_visible_activity_modes") return route.fulfill({ json: [
       { user_id: kha, mode: "coffee", updated_at: ago(5), expires_at: soon(60) }, { user_id: lan, mode: "study", updated_at: ago(20), expires_at: soon(90) },
@@ -71,10 +71,11 @@ async function server(page: Page) {
 const screens: [string, string][] = [
   ["home", "/"], ["mode", "/mode"], ["calendar", "/calendar"], ["chat", "/chat"], ["thread", "/chat/c1"], ["menu", "/menu"],
   ["relationships", "/me/relationships"], ["meditate", "/meditate"],
-  ["crypto-overview", "/crypto"], ["crypto-requests", "/crypto/requests"], ["crypto-detections", "/crypto/detections"], ["crypto-audit", "/crypto/audit"],
+  ["crypto-overview", "/crypto"], ["crypto-detections", "/crypto/detections"], ["crypto-review", "/crypto/review"],
+  ["crypto-requests", "/crypto/requests"], ["crypto-audit", "/crypto/audit"], ["admin-overview", "/admin"],
 ];
 
-for (const [device, width, height] of [["phone", 390, 844], ["desktop", 1280, 900]] as const) {
+for (const [device, width, height] of [["phone", 390, 844], ["desktop", 1280, 800], ["desktop-wide", 1440, 900]] as const) {
   for (const scheme of ["light", "dark"] as const) {
     test(`${style} ${device} ${scheme}`, async ({ page }) => {
       test.setTimeout(180_000);
@@ -87,23 +88,28 @@ for (const [device, width, height] of [["phone", 390, 844], ["desktop", 1280, 90
       await signIn(page);
       await server(page);
       await mockCryptoGateway(page);
-      for (const [name, path] of screens) {
+      const batch = device === "desktop-wide"
+        ? screens.filter(([name]) => name === "crypto-overview" || name === "crypto-detections" || name === "crypto-review" || name === "admin-overview")
+        : screens;
+      for (const [name, path] of batch) {
         await page.goto(path);
         await page.locator("h1").first().waitFor({ timeout: 15_000 }).catch(() => undefined);
         await page.waitForTimeout(900);
-        await page.screenshot({ path: `${out}/${name}-${device}-${scheme}.png`, fullPage: device === "phone" ? false : true });
+        await page.screenshot({ path: `${out}/${name}-${device}-${scheme}.png`, fullPage: device === "phone" || name === "crypto-overview" ? false : true });
       }
     });
 
-    test(`${style} ${device} ${scheme} landing`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-      await page.addInitScript(chosen => localStorage.setItem("gnouht-style", chosen), style);
-      await page.route("**/auth/v1/**", route => route.fulfill({ status: 401, json: {} }));
-      await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
-      await page.goto("/");
-      await page.waitForTimeout(1200);
-      await page.screenshot({ path: `${out}/landing-${device}-${scheme}.png` });
-    });
+    if (device !== "desktop-wide") {
+      test(`${style} ${device} ${scheme} landing`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+        await page.addInitScript(chosen => localStorage.setItem("gnouht-style", chosen), style);
+        await page.route("**/auth/v1/**", route => route.fulfill({ status: 401, json: {} }));
+        await page.route("**/rest/v1/**", route => route.fulfill({ json: [] }));
+        await page.goto("/");
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: `${out}/landing-${device}-${scheme}.png` });
+      });
+    }
   }
 }

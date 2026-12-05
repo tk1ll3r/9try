@@ -21,7 +21,7 @@ select public.crypto_register_session('00000000-0000-4000-8000-000000009102','ab
 select public.crypto_register_session('00000000-0000-4000-8000-000000009103','abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-', now() + interval '5 minutes');
 
 -- ---- detections ----
-select is((select jsonb_array_length(public.crypto_detections('00000000-0000-4000-8000-000000009101')->'rules')),13,'rules H1 to H13 are catalogued');
+select is((select jsonb_array_length(public.crypto_detections('00000000-0000-4000-8000-000000009101')->'rules')),14,'rules H1 to H14 are catalogued');
 select is((select (public.crypto_record_detections('00000000-0000-4000-8000-000000009101', '[
   {"rule_id":"H1","fingerprint":"ops-test|H1|a","title":"Token used with another key","confidence":0.9,"evidence":{"count":1,"guard_key":"api:0123456789abcdef"}},
   {"rule_id":"H11","fingerprint":"ops-test|H11|a","confidence":0.8,"evidence":{"count":2}}

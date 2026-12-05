@@ -197,7 +197,7 @@ function GatewayTab({ api, range, requestId, setRequestId }: SectionProps & { ra
       {events.isPending ? <InlineSkeleton lines={4} label={t("Đang đọc nhật ký Edge…")} /> : events.error ? <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(events.error)}</p> : <Table columns={[t("Thời điểm"), t("Quyết định"), t("Yêu cầu"), t("Tầng"), t("Lý do"), "Request ID", "ms"]} empty={!events.data.items.length} emptyText={requestId ? t("Không tìm thấy sự kiện mang mã yêu cầu này.") : t("Chưa có sự kiện nào khớp bộ lọc.")} scroll>
         {events.data.items.map(item => <Row key={`${item.id}-${item.request_id}`}>
           <Cell><When value={item.event_time} /></Cell>
-          <Cell><Badge tone={item.status === 429 ? "violet" : toneFor(item.decision)}>{item.status ?? "—"} {item.decision}</Badge></Cell>
+          <Cell><Badge tone={item.status === 429 ? "alert" : toneFor(item.decision)}>{item.status ?? "—"} {item.decision}</Badge></Cell>
           <Cell><Mono>{item.method} {item.route ?? "—"}</Mono><div className="text-[var(--ops-muted)]">{item.plane} · {item.event_type.replace(/_/g, " ")}</div></Cell>
           <Cell>{item.stage ?? (item.decision === "allow" ? "backend" : "—")}</Cell>
           <Cell className="max-w-[22rem]">{item.decision === "deny" ? <Reason code={item.reason} compact /> : <span className="text-[var(--ops-muted)]">—</span>}</Cell>
@@ -295,7 +295,7 @@ function SiemTab({ api, range }: SectionProps & { range: Range }) {
       {events.isPending ? <InlineSkeleton lines={4} label={t("Đang tải sự kiện SIEM…")} /> : events.error ? <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(events.error)}</p> : events.data ? <>
         <Table columns={[t("Thời điểm"), t("Nguồn"), t("Sự kiện"), "Request", t("Quyết định"), t("Tuyến"), t("Độ trễ")]} empty={!events.data.items.length} scroll>
           {events.data.items.map(event => <Row key={event.event_id}>
-            <Cell><When value={event.event_time} /></Cell><Cell><Badge tone="violet">{event.source}</Badge></Cell><Cell><b>{event.event_type}</b><div className="text-[var(--ops-muted)]">{event.policy_id ?? event.authn_method ?? "—"}</div></Cell>
+            <Cell><When value={event.event_time} /></Cell><Cell><Badge tone="quiet">{event.source}</Badge></Cell><Cell><b>{event.event_type}</b><div className="text-[var(--ops-muted)]">{event.policy_id ?? event.authn_method ?? "—"}</div></Cell>
             <Cell><Mono>{short(event.request_id, 14)}</Mono></Cell><Cell><Badge tone={toneFor(event.decision ?? "info")}>{event.decision ?? "info"}</Badge></Cell>
             <Cell><Mono>{event.route_template ?? "—"}</Mono></Cell><Cell>{event.latency_ms == null ? "—" : `${number(event.latency_ms, 1)} ms`}</Cell>
           </Row>)}
@@ -314,10 +314,24 @@ function SiemTab({ api, range }: SectionProps & { range: Range }) {
 
 export default function TelemetrySection({ api }: SectionProps) {
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<Tab>("gateway");
+  const rawTab = params.get("tab");
+  const tab: Tab = rawTab === "chain" || rawTab === "siem" ? rawTab : "gateway";
+  const setTab = (nextTab: Tab) => {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (nextTab === "gateway") next.delete("tab"); else next.set("tab", nextTab);
+      return next;
+    }, { replace: true });
+  };
   const [range, setRange] = useState<Range>("7d");
   const requestId = params.get("request") ?? "";
-  const setRequestId = (value: string) => setParams(value ? { request: value } : {}, { replace: true });
+  const setRequestId = (value: string) => {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (value) next.set("request", value); else next.delete("request");
+      return next;
+    }, { replace: true });
+  };
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">

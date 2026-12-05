@@ -84,14 +84,18 @@ async function checkVisibleControls(page: import("@playwright/test").Page, path:
   ];
 }
 
-/** The 7 unified workspaces and core tabs of the CryptoTrust console (src/modules/crypto/presentation/sections/index.ts). */
+/** The 8 unified workspaces and core tabs of the CryptoTrust console (src/modules/crypto/presentation/sections/index.ts). */
 const cryptoRoutes = [
   "/crypto",
   ...[
-    "requests",
-    "requests?tab=ddos",
     "detections",
     "detections?tab=guard",
+    "detections?tab=rules",
+    "review",
+    "review?tab=trail",
+    "review?tab=content",
+    "requests",
+    "requests?tab=ddos",
     "telemetry",
     "keys",
     "keys?tab=sessions",

@@ -149,7 +149,7 @@ function PinsPanel({ run, busy }: Act) {
       <ul className="grid gap-3">
         {pins.data.map(pin => (
           <li key={`${pin.kind}:${pin.id}`} className="admin-row">
-            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--a-soft)] text-[var(--chart-1)]" aria-hidden="true">
+            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--a-soft)] text-[var(--a-ink)]" aria-hidden="true">
               <Pin size={16} />
             </span>
             <div className="min-w-0 flex-1">

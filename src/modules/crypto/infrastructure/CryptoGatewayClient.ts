@@ -1,6 +1,10 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import type {
   AccessState,
+  AdminHealthSummary,
+  AdminTrailPage,
+  ApprovalItem,
+  ApprovalsList,
   Audit,
   AuditKey,
   AuditPending,
@@ -278,10 +282,68 @@ export class CryptoGatewayClient implements RequestPort {
     return result;
   }
 
+  requestKeyRetire(kid: string, reason: string) {
+    return this.request<ApprovalItem>(`/crypto/api/keys/${encodeURIComponent(kid)}/retire/request`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  }
+
   revokeOtherSessions() { return this.request<{ revoked: number }>("/crypto/api/sessions/revoke-others", { method: "POST", body: "{}" }); }
 
   recordEvidence(item: EvidenceRecord) {
     return this.request<{ id: string; event_id: number }>("/crypto/api/evidence", { method: "POST", body: JSON.stringify(item) });
+  }
+
+  adminTrail(filters: { status?: "unreviewed" | "suspicious" | "reviewed" | "all"; limit?: number; before?: number } = {}) {
+    return this.request<AdminTrailPage>(this.withQuery("/crypto/api/review/admin-trail", {
+      status: filters.status,
+      limit: filters.limit === undefined ? undefined : String(filters.limit),
+      before: filters.before === undefined ? undefined : String(filters.before),
+    }));
+  }
+
+  reviewAdminEvents(ids: number[], verdict: "ok" | "suspicious" | "resolved", note?: string) {
+    return this.request<{ updated: number; verdict: string; event_id: number }>("/crypto/api/review/admin-trail", {
+      method: "POST",
+      body: JSON.stringify({ ids, verdict, note }),
+    });
+  }
+
+  approvals(status: "pending" | "approved" | "history" | "all" = "all") {
+    return this.request<ApprovalsList>(this.withQuery("/crypto/api/approvals", { status }));
+  }
+
+  decideApproval(id: string, decision: "approve" | "reject", note: string) {
+    return this.request<ApprovalItem>(`/crypto/api/approvals/${encodeURIComponent(id)}/decide`, {
+      method: "POST",
+      body: JSON.stringify({ decision, note }),
+    });
+  }
+
+  cancelApproval(id: string) {
+    return this.request<ApprovalItem>(`/crypto/api/approvals/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: "{}",
+    });
+  }
+
+  async adminHealth(): Promise<AdminHealthSummary> {
+    const row = await this.request<Record<string, unknown>>("/crypto/api/app-admin/rpc/admin_health", {
+      method: "POST",
+      body: "{}",
+    });
+    const num = (key: string) => Number(row?.[key] ?? 0) || 0;
+    return {
+      users: num("users"),
+      openReports: num("open_reports"),
+      unreadFeedback: num("unread_feedback"),
+      errors24h: num("errors_24h"),
+      errorKinds24h: num("error_kinds_24h"),
+      suspendedUsers: num("suspended_users"),
+      adminsCount: row?.admins_count != null ? num("admins_count") : undefined,
+      cryptoAdminsCount: row?.crypto_admins_count != null ? num("crypto_admins_count") : undefined,
+    };
   }
 
   newSigner() { return new DpopSession(); }

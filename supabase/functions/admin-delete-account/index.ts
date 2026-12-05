@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     p_user: request.user, p_confirm: request.confirm, p_reason: request.reason,
   });
   if (prepareError) {
-    const authRefusal = /not allowed|not authorized|session expired|not authenticated/i.test(prepareError.message);
+    const authRefusal = /not allowed|not authorized|session expired|not authenticated|approval_required/i.test(prepareError.message);
     return json({ error: prepareError.message }, authRefusal ? 403 : 409);
   }
 

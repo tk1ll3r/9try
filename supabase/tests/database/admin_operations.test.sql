@@ -115,7 +115,10 @@ select ok((select count(*) from public.crypto_security_events e where e.policy_v
   and e.metadata->>'target_user' = pg_temp.u('3')::text and e.metadata ? 'before') >= 10, 'and in the hash chain with its before and after');
 select is((select e.event_hash from public.crypto_security_events e order by e.id desc limit 1), (select c.last_hash from private.crypto_event_chain c where c.singleton), 'the chain''s head is the last of them');
 
--- 6. A deletion prepared.
+-- 6. A deletion prepared (requires an approved two-person request since 0129).
+reset role;
+insert into public.crypto_approvals (kind, target, args, reason, status, requested_by, decided_by, decided_at, decision_note, execute_by)
+values ('account_delete', pg_temp.u('5')::text, '{}'::jsonb, 'tài khoản rác', 'approved', pg_temp.u('1'), pg_temp.u('2'), now(), 'approved in test', now() + interval '1 hour');
 set local role authenticated;
 select pg_temp.as('1');
 select throws_ok($$select public.admin_prepare_account_deletion(pg_temp.u('5'), 'chi_e', 'tài khoản rác')$$, 'P0001', 'confirmation does not match', 'the @username must be typed back');

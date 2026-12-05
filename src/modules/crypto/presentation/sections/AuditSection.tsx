@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Lock, RefreshCw, ShieldCheck } from "lucide-react";
+import { Download, Lock, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { t } from "../../../../kernel/i18n";
 import { Button } from "../../../../kernel/ui/Button";
@@ -10,7 +10,7 @@ import { rawControlId } from "../../domain/architecture";
 import type { AuditBatch, BatchCheck } from "../../domain/CryptoGateway";
 import { MerkleChainSchematic, SectionGlyph } from "../CryptoGlyphs";
 import { CopyButton, download } from "../parts";
-import { Badge, Cell, ChainResult, Json, LabModule, Loading, Metric, Mono, QueryError, Row, Table, When, errorText, key, number, short, toneFor } from "../ui";
+import { Badge, Cell, ChainPanel, Json, LabModule, Loading, Metric, Mono, QueryError, Row, Table, When, errorText, key, number, short, toneFor } from "../ui";
 import type { SectionProps } from ".";
 
 function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }) {
@@ -57,7 +57,7 @@ function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }
       <ul className="mt-2 grid gap-1 sm:grid-cols-2">
         {checks.map(check => (
           <li key={check.id} className="flex items-baseline gap-2">
-            <Badge tone={result.checks[check.id] ? "green" : "red"}>{result.checks[check.id] ? t("đạt") : t("lỗi")}</Badge>
+            <Badge tone={result.checks[check.id] ? "quiet" : "critical"}>{result.checks[check.id] ? t("đạt") : t("lỗi")}</Badge>
             <span><b>{check.label}</b> <span className="text-[var(--ops-muted)]">— {check.what}</span></span>
           </li>
         ))}
@@ -87,7 +87,6 @@ const isSealed = (batch: AuditBatch) => batch.metadata.format === "crypto-audit-
 export default function AuditSection({ api }: SectionProps) {
   const client = useQueryClient();
   const audit = useQuery({ queryKey: key("audit"), queryFn: () => api.audit() });
-  const verifyChain = useMutation({ mutationFn: () => api.verifyChain() });
   const refresh = () => { void client.invalidateQueries({ queryKey: key("audit") }); void client.invalidateQueries({ queryKey: key("overview") }); };
   const seal = useMutation({ mutationFn: () => api.sealAudit(), onSettled: refresh });
   const verify = useMutation({
@@ -125,7 +124,7 @@ export default function AuditSection({ api }: SectionProps) {
         title={t("Niêm phong lô Merkle & Kiểm chứng toàn chuỗi")}
         subtitle={t("Gom các sự kiện mới vào cây Merkle RFC 6962 và ký bằng khóa Audit nằm ngoài cơ sở dữ liệu.")}
         icon={<SectionGlyph id="audit" size={20} />}
-        badge={<Badge tone={pending?.events ? "amber" : "green"}>{t("{0} chờ ký", pending?.events ?? 0)}</Badge>}
+        badge={<Badge tone={pending?.events ? "ink" : "quiet"}>{t("{0} chờ ký", pending?.events ?? 0)}</Badge>}
         defaultOpen={true}
       >
         <div className="grid gap-4 xl:grid-cols-2">
@@ -137,12 +136,7 @@ export default function AuditSection({ api }: SectionProps) {
             {seal.data && <p role="status" className="mt-3 text-xs font-semibold text-[var(--ops-ok)]">{seal.data.sealed ? seal.data.batches.map(batch => t("Đã niêm phong #{0}–#{1} ({2} sự kiện)", batch.from_event_id, batch.to_event_id, batch.count)).join(" · ") : t("Không có sự kiện nào đang chờ.")}</p>}
             <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Hệ thống cũng tự động niêm phong khi tích lũy đủ 200 sự kiện hoặc quá 1 giờ.")}</p>
           </Card>
-          <Card title={t("2 · Kiểm chứng toàn bộ chuỗi SHA-256")} action={<Button variant="secondary" onClick={() => verifyChain.mutate()} disabled={verifyChain.isPending}><RefreshCw size={15} aria-hidden="true" /> {t("Kiểm chứng")}</Button>}>
-            <p className="text-sm leading-6 text-[var(--ops-muted)]">
-              {t("Tính lại mã băm của từng sự kiện nối tiếp nhau và chỉ ra đúng sự kiện đầu tiên bị sai lệch. Sau đó bấm Xác minh từng lô đã ký bên dưới để phát hiện trường hợp viết lại toàn chuỗi.")}
-            </p>
-            <div className="mt-3"><ChainResult result={verifyChain.data} error={verifyChain.error} pending={verifyChain.isPending} /></div>
-          </Card>
+          <ChainPanel chain={data.chain} api={api} />
         </div>
       </LabModule>
 
@@ -151,7 +145,7 @@ export default function AuditSection({ api }: SectionProps) {
         title={t("Các lô Merkle đã ký số")}
         subtitle={t("Xác minh 4 điểm độc lập: chữ ký khóa công khai Audit, phạm vi sự kiện, gốc Merkle và đầu chuỗi.")}
         icon={<SectionGlyph id="evidence" size={20} />}
-        badge={<Badge tone={sealedBatches.length ? "violet" : "slate"}>{t("{0} lô", sealedBatches.length)}</Badge>}
+        badge={<Badge tone={sealedBatches.length ? "ink" : "quiet"}>{t("{0} lô", sealedBatches.length)}</Badge>}
         defaultOpen={true}
       >
         {verify.data && <div className="mb-4"><CheckList result={verify.data} batch={sealedBatches.find(item => item.id === verify.data.batch_id)} /></div>}
@@ -165,7 +159,7 @@ export default function AuditSection({ api }: SectionProps) {
                 <Cell><span className="inline-flex items-center gap-1"><Mono>{short(batch.root_hash, 16)}</Mono><CopyButton value={batch.root_hash} label={t("Chép")} /></span></Cell>
                 <Cell><Mono>{batch.kid ?? "—"}</Mono><div className="text-[var(--ops-muted)]">{String(batch.metadata.alg ?? "")}</div></Cell>
                 <Cell><When value={batch.created_at} /></Cell>
-                <Cell>{last ? <><Badge tone={last.ok ? "green" : "red"}>{last.ok ? t("toàn vẹn") : t("lỗi")}</Badge><div className="mt-1 text-[var(--ops-muted)]"><When value={last.at} /></div></> : <span className="text-[var(--ops-muted)]">{t("chưa kiểm tra")}</span>}</Cell>
+                <Cell>{last ? <><Badge tone={last.ok ? "quiet" : "critical"}>{last.ok ? t("toàn vẹn") : t("lỗi")}</Badge><div className="mt-1 text-[var(--ops-muted)]"><When value={last.at} /></div></> : <span className="text-[var(--ops-muted)]">{t("chưa kiểm tra")}</span>}</Cell>
                 <Cell><Button variant="secondary" className="min-h-11 px-3 text-xs" disabled={verify.isPending} onClick={() => verify.mutate(batch.id)}><ShieldCheck size={14} aria-hidden="true" /> {verify.isPending && verify.variables === batch.id ? t("Đang kiểm tra…") : t("Xác minh")}</Button></Cell>
               </Row>
             );

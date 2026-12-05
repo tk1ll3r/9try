@@ -170,6 +170,14 @@ const known: [code: string, text: string][] = [
   ["admin_role_required", t("Tài khoản này không có quyền quản trị trên cổng CryptoTrust.")],
   ["This address is blocked", t("Địa chỉ tạm thời bị khóa bởi lớp bảo vệ cổng CryptoTrust. Hãy thử lại sau ít phút.")],
   ["Too many requests. Try again shortly.", t("Bạn gửi quá nhiều lệnh quản trị trong thời gian ngắn. Hãy chờ vài giây rồi thử lại.")],
+  // Two-person approval & SOC review (0129).
+  ["approval_required", t("Thao tác này cần yêu cầu duyệt hai người trên CryptoTrust trước khi thực hiện.")],
+  ["approval_self", t("Bạn không thể tự duyệt yêu cầu của chính mình khi đang có Admin Crypto khác.")],
+  ["approval_wait", t("Bạn là Admin Crypto duy nhất; hãy chờ đủ 30 phút kể từ lúc gửi trước khi tự duyệt.")],
+  ["approval_expired", t("Yêu cầu duyệt này đã hết hạn; hãy gửi một yêu cầu mới.")],
+  ["invalid review transition", t("Trạng thái soát này không thể chuyển trực tiếp như vậy.")],
+  ["crypto_approvals_open_uniq", t("Đã có một yêu cầu duyệt đang mở cho đối tượng này.")],
+  ["key_retire_approval_not_needed", t("Chỉ khóa đang trong cửa sổ xác minh mới cần yêu cầu thu hồi sớm.")],
   // What the Supabase client says when a server function cannot be called, or refuses without a reason.
   // A function that is not deployed looks like a lost connection to a browser: its preflight request fails.
   ["Failed to send a request to the Edge Function", t("Chưa gọi được máy chủ cho việc này. Kiểm tra mạng rồi thử lại. Nếu vẫn không được, tính năng này chưa được bật trên máy chủ.")],

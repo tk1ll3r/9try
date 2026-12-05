@@ -120,6 +120,7 @@ beforeEach(async () => {
     if (url.pathname === "/auth/v1/user") return account ? answer({ id: account.id, role: "authenticated" }) : answer({}, 401);
     if (url.pathname === "/functions/v1/admin-delete-account") {
       fnCalls.push({ path: url.pathname, body: init.body ? JSON.parse(init.body) : {}, headers: new Headers(init.headers) });
+      if (store.deleteError) return answer({ error: store.deleteError }, 403);
       return answer({ ok: true });
     }
     if (url.pathname.startsWith("/rest/v1/rpc/")) dbCalls.push({ name: url.pathname.split("/").at(-1), args: init.body ? JSON.parse(init.body) : {}, headers: new Headers(init.headers) });
@@ -140,6 +141,18 @@ beforeEach(async () => {
       return answer(logged.length);
     }
     if (url.pathname === "/rest/v1/rpc/crypto_overview") return store.sessionEnded ? answer({ code: "42501", message: "session expired" }, 403) : answer({ chain: { head_event_id: 1 } });
+    if (url.pathname === "/rest/v1/rpc/crypto_take_key_retire_approval") {
+      if (store.retireApprovalError) return answer({ code: "42501", message: store.retireApprovalError }, 403);
+      return answer({ approval_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kid: JSON.parse(init.body ?? "{}").p_kid });
+    }
+    if (url.pathname === "/rest/v1/rpc/crypto_decide_approval") {
+      if (store.decideError) {
+        const status = store.decideError === "approval_self" ? 403 : 400;
+        return answer({ code: status === 403 ? "42501" : "P0001", message: store.decideError }, status);
+      }
+      const body = JSON.parse(init.body ?? "{}");
+      return answer({ id: body.p_id, status: body.p_decision === "approve" ? "approved" : "rejected" });
+    }
     const handler = handlers[url.pathname.split("/").at(-1)];
     if (url.pathname.startsWith("/rest/v1/rpc/") && handler) return answer(handler(JSON.parse(init.body ?? "{}")));
     if (url.pathname.startsWith("/rest/v1/rpc/crypto_account")) {
@@ -564,4 +577,103 @@ test("app_admin plane: full 6-stage PEP, v2 HMAC attestation, strict plane isola
     const refused = await asAdmin(appKey, appToken, `/crypto/api/app-admin/rpc/${forbidden}`, { method: "POST", body: "{}", account: APP_ADMIN });
     expect([refused.status, refused.body.error]).toEqual([404, "crypto_route_not_found"]);
   }
+});
+
+test("review routes, early key retire dual-control gate, and app_admin approval RPCs", async () => {
+  const key = await newKey();
+  const appKey = await newKey();
+  const { token } = (await mint(key)).body;
+  const { token: appToken } = (await mint(appKey, APP_ADMIN)).body;
+  const approvalId = "11111111-1111-4111-8111-111111111111";
+
+  // 1. Review admin-trail GET & POST validation + forwarding
+  const trail = await asAdmin(key, token, "/crypto/api/review/admin-trail?status=unreviewed&limit=25");
+  expect(trail.status).toBe(200);
+  expect(dbCalls.at(-1)).toMatchObject({ name: "crypto_admin_trail", args: { p_status: "unreviewed", p_limit: 25, p_before: null } });
+
+  const badVerdict = await asAdmin(key, token, "/crypto/api/review/admin-trail", {
+    method: "POST",
+    body: JSON.stringify({ ids: [1], verdict: "suspicious", note: "no" }),
+  });
+  expect([badVerdict.status, badVerdict.body.error]).toEqual([400, "note_required"]);
+
+  const okReview = await asAdmin(key, token, "/crypto/api/review/admin-trail", {
+    method: "POST",
+    body: JSON.stringify({ ids: [1, 2], verdict: "ok" }),
+  });
+  expect(okReview.status).toBe(200);
+  expect(dbCalls.at(-1)).toMatchObject({ name: "crypto_review_admin_events", args: { p_ids: [1, 2], p_verdict: "ok", p_note: null } });
+
+  // 2. Approvals list, decide (including approval_self / approval_wait / approval_expired error mapping), cancel
+  expect((await asAdmin(key, token, "/crypto/api/approvals?status=pending")).status).toBe(200);
+  expect(dbCalls.at(-1)).toMatchObject({ name: "crypto_list_approvals", args: { p_status: "pending" } });
+
+  store.decideError = "approval_self";
+  const selfErr = await asAdmin(key, token, `/crypto/api/approvals/${approvalId}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ decision: "approve", note: "trying self" }),
+  });
+  expect([selfErr.status, selfErr.body.error]).toEqual([403, "approval_self"]);
+
+  store.decideError = "approval_wait";
+  const waitErr = await asAdmin(key, token, `/crypto/api/approvals/${approvalId}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ decision: "approve", note: "too early" }),
+  });
+  expect([waitErr.status, waitErr.body.error]).toEqual([409, "approval_wait"]);
+
+  store.decideError = "approval_expired";
+  const expErr = await asAdmin(key, token, `/crypto/api/approvals/${approvalId}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ decision: "approve", note: "too late" }),
+  });
+  expect([expErr.status, expErr.body.error]).toEqual([409, "approval_expired"]);
+
+  delete store.decideError;
+  const approved = await asAdmin(key, token, `/crypto/api/approvals/${approvalId}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ decision: "approve", note: "verified ticket" }),
+  });
+  expect([approved.status, approved.body.status]).toEqual([200, "approved"]);
+
+  expect((await asAdmin(key, token, `/crypto/api/approvals/${approvalId}/cancel`, { method: "POST", body: "{}" })).status).toBe(200);
+  expect(dbCalls.at(-1).name).toBe("crypto_cancel_approval");
+
+  // 3. Early key retire requires approval while verify_until > now
+  await asAdmin(key, token, "/crypto/api/keys/rotate", { method: "POST", body: JSON.stringify({ alg: "EdDSA" }) });
+  const afterToken = (await mint(key)).body.token;
+
+  const reqRetire = await asAdmin(key, afterToken, `/crypto/api/keys/${env.CRYPTO_ADMIN_KID}/retire/request`, {
+    method: "POST",
+    body: JSON.stringify({ reason: "suspected exposure" }),
+  });
+  expect(reqRetire.status).toBe(200);
+  expect(dbCalls.at(-1)).toMatchObject({ name: "crypto_request_key_retire_approval", args: { p_kid: env.CRYPTO_ADMIN_KID, p_reason: "suspected exposure" } });
+
+  store.retireApprovalError = "approval_required";
+  const blockedRetire = await asAdmin(key, afterToken, `/crypto/api/keys/${env.CRYPTO_ADMIN_KID}/retire`, { method: "POST", body: "{}" });
+  expect([blockedRetire.status, blockedRetire.body.error]).toEqual([403, "approval_required"]);
+
+  delete store.retireApprovalError;
+  const doneRetire = await asAdmin(key, afterToken, `/crypto/api/keys/${env.CRYPTO_ADMIN_KID}/retire`, { method: "POST", body: "{}" });
+  expect([doneRetire.status, doneRetire.body.ok]).toEqual([200, true]);
+
+  // 4. app_admin approval RPCs and delete-account approval_required propagation (mint fresh token after key rotation/retirement)
+  const freshAppToken = (await mint(appKey, APP_ADMIN)).body.token;
+  const appReq = await asAdmin(appKey, freshAppToken, "/crypto/api/app-admin/rpc/admin_request_approval", {
+    method: "POST",
+    body: JSON.stringify({ p_kind: "role_grant", p_target: NORMAL.id, p_args: { role: "app_admin" }, p_reason: "onboard admin" }),
+    account: APP_ADMIN,
+  });
+  expect(appReq.status).toBe(200);
+  expect((await asAdmin(appKey, freshAppToken, "/crypto/api/app-admin/rpc/admin_my_approvals", { method: "POST", body: JSON.stringify({ p_target: NORMAL.id }), account: APP_ADMIN })).status).toBe(200);
+  expect((await asAdmin(appKey, freshAppToken, "/crypto/api/app-admin/rpc/admin_cancel_approval", { method: "POST", body: JSON.stringify({ p_id: approvalId }), account: APP_ADMIN })).status).toBe(200);
+
+  store.deleteError = "approval_required";
+  const delRefused = await asAdmin(appKey, freshAppToken, "/crypto/api/app-admin/delete-account", {
+    method: "POST",
+    body: JSON.stringify({ user: NORMAL.id, confirm: "normal_user", reason: "needs approval" }),
+    account: APP_ADMIN,
+  });
+  expect([delRefused.status, delRefused.body.error]).toEqual([403, "approval_required"]);
 });

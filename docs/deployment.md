@@ -1,5 +1,14 @@
 # Deploy Gnouht Together
 
+## Released 2026-12-03 15:49 +07: Admin Gateway (`0127–0128`) + CryptoTrust SOC Quiet Signal & Two-Person Approvals (`0129`)
+
+Released at the owner's request ("deploy"):
+1. **Database (`supabase@2.119.0 db push`):** dry-run listed `0127_app_admin_gateway_protection.sql`, `0128_close_remaining_admin_sidechannels.sql`, `0129_soc_review_and_approvals.sql` only (`0125–0126` already applied); pushed cleanly (`migration list --linked` synced through `0129`).
+2. **Edge Function (`admin-delete-account`):** deployed (`723 kB`) on project `ighesmnxyzxpnyaxrpdf`.
+3. **Worker & Site (`npm run deploy`):** uploaded 276 changed assets + Worker (`206.44 KiB / 51.16 KiB gzip`), Version ID `89f08876-37d9-4847-b815-514759cb7910`, live entry `/assets/index-D69j_0fZ.js` = `dist/index.html` (zero `127.0.0.1`).
+4. **Live Read-Back:** `/`, `/admin`, `/crypto`, `/crypto/review` → `200`; `/crypto/api/.well-known/jwks.json` → `200` (public key only); unauthenticated `/crypto/api/approvals`, `/crypto/api/review/admin-trail`, `/crypto/api/app-admin/rpc/admin_health` → `401 admin_token_required`; unauthenticated `admin-delete-account` → `401`.
+5. **Optional DB attestation activation (owner step if desired):** verify `CRYPTO_DB_GATEWAY_SECRET` is set as a Worker secret first, then run `select public.crypto_set_gateway_secret('<same value>');` via `service_role`.
+
 ## Released 2026-12-01 (prepared the same day): /admin operations and analytics (0124)
 
 Released by Claude at the owner's request ("deploy cho mình nhé"): the dry run listed only 0124, `db push` applied it (cloud now 0124); `admin-delete-account` deployed; `npm run deploy` → worker version `3d1e8e83-d620-4cb7-9156-88361c215e33`, live entry `index-B-i1DvIb.js` = `dist/index.html`. Read back: `/`, `/admin`, `/privacy`, `/terms` 200; anonymous `admin_dashboard`, `admin_analytics`, `admin_cohorts` refused (42501); `admin-delete-account` without a token 401. Step 4's signed-in checks are the owner's.

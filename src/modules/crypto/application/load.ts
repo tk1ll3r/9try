@@ -52,11 +52,11 @@ export function clampPlan(plan: LoadPlan): LoadPlan {
 export type Outcome = "accepted" | "rate_limited" | "blocked" | "refused" | "error";
 
 export const OUTCOMES: Record<Outcome, { label: string; color: string }> = {
-  accepted: { label: "Accepted (200)", color: "#10b981" },
-  refused: { label: "Refused credential (401)", color: "#f59e0b" },
-  rate_limited: { label: "Over budget (429)", color: "#8b5cf6" },
-  blocked: { label: "Blocked (429)", color: "#ef4444" },
-  error: { label: "Other", color: "#94a3b8" },
+  accepted: { label: "Accepted (200)", color: "var(--q-series)" },
+  refused: { label: "Refused credential (401)", color: "var(--q-ink)" },
+  rate_limited: { label: "Over budget (429)", color: "var(--q-muted)" },
+  blocked: { label: "Blocked (429)", color: "var(--q-sig)" },
+  error: { label: "Other", color: "var(--q-sig-ink)" },
 };
 
 export function outcomeOfLoad(exchange: Pick<Exchange, "status" | "code">): Outcome {

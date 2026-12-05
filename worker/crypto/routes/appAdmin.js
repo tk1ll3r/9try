@@ -32,6 +32,7 @@ export const APP_ADMIN_READ_RPCS = {
   admin_list_client_errors: ["p_state"],
   admin_list_challenges: [],
   admin_list_actions: ["p_limit"],
+  admin_my_approvals: ["p_target"],
   // Tournament admin desk (/tournaments/admin)
   admin_list_tournament_wallets: [],
   admin_tournament_ledger: ["p_user"],
@@ -56,6 +57,8 @@ export const APP_ADMIN_WRITE_RPCS = {
   admin_resolve_error: ["p_fingerprint", "p_resolved"],
   admin_start_challenge: ["p_starts_on", "p_title"],
   admin_cancel_challenge: ["p_id"],
+  admin_request_approval: ["p_kind", "p_target", "p_args", "p_reason"],
+  admin_cancel_approval: ["p_id"],
   // Tournament admin desk (/tournaments/admin)
   admin_add_tournament_category: ["p_id", "p_name", "p_sport"],
   admin_adjust_tournament_coins: ["p_user", "p_delta", "p_note"],
@@ -153,6 +156,9 @@ async function deleteAccountHandler(call) {
   if (!response.ok) {
     const message = String(data?.error ?? data?.message ?? "account deletion failed");
     if (response.status === 401) throw new HttpError(401, "supabase_token_invalid", message);
+    if (/approval_required/i.test(message)) {
+      throw new HttpError(403, "approval_required", message);
+    }
     if (response.status === 403 || /not allowed|not authorized|session expired/i.test(message)) {
       throw new HttpError(403, "not_authorized", message);
     }

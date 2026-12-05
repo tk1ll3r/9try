@@ -61,12 +61,12 @@ export default function TraceabilitySection({ api }: { api: CryptoConsoleApi }) 
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-          <Metric label={t("Tiêu chuẩn")} value={data.coverage.total} rail="cyan" />
-          <Metric label={t("Đạt")} value={data.coverage.pass} rail="ok" />
-          <Metric label={t("Lỗi")} value={data.coverage.fail} rail={data.coverage.fail > 0 ? "danger" : "ok"} />
-          <Metric label={t("Đang chờ")} value={data.coverage.pending} rail="warn" />
-          <Metric label={t("Có bài test")} value={data.coverage.with_test} rail="violet" />
-          <Metric label={t("Độ phủ")} value={`${Math.round(coverage * 100)}%`} rail={coverage >= 0.9 ? "ok" : "cyan"} />
+          <Metric label={t("Tiêu chuẩn")} value={data.coverage.total} />
+          <Metric label={t("Đạt")} value={data.coverage.pass} />
+          <Metric label={t("Lỗi")} value={data.coverage.fail} rail={data.coverage.fail > 0 ? "danger" : undefined} />
+          <Metric label={t("Đang chờ")} value={data.coverage.pending} />
+          <Metric label={t("Có bài test")} value={data.coverage.with_test} />
+          <Metric label={t("Độ phủ")} value={`${Math.round(coverage * 100)}%`} />
         </div>
       )}
 
@@ -98,7 +98,7 @@ export default function TraceabilitySection({ api }: { api: CryptoConsoleApi }) 
 
       <Card
         title={t("Ma trận Mối đe dọa & Tiêu chuẩn Kiểm soát (SR)")}
-        action={<Badge tone="blue">{t("{0} mục", items.length)}</Badge>}
+        action={<Badge tone="quiet">{t("{0} mục", items.length)}</Badge>}
       >
         <Table
           columns={[

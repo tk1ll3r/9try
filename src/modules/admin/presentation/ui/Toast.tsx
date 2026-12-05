@@ -17,7 +17,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [close]);
   return <ToastContext.Provider value={show}>
     {children}
-    <div className="admin-toasts" role="status" aria-live="polite">
+    <div data-surface="admin" className="admin-toasts" role="status" aria-live="polite">
       {toasts.map(toast => <div key={toast.id} className="admin-toast" data-failed={toast.failed || undefined}>
         {toast.failed ? <XCircle size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
         <span className="min-w-0 flex-1">{toast.text}</span>

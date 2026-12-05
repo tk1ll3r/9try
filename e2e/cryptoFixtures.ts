@@ -37,6 +37,38 @@ const chainEvent = (id: number, minutes: number, type: string) => ({
   reason: null, request_id: `req-${id}`, prev_hash: "a".repeat(64), event_hash: "b".repeat(64), metadata: {},
 });
 
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const currentHour = () => Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+
+function buildHourlySample() {
+  const nowH = currentHour();
+  const buckets: { hour: number; total: number; allow: number; deny: number; unauthorized: number; limited: number; errors: number }[] = [];
+  // 5 prior days of calm baseline traffic
+  for (let d = 5; d >= 1; d -= 1) {
+    for (let h = 23; h >= 0; h -= 1) {
+      const hour = nowH - h * HOUR_MS - d * DAY_MS;
+      const wave = Math.round(14 + 10 * Math.sin(((24 - h) / 24) * Math.PI * 2));
+      const total = Math.max(8, wave + (d % 3));
+      const deny = 1 + ((h + d) % 2);
+      buckets.push({ hour, total, allow: total - deny, deny, unauthorized: 1, limited: 0, errors: 0 });
+    }
+  }
+  // Last 24h with one clear deny spike 2 hours ago
+  for (let h = 23; h >= 0; h -= 1) {
+    const hour = nowH - h * HOUR_MS;
+    if (h === 2) {
+      buckets.push({ hour, total: 68, allow: 22, deny: 46, unauthorized: 34, limited: 12, errors: 0 });
+    } else {
+      const wave = Math.round(14 + 10 * Math.sin(((24 - h) / 24) * Math.PI * 2));
+      const total = Math.max(8, wave + (h % 3));
+      const deny = 1 + (h % 2);
+      buckets.push({ hour, total, allow: total - deny, deny, unauthorized: 1, limited: 0, errors: 0 });
+    }
+  }
+  return buckets.sort((a, b) => a.hour - b.hour);
+}
+
 export const cryptoData = {
   overview: {
     generated_at: iso(0), admin: { user_id: "11111111-1111-4111-8111-111111111111", roles: [{ role: "crypto_admin", scope: "*" }] }, public_metrics: { total_users: 42, landing_page_views: 900 },
@@ -44,6 +76,8 @@ export const cryptoData = {
     detections: { open: 4, critical_open: 1, high_open: 3 }, requirements: { total: 31, pass: 27, fail: 0, failing: [] }, sessions: { active: 2, total: 40 },
     benchmarks: { count: 120, last_at: iso(600) }, last_event: null, chain: { head_event_id: 412, head_hash: "c".repeat(64), updated_at: iso(1) },
     audit: { batches: 3, last_sealed_at: iso(30), sealed_until: 400, pending_events: 12, oldest_pending_at: iso(28), failed_batches: 0 }, attestation: "off",
+    reviews: { unreviewed: 2, suspicious: 0 },
+    approvals: { pending: 1, overdue: 0, waiting_for_others: 1, approved_mine: 0 },
   },
   keys: { active_kid: "gw-eddsa-20261118", overlap_seconds: 360, supported_algorithms: ["ES256", "EdDSA"], items: [
     { kid: "gw-eddsa-20261118", alg: "EdDSA", status: "active", origin: "rotated", verify_until: null },
@@ -72,6 +106,7 @@ export const cryptoData = {
   edgeTelemetry: { generated_at: iso(0), from: epoch(10_080), to: epoch(0), summary: { total: 1130, allow: 680, deny: 450, info: 0, p50_ms: 8, p95_ms: 48, p99_ms: 194 },
     by_route: [{ route: "/crypto/api/sandbox/items/{id}", total: 788 }, { route: "/crypto/api/token", total: 69 }],
     by_status: [{ status: 200, total: 680 }, { status: 401, total: 300 }], by_day: [{ day: iso(0).slice(0, 10), total: 1130 }],
+    by_hour: buildHourlySample(),
     by_reason: [{ reason: "admin_token_invalid:malformed", total: 186 }, { reason: "dpop_replayed", total: 18 }, { reason: "policy_denied:zone_mismatch", total: 36 }], recent: [] },
   audit: {
     generated_at: iso(0), chain: { head_event_id: 412, head_hash: "c".repeat(64), updated_at: iso(1) }, counts: { events: 412, batches: 3, keys: 4 },
@@ -104,7 +139,125 @@ export async function mockCryptoGateway(page: Page) {
   await page.route("**/crypto/api/**", route => {
     const path = new URL(route.request().url()).pathname.replace(/^\/crypto\/api/, "");
     const method = route.request().method();
-    if (path === "/token") return answer(route, { token: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCJ9.e30.sig", token_type: "DPoP", expires_in: 300, session_id: "session-1", scope: "crypto", roles: ["crypto_admin"] });
+    if (path === "/token") return answer(route, { token: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCJ9.e30.sig", token_type: "DPoP", expires_in: 300, session_id: "session-1", scope: "crypto", roles: ["crypto_admin", "app_admin"] });
+    if (path === "/app-admin/rpc/admin_health") return answer(route, {
+      users: 61, new_7d: 6, dau: 17, wau: 33, mau: 43, daily: [], push_users: 14, push_services: { google: 9, apple: 5 },
+      with_username: 50, with_avatar: 38, with_name: 61, open_reports: 1, unread_feedback: 3, errors_24h: 4, error_kinds_24h: 1,
+      suspended_users: 1, database_bytes: 14_500_000, media_files: 42, media_today: 4, admins_count: 2, crypto_admins_count: 2,
+      runtime: { banner_enabled: false, banner_tone: "info", public_chat_mode: "open", public_chat_slow_seconds: 0, public_welcome_enabled: true },
+    });
+    if (path === "/app-admin/rpc/admin_dashboard") {
+      const days = 30;
+      const dayOf = (offset: number) => {
+        const d = new Date(Date.now() - (days - 1 - offset) * DAY_MS);
+        return d.toISOString().slice(0, 10);
+      };
+      return answer(route, {
+        days, from: dayOf(0), to: dayOf(days - 1), known: dayOf(0), views_from: dayOf(days - 1),
+        current: { dau: 17, wau: 33, mau: 43, active: 40, new_members: 14, activated: 9, d1: 8, d1_base: 13, d7: 7, d7_base: 10, actions: 900, minutes: 400, views: 300, reports: 2 },
+        previous: { dau: 14, wau: 28, mau: 38, active: 34, new_members: 10, activated: 7, d1: 6, d1_base: 11, d7: 5, d7_base: 9, actions: 740, minutes: 320, views: 240, reports: 1 },
+        push_reach: 13, errors: 4, open_reports: 1, unread_feedback: 3,
+        series: Array.from({ length: days }, (_, index) => ({
+          day: dayOf(index), dau: 10 + (index % 9), wau: 30, mau: 43, signups: index % 3, members: 50 + index, views: index === days - 1 ? 12 : null,
+          moments: 20 + (index % 5), chat: 300, channel: 40, posts: 4, comments: 6, reactions: 50, wishes: 2, events: 1, games: 0, minutes: 120, reports: 0,
+        })),
+      });
+    }
+    if (path === "/app-admin/rpc/admin_my_approvals") return answer(route, { items: [] });
+    if (path === "/review/admin-trail" && method === "GET") return answer(route, {
+      items: [
+        {
+          id: 901,
+          event_time: iso(18),
+          event_type: "account_account.suspend",
+          request_id: "req-admin-901",
+          actor_id: "22222222-2222-4222-8222-222222222222",
+          actor_name: "Kha",
+          actor_username: "kha",
+          session_id: "session-2",
+          decision: "info",
+          reason: "spam liên tiếp ở Kênh chung",
+          action: "account.suspend",
+          target: "33333333-3333-4333-8333-333333333333",
+          target_name: "Lan",
+          target_username: "lan",
+          before: { suspended_until: null },
+          after: { suspended_until: new Date(Date.now() + 86_400_000).toISOString() },
+          metadata: {},
+          verdict: "unreviewed",
+          review_note: null,
+          reviewed_by: null,
+          reviewed_by_name: null,
+          reviewed_at: null,
+          resolved_by: null,
+          resolved_by_name: null,
+          resolved_at: null,
+        },
+      ],
+      next_before: null,
+      counts: { unreviewed: 1, suspicious: 0, reviewed: 3, total: 4 },
+    });
+    if (path === "/review/admin-trail" && method === "POST") {
+      const body = route.request().postDataJSON() as { ids?: number[]; verdict?: string } | null;
+      return answer(route, { updated: body?.ids?.length ?? 1, verdict: body?.verdict ?? "ok", event_id: 905 });
+    }
+    if (path === "/approvals" && method === "GET") return answer(route, {
+      items: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          kind: "role_grant",
+          target: "33333333-3333-4333-8333-333333333333",
+          target_name: "Lan",
+          target_username: "lan",
+          args: { role: "app_admin" },
+          reason: "Bổ sung quản trị trực cuối tuần",
+          status: "pending",
+          requested_by: "22222222-2222-4222-8222-222222222222",
+          requester_name: "Kha",
+          requester_username: "kha",
+          requested_at: iso(15),
+          expires_at: new Date(Date.now() + 23 * 3_600_000).toISOString(),
+          decided_by: null,
+          decider_name: null,
+          decided_at: null,
+          decision_note: null,
+          self_approved: false,
+          execute_by: null,
+          executed_by: null,
+          executed_at: null,
+        },
+      ],
+      solo_crypto_admin: false,
+      self_approve_after_seconds: 1800,
+      counts: { pending: 1, overdue: 0, approved: 0, history: 0 },
+    });
+    if (/^\/approvals\/[^/]+\/decide$/.test(path) && method === "POST") {
+      const body = route.request().postDataJSON() as { decision?: string; note?: string } | null;
+      return answer(route, {
+        id: path.split("/")[2],
+        kind: "role_grant",
+        target: "33333333-3333-4333-8333-333333333333",
+        args: { role: "app_admin" },
+        reason: "Bổ sung quản trị trực cuối tuần",
+        status: body?.decision === "approve" ? "approved" : "rejected",
+        requested_by: "22222222-2222-4222-8222-222222222222",
+        requested_at: iso(15),
+        expires_at: new Date(Date.now() + 23 * 3_600_000).toISOString(),
+        decided_by: "11111111-1111-4111-8111-111111111111",
+        decided_at: iso(0),
+        decision_note: body?.note ?? "đã xác nhận",
+        self_approved: false,
+        execute_by: body?.decision === "approve" ? new Date(Date.now() + 3_600_000).toISOString() : null,
+        executed_by: null,
+        executed_at: null,
+      });
+    }
+    if (/^\/approvals\/[^/]+\/cancel$/.test(path) && method === "POST") {
+      return answer(route, { id: path.split("/")[2], status: "cancelled" });
+    }
+    if (/^\/keys\/[^/]+\/retire\/request$/.test(path) && method === "POST") {
+      return answer(route, { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", kind: "key_retire", status: "pending" });
+    }
     if (path === "/evidence" && method === "POST") return answer(route, { id: "e2", event_id: 413 });
     if (path.startsWith("/siem")) return answer(route, { error: "siem_unavailable" }, 503);
     const table: Record<string, unknown> = {

@@ -15,11 +15,11 @@ export default function LabSection({ api }: { api: CryptoConsoleApi }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Metric label={t("Phiên kiểm thử")} value={data.summary.runs} rail="cyan" />
-        <Metric label={t("Tổng kịch bản")} value={data.summary.scenarios} rail="violet" />
-        <Metric label={t("Đạt (tổng)")} value={data.summary.passed} rail="ok" />
-        <Metric label={t("Lỗi (tổng)")} value={data.summary.failed} rail={data.summary.failed > 0 ? "danger" : "ok"} />
-        <Metric label={t("Phiên Lab mới nhất")} value={latestLab ? `${latestLab.passed}/${latestLab.total}` : "—"} rail="ok" />
+        <Metric label={t("Phiên kiểm thử")} value={data.summary.runs} />
+        <Metric label={t("Tổng kịch bản")} value={data.summary.scenarios} />
+        <Metric label={t("Đạt (tổng)")} value={data.summary.passed} />
+        <Metric label={t("Lỗi (tổng)")} value={data.summary.failed} rail={data.summary.failed > 0 ? "danger" : undefined} />
+        <Metric label={t("Phiên Lab mới nhất")} value={latestLab ? `${latestLab.passed}/${latestLab.total}` : "—"} />
       </div>
 
       <p className="text-xs leading-5 text-[var(--ops-muted)]">
@@ -39,8 +39,8 @@ export default function LabSection({ api }: { api: CryptoConsoleApi }) {
               <Cell>{run.environment}</Cell>
               <Cell><Mono>{run.commit_sha ?? "—"}</Mono></Cell>
               <Cell>{time(run.started_at)}</Cell>
-              <Cell><Badge tone="green">{run.passed}</Badge></Cell>
-              <Cell><Badge tone={run.failed ? "red" : "slate"}>{run.failed}</Badge></Cell>
+              <Cell><Badge tone="quiet">{run.passed}</Badge></Cell>
+              <Cell><Badge tone={run.failed ? "alert" : "quiet"}>{run.failed}</Badge></Cell>
               <Cell>{run.total}</Cell>
               <Cell className="max-w-[18rem]">{run.notes ?? "—"}</Cell>
             </Row>
@@ -69,7 +69,7 @@ export default function LabSection({ api }: { api: CryptoConsoleApi }) {
               <Cell className="max-w-[18rem]">{scenario.expected}</Cell>
               <Cell className="max-w-[18rem]">{scenario.observed}</Cell>
               <Cell>
-                <Badge tone={scenario.passed ? "green" : "red"}>{scenario.passed ? "pass" : "fail"}</Badge>
+                <Badge tone={scenario.passed ? "quiet" : "alert"}>{scenario.passed ? "pass" : "fail"}</Badge>
               </Cell>
               <Cell>{time(scenario.created_at)}</Cell>
             </Row>

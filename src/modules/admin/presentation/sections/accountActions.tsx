@@ -8,15 +8,18 @@ import { useAct, useAdmin } from "../parts";
 /** Every account operation executable from /admin; each requires confirmation & a written reason audited in both logs. */
 export type Pending =
   | { kind: "suspend" } | { kind: "unsuspend" } | { kind: "sign_out" } | { kind: "profile" } | { kind: "clear_avatar" }
-  | { kind: "role_grant" | "role_revoke"; role: SecurityRole }
-  | { kind: "grant" | "revoke"; feature: string }
+  | { kind: "role_grant"; role: SecurityRole; executeApproved?: boolean }
+  | { kind: "role_revoke"; role: SecurityRole }
+  | { kind: "grant"; feature: string; executeApproved?: boolean }
+  | { kind: "revoke"; feature: string }
   | { kind: "friend_add" | "friend_remove" | "relationship_remove" | "block_remove"; otherId: string; otherName: string; pending?: boolean; relationship?: string | null }
   | { kind: "post_delete"; postId: string; excerpt: string }
   | { kind: "post_pin"; postId: string; pinned: boolean }
   | { kind: "comment_delete"; commentId: string }
   | { kind: "moment_delete"; momentId: string }
   | { kind: "purge" } | { kind: "notify" } | { kind: "push_reset" }
-  | { kind: "mute" } | { kind: "unmute" } | { kind: "delete" };
+  | { kind: "mute" } | { kind: "unmute" }
+  | { kind: "delete"; executeApproved?: boolean };
 
 export interface Target { id: string; name: string; username: string | null; displayName?: string; bio?: string | null }
 
@@ -74,11 +77,18 @@ export function ActionDialog({ target, pending, onClose, onDeleted }: { target: 
           <Field label={t("Giới thiệu")}>{id => <textarea id={id} className="field min-h-20" maxLength={300} value={bio} onChange={event => setBio(event.target.value)} />}</Field>
         </> };
       case "clear_avatar": return { title: t("Gỡ ảnh đại diện của {0}?", name), confirm: t("Gỡ ảnh"), danger: true, description: t("Ảnh biến khỏi hồ sơ; người này đặt ảnh khác được.") };
-      case "role_grant": return {
-        title: t("Cấp {0} cho {1}?", roleNames[pending.role].label, name), confirm: t("Cấp vai trò"),
-        description: pending.role === "crypto_admin"
-          ? t("{0} sẽ mở được CryptoTrust SOC và có quyền bảo mật cao nhất tương đương bạn.", name)
-          : roleNames[pending.role].note };
+      case "role_grant": {
+        const needsApproval = pending.role === "crypto_admin" && !pending.executeApproved;
+        return {
+          title: t("Cấp {0} cho {1}?", roleNames[pending.role].label, name),
+          confirm: needsApproval ? t("Gửi yêu cầu duyệt") : t("Cấp vai trò"),
+          description: needsApproval
+            ? t("Cấp quyền CryptoTrust cần duyệt hai người. Yêu cầu sẽ gửi sang hàng đợi CryptoTrust để quản trị viên thứ hai phê duyệt.")
+            : pending.role === "crypto_admin"
+              ? t("{0} sẽ mở được CryptoTrust SOC và có quyền bảo mật cao nhất tương đương bạn.", name)
+              : roleNames[pending.role].note,
+        };
+      }
       case "role_revoke": return {
         title: t("Thu {0} của {1}?", roleNames[pending.role].label, name), confirm: t("Thu vai trò"), danger: true,
         description: pending.role === "crypto_admin"
@@ -86,13 +96,17 @@ export function ActionDialog({ target, pending, onClose, onDeleted }: { target: 
           : t("Vai trò này sẽ bị đánh dấu thu hồi trong nhật ký bảo mật.") };
       case "grant": {
         const label = featureNames[pending.feature] ?? pending.feature;
+        const needsApproval = pending.feature === "app_admin" && !pending.executeApproved;
         return {
-          title: t("Cấp {0} cho {1}?", label, name), confirm: t("Cấp quyền"),
-          description: pending.feature === "app_admin"
-            ? t("Người này thấy và làm được mọi thứ trong trang Quản trị.")
-            : pending.feature === "couple_expenses"
-              ? t("Người này mở được Sổ chi tiêu.")
-              : t("Tính năng {0} sẽ bật ngay với tài khoản này.", pending.feature),
+          title: t("Cấp {0} cho {1}?", label, name),
+          confirm: needsApproval ? t("Gửi yêu cầu duyệt") : t("Cấp quyền"),
+          description: needsApproval
+            ? t("Cấp quyền quản trị ứng dụng cần duyệt hai người. Yêu cầu sẽ gửi sang CryptoTrust để phê duyệt trong vòng 24 giờ.")
+            : pending.feature === "app_admin"
+              ? t("Người này thấy và làm được mọi thứ trong trang Quản trị.")
+              : pending.feature === "couple_expenses"
+                ? t("Người này mở được Sổ chi tiêu.")
+                : t("Tính năng {0} sẽ bật ngay với tài khoản này.", pending.feature),
         };
       }
       case "revoke": {
@@ -161,12 +175,22 @@ export function ActionDialog({ target, pending, onClose, onDeleted }: { target: 
         fields: <Field label={t("Thời hạn")}>{id => <select id={id} className="field" value={minutes} onChange={event => setMinutes(Number(event.target.value))}>
           {mutes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}</Field> };
       case "unmute": return { title: t("Bỏ tắt tiếng {0}?", name), confirm: t("Bỏ tắt tiếng"), description: t("Người này gửi tin ở Kênh chung được ngay."), reasonOptional: true };
-      case "delete": return {
-        title: t("Xóa hẳn tài khoản {0}?", name), danger: true, confirm: t("Xóa hẳn tài khoản"),
-        description: t("Không hoàn tác được: tài khoản, ảnh, tin nhắn, bài viết và mọi dữ liệu của họ bị xóa như khi họ tự xóa. Nhóm có người khác được giao cho thành viên vào sớm nhất."),
-        ready: typed.trim().replace(/^@/, "").toLowerCase() === expected,
-        fields: <Field label={t("Gõ {0} để xác nhận", target.username ? `@${target.username}` : expected)}>{id =>
-          <input id={id} className="field" autoComplete="off" value={typed} onChange={event => setTyped(event.target.value)} />}</Field> };
+      case "delete": {
+        const needsApproval = !pending.executeApproved;
+        return {
+          title: t("Xóa hẳn tài khoản {0}?", name),
+          danger: true,
+          confirm: needsApproval ? t("Gửi yêu cầu duyệt") : t("Xóa hẳn tài khoản"),
+          description: needsApproval
+            ? t("Xóa hẳn tài khoản cần duyệt hai người trên CryptoTrust. Sau khi được duyệt, bạn sẽ quay lại đây nhập @username xác nhận để thực hiện trong 1 giờ.")
+            : t("Không hoàn tác được: tài khoản, ảnh, tin nhắn, bài viết và mọi dữ liệu của họ bị xóa như khi họ tự xóa. Nhóm có người khác được giao cho thành viên vào sớm nhất."),
+          ready: needsApproval ? true : typed.trim().replace(/^@/, "").toLowerCase() === expected,
+          fields: needsApproval
+            ? undefined
+            : <Field label={t("Gõ {0} để xác nhận", target.username ? `@${target.username}` : expected)}>{id =>
+                <input id={id} className="field" autoComplete="off" value={typed} onChange={event => setTyped(event.target.value)} />}</Field>,
+        };
+      }
     }
   })();
 
@@ -186,9 +210,23 @@ export function ActionDialog({ target, pending, onClose, onDeleted }: { target: 
       case "sign_out": return act({ action: "account.sign_out" }, after => t("Đã đăng xuất {0} khỏi {1} phiên.", name, after.sessions_ended ?? 0));
       case "profile": return act({ action: "profile.update", displayName: displayName.trim(), username: username.trim(), bio: bio.trim() }, () => t("Đã sửa hồ sơ của {0}.", name));
       case "clear_avatar": return act({ action: "profile.clear_avatar" }, () => t("Đã gỡ ảnh đại diện của {0}.", name));
-      case "role_grant": return act({ action: "role.grant", role: pending.role }, () => t("Đã cấp {0} cho {1}.", roleNames[pending.role].label, name));
+      case "role_grant":
+        if (pending.role === "crypto_admin" && !pending.executeApproved) {
+          return run(async () => {
+            await admin.requestApproval("role_grant", target.id, { role: "crypto_admin" }, reason.trim());
+            return t("Đã gửi yêu cầu duyệt cấp {0} cho {1} lên CryptoTrust.", roleNames[pending.role].label, name);
+          }, onClose);
+        }
+        return act({ action: "role.grant", role: pending.role }, () => t("Đã cấp {0} cho {1}.", roleNames[pending.role].label, name));
       case "role_revoke": return act({ action: "role.revoke", role: pending.role }, () => t("Đã thu {0} của {1}.", roleNames[pending.role].label, name));
-      case "grant": return act({ action: "feature.grant", feature: pending.feature }, () => t("Đã cấp {0} cho {1}.", featureNames[pending.feature] ?? pending.feature, name));
+      case "grant":
+        if (pending.feature === "app_admin" && !pending.executeApproved) {
+          return run(async () => {
+            await admin.requestApproval("role_grant", target.id, { role: "app_admin" }, reason.trim());
+            return t("Đã gửi yêu cầu duyệt cấp {0} cho {1} lên CryptoTrust.", featureNames[pending.feature] ?? pending.feature, name);
+          }, onClose);
+        }
+        return act({ action: "feature.grant", feature: pending.feature }, () => t("Đã cấp {0} cho {1}.", featureNames[pending.feature] ?? pending.feature, name));
       case "revoke": return act({ action: "feature.revoke", feature: pending.feature }, () => t("Đã thu {0} của {1}.", featureNames[pending.feature] ?? pending.feature, name));
       case "friend_add": return act({ action: "friend.add", otherId: pending.otherId }, () => t("Đã kết bạn {0} với {1}.", name, pending.otherName));
       case "friend_remove": return act({ action: "friend.remove", otherId: pending.otherId }, () => t("Đã gỡ kết nối với {0}.", pending.otherName));
@@ -206,7 +244,14 @@ export function ActionDialog({ target, pending, onClose, onDeleted }: { target: 
       case "push_reset": return act({ action: "push.reset" }, after => t("Đã gỡ {0} thiết bị.", after.devices_removed ?? 0));
       case "mute": return run(async () => { await admin.mute(target.id, minutes, reason.trim()); return t("Đã tắt tiếng {0} ở Kênh chung.", name); }, onClose);
       case "unmute": return run(async () => { await admin.mute(target.id, 0, reason.trim()); return t("Đã bỏ tắt tiếng {0}.", name); }, onClose);
-      case "delete": return run(async () => { await admin.deleteAccount(target.id, typed.trim(), reason.trim()); return t("Đã xóa tài khoản {0}.", name); }, () => { onClose(); onDeleted?.(); });
+      case "delete":
+        if (!pending.executeApproved) {
+          return run(async () => {
+            await admin.requestApproval("account_delete", target.id, {}, reason.trim());
+            return t("Đã gửi yêu cầu duyệt xóa tài khoản {0} lên CryptoTrust.", name);
+          }, onClose);
+        }
+        return run(async () => { await admin.deleteAccount(target.id, typed.trim(), reason.trim()); return t("Đã xóa tài khoản {0}.", name); }, () => { onClose(); onDeleted?.(); });
     }
   }
 

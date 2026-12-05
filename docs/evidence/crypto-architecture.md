@@ -222,6 +222,7 @@ Telemetry), the reasons, and the rule's ATT&CK/OWASP mapping.
 | H11 | `dpop_replayed` | 1 per actor / 5 min | T1550.001 · API2 |
 | H12 | `auto_block_created` | 1 per address / 5 min | T1499 · API4 |
 | H13 | `admin_token_invalid:` alg not allowed, alg/key mismatch, unknown kid, bad signature, wrong type, malformed | 3 per address / 5 min | API2, API8 |
+| H14 | `approval_self_approved` — sole active `crypto_admin` self-approved a dual-control request after 30 min | 1 per approval | T1078 · API5:2023 |
 
 Thresholds and windows live in the rule's `config` in the database and can be
 changed there; a rule can be switched off from the console (recorded). Closing
@@ -250,14 +251,16 @@ T9-SR-12 (0087), T9-SR-13 for account administration (0088), and T9-SR-14 signed
 path around the gateway, T9-SR-16 runtime detection and response (0090). A recorded run sets the status of every
 requirement it tested: pass when all its checks passed, fail otherwise.
 
-**A second path for account administration (0124, 2026-12-01, the owner's decision).** App admins can also suspend,
-sign out, edit, grant and revoke features on, clear the public writing of, and delete accounts from the app's own
-/admin pages, without the console. That path is guarded by the Supabase session and the `app_admin` feature, not by a
-bound DPoP session. Each change still needs a written reason and is appended to the same hash chain with its before
-and after (`policy_version = 'app-admin-v1'`, `source = 'dashboard'`, `metadata.via = 'admin'`, `session_id` null), so
-the chain verification and the signed batches cover it. The H10 correlation compares only chained events that carry a
-session, so these raise no "write outside the gateway" detection; they are told apart by their policy version.
-T9-SR-13 and T9-SR-15 therefore hold for the console's path; the /admin path is a documented exception to them.
+**Unified `/admin` through the CryptoTrust Gateway + Two-Person Approval (0127–0129, 2026-12-03).** Every `/admin/*`
+and `/tournaments/admin` operational RPC and the `admin-delete-account` proxy now passes through the 6-stage CryptoTrust
+Gateway (`/crypto/api/app-admin/*`) with a DPoP-bound token, v2 session-bound HMAC DB attestation (`private.assert_app_admin`),
+and hash-chained audit events (`policy_version = 'app-admin-v1' | 'app-admin-v2'`). Migration `0129` adds:
+- **Admin action review (`crypto_admin_reviews`)**: `crypto_admin` operators review `/admin` operations in `/crypto/review`
+  with strict transitions (`unreviewed → ok | suspicious`, `suspicious → resolved`) logged as `admin_events_reviewed`.
+- **Two-person approval (`crypto_approvals`)**: DB triggers on `public.admin_roles` (`crypto_admin`) and `public.feature_grants`
+  (`app_admin`), `admin_prepare_account_deletion`, and the Worker's early overlap key retirement handler require a single-use,
+  non-expired (`24h` pending / `1h` execute) approval from a second `crypto_admin`. When only one active `crypto_admin` exists,
+  self-approval unlocks after a 30-minute waiting period and automatically raises detection **H14** (`approval_self_approved`).
 
 Experiments (each recorded as a run: settings, raw samples, checks, percentiles):
 
@@ -302,7 +305,7 @@ Certificate Transparency vectors), `src/modules/crypto/crypto.test.ts`, and the 
 | F3 service to service | Envoy → service-a/b (lab) | mTLS with the gateway's SPIFFE id from the lab CA or a SPIRE SVID | E5 |
 | F4 policy decision | gateway → `policy.js` (in process); authorization bridge → OPA (lab) | deny by default, versioned decision with a reason; refusal when the PDP is down or late | E3, E8, E11 |
 | F5 telemetry | gateway → edge log (Durable Object) and Postgres hash chain; lab producers → Vector → OpenSearch | identifiers and hashes only; append-only chain with a verifier; batches signed by the gateway's audit key; request ids join the two logs | Audit → Seal/Verify, F6, E7, E12, gateway check `audit.*`, `correlation.request_id` |
-| F6 response | detection sweep → console → block/unblock, close with a note, rule switch, revoke one or every other session, rotate or retire a key, account actions | admin role + bound live session; reason and before/after in the chain before the change; the console's own address cannot be blocked | F6, gateway check `detect.*`, `keys.retire_now`, `sessions.revoke_others`, `guard.*`, `crypto_operations.test.sql` |
+| F6 response | detection sweep → console → block/unblock, close with a note, rule switch (H1–H14), revoke one or every other session, rotate or dual-control early key retire, two-person approvals & admin trail review | admin role + bound live session; DB-enforced two-person approval for `crypto_admin`/`app_admin` grants, account deletion, and early overlap key retirement; solo 30-min break-glass raises H14 | F6, gateway check `detect.*`, `keys.retire_now`, `sessions.revoke_others`, `guard.*`, `crypto_operations.test.sql`, `soc_review_approvals.test.sql` |
 
 Trust boundaries crossed: public internet → Cloudflare edge (F2); Worker → Supabase (F2, F4 in the database,
 F5); gateway → backend object check (F2); Envoy → workloads (F3); producers → SIEM (F5); console → response
