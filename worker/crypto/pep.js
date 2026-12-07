@@ -1,6 +1,7 @@
 import { HttpError, pseudonym, rpc } from "./http.js";
 import { admit, limitsOf, quota, strike } from "./guard.js";
 import { issueNonce, noncesEnabled, verifyDpop } from "./dpop.js";
+import { checkIngestPolicy, verifyIngestProof, verifyIngestToken } from "./ingest.js";
 import { decide } from "./policy.js";
 import { emit } from "./telemetry.js";
 import { supabaseUser, verifyToken } from "./tokens.js";
@@ -195,6 +196,19 @@ const PLANES = {
     }
     await quotaStep(call, "sandbox", "sandbox");
     call.trace.skip("policy", "decided_by_handler");
+  },
+
+  /**
+   * Signed external log ingestion plane (P3, Spec §B): reuses the 6 PEP stages:
+   *   guard (IP) -> token (RFC 9421 by source public JWK, 60s cache) -> proof (TLS 1.3 + nonce replay)
+   *   -> quota (30/min per keyid) -> policy (source active & org enabled) -> backend (ingest.js).
+   */
+  async ingest(call) {
+    await guardStep(call, "ip");
+    await call.trace.step("token", () => verifyIngestToken(call));
+    await call.trace.step("proof", () => verifyIngestProof(call));
+    await quotaStep(call, "ingest", "ingest");
+    await call.trace.step("policy", () => checkIngestPolicy(call));
   },
 };
 

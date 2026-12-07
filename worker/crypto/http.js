@@ -76,14 +76,19 @@ export function checkOrigin(request, env) {
   if (origin && !allowedOrigins(env).has(origin)) throw new HttpError(403, "origin_not_allowed");
 }
 
-export async function readBody(request, maxBytes = 64 * 1024) {
+export async function readRawBody(request, maxBytes = 64 * 1024) {
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > maxBytes) throw new HttpError(413, "body_too_large");
-  const text = await request.text();
-  if (text.length > maxBytes) throw new HttpError(413, "body_too_large");
-  if (!text) return { body: {}, raw: "" };
+  const buffer = await request.arrayBuffer();
+  if (buffer.byteLength > maxBytes) throw new HttpError(413, "body_too_large");
+  return { raw: new TextDecoder().decode(buffer), bytes: buffer.byteLength };
+}
+
+export async function readBody(request, maxBytes = 64 * 1024) {
+  const { raw } = await readRawBody(request, maxBytes);
+  if (!raw) return { body: {}, raw: "" };
   try {
-    return { body: JSON.parse(text), raw: text };
+    return { body: JSON.parse(raw), raw };
   } catch {
     throw new HttpError(400, "invalid_json");
   }
@@ -256,7 +261,8 @@ export async function serviceRpc(env, principal, name, args = {}, { requestId = 
     const pgCode = String(data?.code ?? "");
     if (pgCode === "P0002") throw new HttpError(404, "not_found", message);
     if (pgCode === "22023") throw new HttpError(400, "invalid_request", message);
-    if (response.status === 403 || /not authorized|permission denied/i.test(message)) {
+    if (pgCode === "P0001") throw new HttpError(409, "domain_conflict", message, { pg_code: pgCode, message });
+    if (response.status === 403 || /not authorized|permission denied|source_not_active|org_disabled|unknown_source/i.test(message)) {
       throw new HttpError(403, "not_authorized", message);
     }
     throw new HttpError(502, "database_error", "The database rejected the request.", { rpc: name, status: response.status, message });

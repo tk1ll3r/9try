@@ -7,7 +7,7 @@ const MAX_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
-const eventFields = [
+export const eventFields = [
   "event_id", "event_time", "request_id", "source", "event_type", "principal_hash", "client_id",
   "workload_id", "authn_method", "token_type", "alg", "kid", "iss", "aud_hash", "scope_set",
   "proof_status", "policy_id", "policy_version", "decision", "decision_reason", "route_template",

@@ -356,9 +356,15 @@ export interface CryptoConsoleApi extends RequestPort {
   socSetMember?(org: string, input: { user_id: string; role: string; revoke?: boolean }): Promise<{ org: string; user_id: string; role: string; revoked_at: string | null }>;
   socJobs?(org?: string): Promise<SocJobsResponse>;
   runSocHunts?(org?: string, windowSeconds?: number): Promise<SweepResult & { org?: string }>;
+  requestApproval?(kind: "rule_disable" | "soc_role_grant" | "source_activate", target: string, reason: string): Promise<ApprovalItem>;
+  socSources?(org?: string): Promise<SocSourcesResponse>;
+  registerSocSource?(input: SocRegisterSourceInput): Promise<SocSource>;
+  activateSocSource?(org: string, keyid: string): Promise<{ id: string; org: string; keyid: string; state: string; approval_id: string | null; activated_at: string }>;
+  revokeSocSource?(org: string, keyid: string, reason: string): Promise<{ id: string; org: string; keyid: string; state: string; revoked_at: string }>;
+  socSourceBatches?(org: string, keyid: string, limit?: number): Promise<SocSourceBatchesResponse>;
 }
 
-export type ApprovalKind = "role_grant" | "account_delete" | "key_retire";
+export type ApprovalKind = "role_grant" | "account_delete" | "key_retire" | "rule_disable" | "soc_role_grant" | "source_activate";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled" | "expired" | "executed";
 
 export interface ApprovalItem {
@@ -882,6 +888,70 @@ export interface SocJobsResponse {
   org: string;
   items: SocJob[];
   edge_streams: { source_id: string; last_seq: number; last_hash: string; gap_count: number; updated_at: string }[];
+}
+
+export type SocSourceKind = "forwarder" | "envoy" | "opa" | "keycloak" | "spire" | "vault" | "bridge" | "custom";
+export type SocSourceAlg = "ed25519" | "ecdsa-p256-sha256";
+export type SocSourceState = "pending" | "active" | "revoked";
+
+export interface SocSource {
+  id: string;
+  keyid: string;
+  name: string;
+  kind: SocSourceKind;
+  alg: SocSourceAlg;
+  state: SocSourceState;
+  last_seq: number;
+  last_batch_digest: string;
+  daily_quota: number;
+  today_events?: number;
+  today_rejected?: number;
+  today_batches?: number;
+  created_at: string;
+  activated_at: string | null;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  revoke_reason: string | null;
+}
+
+export interface SocSourcesResponse {
+  generated_at: string;
+  org: { id: string; slug: string; name: string; kind: string; enabled: boolean; daily_event_quota: number };
+  items: SocSource[];
+}
+
+export interface SocRegisterSourceInput {
+  org: string;
+  keyid: string;
+  name: string;
+  kind: SocSourceKind;
+  alg: SocSourceAlg;
+  public_jwk: Record<string, unknown>;
+  daily_quota?: number;
+}
+
+export interface SocSourceBatch {
+  id: string;
+  seq: number;
+  batch_digest: string;
+  prev_batch_digest: string;
+  event_count: number;
+  accepted_count: number;
+  rejected_count: number;
+  rejected_summary: { index?: number; field?: string; detector?: string; reason?: string }[];
+  receipt: string | null;
+  receipt_kid: string | null;
+  sent_at: string | null;
+  received_at: string;
+  seq_gap: boolean;
+}
+
+export interface SocSourceBatchesResponse {
+  generated_at: string;
+  org: string;
+  keyid: string;
+  last_seq: number;
+  items: SocSourceBatch[];
 }
 
 export interface Me {

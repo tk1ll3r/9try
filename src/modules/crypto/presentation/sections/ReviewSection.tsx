@@ -23,17 +23,24 @@ function kindLabel(kind: ApprovalKind, args: Record<string, unknown>): string {
     return t("Cấp quyền quản trị");
   }
   if (kind === "account_delete") return t("Xóa hẳn tài khoản");
+  if (kind === "rule_disable") return t("Tắt quy tắc phát hiện");
+  if (kind === "soc_role_grant") return t("Cấp quyền quản trị tổ chức SOC");
+  if (kind === "source_activate") return t("Kích hoạt nguồn log ký");
   return t("Thu hồi khóa ký sớm");
 }
 
 function approvalTargetText(item: ApprovalItem): string {
-  if (item.kind === "key_retire") return item.target;
+  if (item.kind === "key_retire" || item.kind === "rule_disable" || item.kind === "source_activate" || item.kind === "soc_role_grant") {
+    return item.target;
+  }
   if (item.target_name && item.target_username) return `${item.target_name} (@${item.target_username})`;
   return item.target_name || item.target_username || item.target;
 }
 
 function executeHref(item: ApprovalItem): string {
   if (item.kind === "key_retire") return "/crypto/keys";
+  if (item.kind === "source_activate" || item.kind === "soc_role_grant") return "/crypto/keys?tab=sources";
+  if (item.kind === "rule_disable") return "/crypto/detections";
   return `/admin/members?user=${encodeURIComponent(item.target)}`;
 }
 

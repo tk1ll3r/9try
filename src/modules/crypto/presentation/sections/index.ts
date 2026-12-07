@@ -102,6 +102,7 @@ const LEGACY_REDIRECTS: Record<string, { path: string; defaultTab?: string }> = 
   guard: { path: "/crypto/detections", defaultTab: "guard" },
   shield: { path: "/crypto/requests", defaultTab: "ddos" },
   access: { path: "/crypto/keys", defaultTab: "sessions" },
+  sources: { path: "/crypto/keys", defaultTab: "sources" },
   evidence: { path: "/crypto/verify", defaultTab: "matrix" },
   traceability: { path: "/crypto/verify", defaultTab: "matrix" },
   experiments: { path: "/crypto/verify", defaultTab: "benchmarks" },

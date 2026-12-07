@@ -21,6 +21,8 @@ export const DEFAULT_LIMITS = {
   token: { limit: 10, windowSeconds: 60 },
   api: { limit: 120, windowSeconds: 60 },
   sandbox: { limit: 100, windowSeconds: 10 },
+  // Signed log ingestion: 30 batches per minute per source keyid (Spec §B).
+  ingest: { limit: 30, windowSeconds: 60 },
   // Failed token or proof checks from one address before it is blocked for a while.
   // The console's own test suite and experiments make a few dozen on purpose within a minute.
   strike: { limit: 60, windowSeconds: 60, baseSeconds: 60, maxSeconds: 900 },

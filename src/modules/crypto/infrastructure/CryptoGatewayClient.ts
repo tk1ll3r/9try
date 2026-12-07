@@ -29,6 +29,10 @@ import type {
   SocJobsResponse,
   SocMembersResponse,
   SocOrgsResponse,
+  SocRegisterSourceInput,
+  SocSource,
+  SocSourceBatchesResponse,
+  SocSourcesResponse,
   SweepResult,
   Telemetry,
   Traceability,
@@ -383,6 +387,44 @@ export class CryptoGatewayClient implements RequestPort {
       method: "POST",
       body: JSON.stringify({ org, ...(windowSeconds === undefined ? {} : { window_seconds: windowSeconds }) }),
     });
+  }
+
+  requestApproval(kind: "rule_disable" | "soc_role_grant" | "source_activate", target: string, reason: string) {
+    return this.request<ApprovalItem>("/crypto/api/approvals/request", {
+      method: "POST",
+      body: JSON.stringify({ kind, target, reason }),
+    });
+  }
+
+  socSources(org = "9try") {
+    return this.request<SocSourcesResponse>(this.withQuery("/crypto/api/soc/sources", { org }));
+  }
+
+  registerSocSource(input: SocRegisterSourceInput) {
+    return this.request<SocSource>("/crypto/api/soc/sources", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  activateSocSource(org: string, keyid: string) {
+    return this.request<{ id: string; org: string; keyid: string; state: string; approval_id: string | null; activated_at: string }>(
+      `/crypto/api/soc/sources/${encodeURIComponent(keyid)}/activate`,
+      { method: "POST", body: JSON.stringify({ org }) },
+    );
+  }
+
+  revokeSocSource(org: string, keyid: string, reason: string) {
+    return this.request<{ id: string; org: string; keyid: string; state: string; revoked_at: string }>(
+      `/crypto/api/soc/sources/${encodeURIComponent(keyid)}/revoke`,
+      { method: "POST", body: JSON.stringify({ org, reason }) },
+    );
+  }
+
+  socSourceBatches(org: string, keyid: string, limit = 50) {
+    return this.request<SocSourceBatchesResponse>(
+      this.withQuery(`/crypto/api/soc/sources/${encodeURIComponent(keyid)}/batches`, { org, limit: String(limit) }),
+    );
   }
 
   private async reauthSession(): Promise<void> {

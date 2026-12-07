@@ -188,6 +188,109 @@ export async function mockCryptoGateway(page: Page) {
       edge_streams: [{ source_id: "cf-edge", last_seq: 412, last_hash: "c".repeat(64), gap_count: 0, updated_at: iso(1) }],
     });
     if (path === "/soc/hunts/run" && method === "POST") return answer(route, { ...cryptoData.sweep, org: "9try" });
+    if (path === "/soc/sources" && method === "GET") return answer(route, {
+      generated_at: iso(0),
+      org: { id: "org-9try", slug: "9try", name: "9try Platform", kind: "platform", enabled: true, daily_event_quota: 50000 },
+      items: [
+        {
+          id: "src-1",
+          keyid: "edge-fwd-1",
+          name: "Edge Forwarder",
+          kind: "forwarder",
+          alg: "ed25519",
+          state: "active",
+          last_seq: 12,
+          last_batch_digest: "a".repeat(64),
+          daily_quota: 20000,
+          today_events: 420,
+          today_rejected: 0,
+          today_batches: 4,
+          created_at: iso(1200),
+          activated_at: iso(1100),
+          last_seen_at: iso(2),
+          revoked_at: null,
+          revoke_reason: null,
+        },
+      ],
+    });
+    if (path === "/soc/sources" && method === "POST") {
+      const body = route.request().postDataJSON() as { keyid?: string; name?: string; kind?: string; alg?: string; daily_quota?: number } | null;
+      return answer(route, {
+        id: "src-new",
+        keyid: body?.keyid ?? "new-source-1",
+        name: body?.name ?? "New Source",
+        kind: body?.kind ?? "forwarder",
+        alg: body?.alg ?? "ed25519",
+        state: "pending",
+        last_seq: 0,
+        last_batch_digest: "",
+        daily_quota: body?.daily_quota ?? 20000,
+        created_at: iso(0),
+        activated_at: null,
+        last_seen_at: null,
+        revoked_at: null,
+        revoke_reason: null,
+      });
+    }
+    if (/^\/soc\/sources\/[^/]+\/batches$/.test(path) && method === "GET") return answer(route, {
+      generated_at: iso(0),
+      org: "9try",
+      keyid: path.split("/")[3],
+      last_seq: 12,
+      items: [
+        {
+          id: "batch-12",
+          seq: 12,
+          batch_digest: "a".repeat(64),
+          prev_batch_digest: "b".repeat(64),
+          event_count: 40,
+          accepted_count: 40,
+          rejected_count: 0,
+          rejected_summary: [],
+          receipt: "eyJhbGciOiJFUzI1NiIsInR5cCI6InNvYy1yZWNlaXB0K2p3dCJ9.e30.sig",
+          receipt_kid: "receipt-es256-20261207",
+          sent_at: iso(2),
+          received_at: iso(2),
+          seq_gap: false,
+        },
+      ],
+    });
+    if (/^\/soc\/sources\/[^/]+\/activate$/.test(path) && method === "POST") return answer(route, {
+      id: "src-1",
+      org: "9try",
+      keyid: path.split("/")[3],
+      state: "active",
+      approval_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      activated_at: iso(0),
+    });
+    if (/^\/soc\/sources\/[^/]+\/revoke$/.test(path) && method === "POST") return answer(route, {
+      id: "src-1",
+      org: "9try",
+      keyid: path.split("/")[3],
+      state: "revoked",
+      revoked_at: iso(0),
+    });
+    if (path === "/approvals/request" && method === "POST") {
+      const body = route.request().postDataJSON() as { kind?: string; target?: string; reason?: string } | null;
+      return answer(route, {
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        kind: body?.kind ?? "source_activate",
+        target: body?.target ?? "org-9try:new-source-1",
+        args: {},
+        reason: body?.reason ?? "Activate source",
+        status: "pending",
+        requested_by: "11111111-1111-4111-8111-111111111111",
+        requested_at: iso(0),
+        expires_at: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+        decided_by: null,
+        decided_at: null,
+        decision_note: null,
+        self_approved: false,
+        execute_by: null,
+        executed_by: null,
+        executed_at: null,
+      });
+    }
     if (path === "/app-admin/rpc/admin_my_approvals") return answer(route, { items: [] });
     if (path === "/review/admin-trail" && method === "GET") return answer(route, {
       items: [

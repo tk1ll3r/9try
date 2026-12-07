@@ -12,9 +12,10 @@ import { useNow } from "../live";
 import { RunActions, Segmented } from "../parts";
 import { Badge, Cell, errorText, key, LabModule, Loading, Mono, QueryError, relative, Row, Table, Tabs } from "../ui";
 import AccessSection from "./AccessSection";
+import SourcesSection from "./SourcesSection";
 import type { SectionProps } from ".";
 
-type PageTab = "keys" | "sessions";
+type PageTab = "keys" | "sessions" | "sources";
 
 export default function KeysSection({ api }: SectionProps) {
   const client = useQueryClient();
@@ -27,7 +28,8 @@ export default function KeysSection({ api }: SectionProps) {
   const [retireReason, setRetireReason] = useState("");
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
 
-  const pageTab: PageTab = params.get("tab") === "sessions" ? "sessions" : "keys";
+  const rawTab = params.get("tab");
+  const pageTab: PageTab = rawTab === "sessions" || rawTab === "sources" ? rawTab : "keys";
   const setPageTab = (nextTab: PageTab) => {
     setParams(current => {
       const next = new URLSearchParams(current);
@@ -96,11 +98,14 @@ export default function KeysSection({ api }: SectionProps) {
         tabs={[
           { id: "keys", label: t("Khóa ký JWKS & Xoay khóa") },
           { id: "sessions", label: t("Phiên DPoP & Xác thực DB HMAC") },
+          { id: "sources", label: t("Nguồn & tổ chức") },
         ]}
       />
 
       {pageTab === "sessions" ? (
         <AccessSection api={api} />
+      ) : pageTab === "sources" ? (
+        <SourcesSection api={api} />
       ) : keys.isPending ? (
         <Loading />
       ) : keys.error ? (

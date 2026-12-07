@@ -103,17 +103,20 @@ export const reviewRoutes = [
     },
   }),
 
-  // A two-person request from the console: switching off H6, H10 or H14 (0132) or granting SOC org admin/owner (0136).
+  // A two-person request from the console: switching off H6/H10/H14 (0132), granting SOC admin/owner (0136), or activating an ingest source (0137).
   route("POST", "/crypto/api/approvals/request", {
     ...operate,
     event: "approval_requested",
     handler: async call => {
       const { kind, target, reason } = await body(call);
-      if (kind !== "rule_disable" && kind !== "soc_role_grant") throw new HttpError(400, "approval_kind_invalid");
+      if (kind !== "rule_disable" && kind !== "soc_role_grant" && kind !== "source_activate") throw new HttpError(400, "approval_kind_invalid");
       if (kind === "rule_disable" && (typeof target !== "string" || !/^H[0-9]{1,2}$/.test(target))) {
         throw new HttpError(400, "approval_target_invalid");
       }
-      if (kind === "soc_role_grant" && (typeof target !== "string" || !/^[a-z0-9][a-z0-9-]{1,31}:[0-9a-f-]{36}:(owner|admin)$/i.test(target))) {
+      if (kind === "soc_role_grant" && (typeof target !== "string" || !/^(?:[a-z0-9][a-z0-9-]{1,31}|[0-9a-f-]{36}):[0-9a-f-]{36}:(owner|admin)$/i.test(target))) {
+        throw new HttpError(400, "approval_target_invalid");
+      }
+      if (kind === "source_activate" && (typeof target !== "string" || !/^(?:[a-z0-9][a-z0-9-]{1,31}|[0-9a-f-]{36}):[a-z0-9][a-z0-9._-]{2,63}$/i.test(target))) {
         throw new HttpError(400, "approval_target_invalid");
       }
       const trimmed = typeof reason === "string" ? reason.trim() : "";

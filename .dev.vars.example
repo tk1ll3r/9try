@@ -28,3 +28,7 @@ CRYPTO_GAN_API_KEY=topic09-local-gan-token
 # CRYPTO_STEPUP_KEY=<same command>
 # Continuous SOC minute cron (P2, migration 0136): defaults to off; set to "on" to enable edge flush, STH & heartbeat.
 # CRYPTO_SOC_CRON=off
+# Signed external log ingestion (P3, migration 0137): defaults to off; set to "on" once sources are registered.
+# CRYPTO_INGEST=off
+# Loopback-only local testing without TLS 1.3 (never set in production):
+# CRYPTO_INGEST_ALLOW_LOCAL_HTTP=true

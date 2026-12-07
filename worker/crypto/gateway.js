@@ -82,8 +82,9 @@ export async function handleCryptoRequest(request, env, ctx) {
       throw new HttpError(404, "crypto_route_not_found");
     }
     const payload = await enforce(call);
-    emit(env, ctx, { ...event, status: 200, decision: "allow", reason: null, latency_ms: Date.now() - started });
-    return respond(payload, 200);
+    const okStatus = call.status ?? call.route?.status ?? 200;
+    emit(env, ctx, { ...event, status: okStatus, decision: "allow", reason: null, latency_ms: Date.now() - started });
+    return respond(payload, okStatus);
   } catch (error) {
     const known = error instanceof HttpError;
     const status = known ? error.status : 500;
@@ -96,7 +97,9 @@ export async function handleCryptoRequest(request, env, ctx) {
     }
     // Outside the sandbox, a caller refused at the token or proof step learns only that it was refused
     // and the request id; which check failed is in the edge log, where the console reads it.
-    const quiet = call.route?.plane !== "sandbox" && ["token", "proof"].includes(trace.failed?.step) && code !== "use_dpop_nonce";
+    // Transport/size/service-availability codes (503, 413, 403 tls_1_3_required, 400 use_dpop_nonce) are preserved.
+    const preserve = status >= 500 || status === 413 || status === 409 || status === 422 || code === "use_dpop_nonce" || code === "tls_1_3_required";
+    const quiet = !preserve && call.route?.plane !== "sandbox" && ["token", "proof"].includes(trace.failed?.step);
     if (quiet) return respond({ error: "unauthorized", reason: null, message: "Authentication failed.", request_id: event.request_id }, status === 403 ? 401 : status, { quiet: true });
     return respond({
       error: code,
@@ -104,6 +107,7 @@ export async function handleCryptoRequest(request, env, ctx) {
       message: status >= 500 ? "The CryptoTrust gateway could not complete the request." : error.message,
       request_id: event.request_id,
       ...(status === 429 ? { retry_after: error.detail?.retry_after } : {}),
+      ...(known && error.detail?.extra && typeof error.detail.extra === "object" ? error.detail.extra : {}),
     }, status);
   }
 }

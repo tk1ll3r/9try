@@ -322,12 +322,12 @@ select private.append_crypto_event('{"source":"db","event_type":"p2_seed","decis
 
 set local role anon;
 
--- 4.1 edge_ingest contiguous batch
+-- 4.1 edge_ingest contiguous batch (use isolated test source_id so live local DB rows don't collide)
 select is(
   (pg_temp.gw_call_service('svc:cron', jsonb_build_object(
     'fn', 'soc_svc_edge_ingest',
     'args', jsonb_build_object(
-      'p_source_id', 'cf-edge',
+      'p_source_id', 'cf-edge-test',
       'p_batch_digest', repeat('a', 64),
       'p_signature', 'eyJhbGciOiJFUzI1NiIsInR5cCI6ImVkZ2UtYmF0Y2gran d0In0.e30.sig',
       'p_kid', 'edge-es256-test',
@@ -347,7 +347,7 @@ select is(
   (pg_temp.gw_call_service('svc:cron', jsonb_build_object(
     'fn', 'soc_svc_edge_ingest',
     'args', jsonb_build_object(
-      'p_source_id', 'cf-edge',
+      'p_source_id', 'cf-edge-test',
       'p_events', jsonb_build_array(
         jsonb_build_object('seq', 1, 'event_time', 1795003140000, 'event_type', 'crypto_api_request', 'prev_hash', '', 'row_hash', repeat('1', 64)),
         jsonb_build_object('seq', 2, 'event_time', 1795003141000, 'event_type', 'crypto_api_request', 'prev_hash', repeat('1', 64), 'row_hash', repeat('2', 64))
@@ -363,7 +363,7 @@ select is(
   (pg_temp.gw_call_service('svc:cron', jsonb_build_object(
     'fn', 'soc_svc_edge_ingest',
     'args', jsonb_build_object(
-      'p_source_id', 'cf-edge',
+      'p_source_id', 'cf-edge-test',
       'p_events', jsonb_build_array(
         jsonb_build_object('seq', 5, 'event_time', 1795003145000, 'event_type', 'crypto_api_request', 'prev_hash', repeat('9', 64), 'row_hash', repeat('5', 64))
       )
@@ -449,14 +449,15 @@ select is(
 reset role;
 
 select ok(
-  exists (select 1 from soc.alerts where rule_id = 'H6' and fingerprint = 'H6|edge_stream|cf-edge|5')
+  exists (select 1 from soc.alerts where rule_id = 'H6' and fingerprint = 'H6|edge_stream|cf-edge-test|5')
   and exists (select 1 from soc.alerts where rule_id = 'H6' and fingerprint = 'H6|sth|tree_shrunk|10|5'),
   'edge stream gap and STH conflict both raise H6 alerts in soc.alerts'
 );
 
 -- ---- 5. Continuous jobs: soc_tick(), H23 stalled-job alert & soc_retention() -------------------------------
--- Make worker-cron appear overdue (> 3 * 180s = 540s)
+-- Make worker-cron appear overdue (> 3 * 180s = 540s) and reset hunts watermark inside this rolled-back tx
 update soc.jobs set last_ok_at = '2026-11-18T11:40:00Z'::timestamptz where name = 'worker-cron';
+update soc.jobs set watermark_id = 0, watermark_time = null where name = 'hunts:9try';
 
 -- Insert a stale event older than 30 days and a fresh event
 insert into soc.events (org_id, source_kind, source_id, source_seq, event_time, source, event_type, decision)
