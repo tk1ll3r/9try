@@ -9,39 +9,7 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ══ CryptoTrust SOC — Quiet Signal (monochrome white/black/zinc + red for anomalies only) ═════════════════
-   Shared tokens live in src/kernel/ui/console.css (--q-*). Legacy --ops-* names alias --q-* cleanly. */
-[data-surface="ops"] {
-  --ops-plane: var(--q-canvas);
-  --ops-panel: var(--q-panel);
-  --ops-soft: var(--q-soft);
-  --ops-hover: var(--q-hover);
-  --ops-line: var(--q-line);
-  --ops-line-strong: var(--q-line-strong);
-  --ops-ink: var(--q-ink);
-  --ops-muted: var(--q-muted);
-  --ops-accent: var(--q-ink);
-  --ops-on-accent: var(--q-on-ink);
-  --ops-ok: var(--q-ink);
-  --ops-on-ok: var(--q-on-ink);
-  --ops-warn: var(--q-sig-ink);
-  --ops-danger: var(--q-sig-ink);
-  --ops-violet: var(--q-ink);
-  --ops-mono: var(--q-mono);
-  --ops-shadow: var(--q-shadow);
-  --ops-shadow-hover: var(--q-shadow-hover);
-
-  --ops-ok-bg: var(--q-soft);
-  --ops-warn-bg: var(--q-sig-soft);
-  --ops-danger-bg: var(--q-sig-soft);
-  --ops-info-bg: var(--q-soft);
-  --ops-violet-bg: var(--q-soft);
-
-  --console-header: var(--q-panel);
-  --cyan: var(--q-ink);
-  --rose: var(--q-sig-ink);
-  --amber: var(--q-sig-ink);
-  --violet: var(--q-ink);
-}
+   All canonical --q-* tokens live exclusively in src/kernel/ui/console.css (legacy --ops-* aliases removed in P5.0). */
 
 /* ── Standalone SOC Workspace Shell (no grid, no glass blur, no decorative halos) ──────────────────────── */
 .ops-workspace {

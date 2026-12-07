@@ -1,7 +1,7 @@
-// Tactical Slate Sharp primitives shared by every section of the CryptoTrust SOC console.
+// Quiet Signal primitives shared by every section of the CryptoTrust SOC console.
 import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, RefreshCw, TriangleAlert } from "lucide-react";
-import { Children, cloneElement, createContext, isValidElement, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { Children, cloneElement, createContext, isValidElement, useContext, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { ChainVerification, CryptoConsoleApi } from "../domain/CryptoGateway";
 import { t } from "../../../kernel/i18n";
 
@@ -47,8 +47,8 @@ export function relative(value: string | number | null | undefined, now = Date.n
     return seconds < 0 ? t("{0} giờ trước", hours) : t("còn {0} giờ", hours);
   }
   if (size < 7 * 86_400) {
-    const days = Math.round(size / 86_400);
-    return seconds < 0 ? t("{0} ngày trước", days) : t("còn {0} ngày", days);
+    const daysCount = Math.round(size / 86_400);
+    return seconds < 0 ? t("{0} ngày trước", daysCount) : t("còn {0} ngày", daysCount);
   }
   return new Date(at).toLocaleDateString();
 }
@@ -62,37 +62,46 @@ export function When({ value, now }: { value: string | number | null | undefined
 }
 
 export function errorText(error: unknown) {
-  return error instanceof Error ? error.message : "The request failed.";
+  return error instanceof Error ? error.message : t("Yêu cầu thất bại.");
 }
 
-/** Sharp Tactical Panel Card (1px machined hairline, 10px cut, crisp surface). */
+/** Tracks heading depth so Cards nested inside a LabModule render <h3> under the module's <h2>. */
+const HeadingDepth = createContext<2 | 3>(2);
+
+/** Sharp Quiet Signal Panel Card (1px machined hairline, 10px cut, crisp surface). */
 export function Card({
   title,
   action,
+  headingLevel,
   children,
   className = "",
 }: {
   title?: ReactNode;
   action?: ReactNode;
+  headingLevel?: 2 | 3;
   children: ReactNode;
   className?: string;
 }) {
+  const inherited = useContext(HeadingDepth);
+  const level = headingLevel ?? inherited;
+  const Heading = level === 3 ? "h3" : "h2";
+
   return (
     <section
-      className={`ops-card min-w-0 rounded-[10px] border border-[var(--ops-line)] bg-[var(--ops-panel)] p-4 ${className}`}
+      className={`ops-card min-w-0 rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] p-4 ${className}`}
     >
       {(title || action) && (
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
-          {title && <h2 className="text-sm font-extrabold tracking-tight text-[var(--ops-ink)]">{title}</h2>}
+          {title && <Heading className="text-sm font-semibold tracking-tight text-[var(--q-ink)]">{title}</Heading>}
           {action}
         </div>
       )}
-      {children}
+      <HeadingDepth.Provider value={3}>{children}</HeadingDepth.Provider>
     </section>
   );
 }
 
-/** Collapsible Tactical Module Container. */
+/** Collapsible Quiet Signal Module Container with unique accessible collapse label & h2 → h3 depth. */
 export function LabModule({
   id,
   code,
@@ -117,31 +126,36 @@ export function LabModule({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const titleText = typeof title === "string" ? title : (code ?? "");
+  const toggleAria = titleText
+    ? (open ? t("Thu gọn {0}", titleText) : t("Mở rộng {0}", titleText))
+    : (open ? t("Thu gọn") : t("Mở rộng"));
+
   return (
     <section
       id={id}
       data-lab-module={code || undefined}
       data-open={open ? "true" : "false"}
-      className={`ops-lab-module min-w-0 overflow-hidden rounded-[10px] border border-[var(--ops-line)] bg-[var(--ops-panel)] ${className}`}
+      className={`ops-lab-module min-w-0 overflow-hidden rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] ${className}`}
     >
       <div className="ops-lab-module-header flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {icon && (
-            <div className="ops-glyph-box grid size-10 shrink-0 place-items-center text-[var(--ops-accent)]">
+            <div className="ops-glyph-box grid size-10 shrink-0 place-items-center text-[var(--q-ink)]">
               {icon}
             </div>
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {code && (
-                <span className="inline-flex items-center rounded border border-[var(--ops-line-strong)] bg-[var(--ops-panel)] px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-accent)]">
+                <span className="inline-flex items-center rounded border border-[var(--q-line-strong)] bg-[var(--q-panel)] px-1.5 py-0.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--q-ink)]">
                   {code}
                 </span>
               )}
-              <h2 className="text-sm font-black tracking-tight text-[var(--ops-ink)]">{title}</h2>
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--q-ink)]">{title}</h2>
               {badge}
             </div>
-            {subtitle && <div className="mt-0.5 text-xs leading-5 text-[var(--ops-muted)]">{subtitle}</div>}
+            {subtitle && <div className="mt-0.5 text-xs leading-5 text-[var(--q-muted)]">{subtitle}</div>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -149,17 +163,18 @@ export function LabModule({
           <button
             type="button"
             aria-expanded={open}
+            aria-label={toggleAria}
             onClick={() => setOpen(prev => !prev)}
             className="ops-icon-button !text-xs"
           >
             <span>{open ? t("Thu gọn") : t("Mở rộng")}</span>
-            <ChevronDown size={14} className={`transition-transform duration-150 ${open ? "rotate-180 text-[var(--ops-accent)]" : "text-[var(--ops-muted)]"}`} aria-hidden="true" />
+            <ChevronDown size={14} className={`transition-transform duration-150 ${open ? "rotate-180 text-[var(--q-ink)]" : "text-[var(--q-muted)]"}`} aria-hidden="true" />
           </button>
         </div>
       </div>
       {open && (
-        <div className="ops-lab-module-body border-t border-[var(--ops-line)] p-4">
-          {children}
+        <div className="ops-lab-module-body border-t border-[var(--q-line)] p-4">
+          <HeadingDepth.Provider value={3}>{children}</HeadingDepth.Provider>
         </div>
       )}
     </section>
@@ -226,7 +241,7 @@ export function toneFor(value: string): Tone {
   if (PASS_VALUES.has(normalized)) return "quiet";
   if (["critical", "broken", "tampered"].includes(normalized)) return "critical";
   if (["fail", "high", "revoked", "suspicious", "overdue", "rejected"].includes(normalized)) return "alert";
-  if (["open", "pending", "medium", "warn", "warning", "off", "acknowledged", "verify"].includes(normalized)) return "ink";
+  if (["open", "pending", "medium", "warn", "warning", "off", "acknowledged", "triaged", "investigating", "verify"].includes(normalized)) return "ink";
   return "quiet";
 }
 
@@ -258,7 +273,7 @@ export function Table({
   columns,
   children,
   empty = false,
-  emptyText = "No rows yet.",
+  emptyText,
   scroll = false,
 }: {
   columns: string[];
@@ -268,24 +283,24 @@ export function Table({
   scroll?: boolean;
 }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-panel)]">
+    <div className="min-w-0 overflow-hidden rounded-[8px] border border-[var(--q-line)] bg-[var(--q-panel)]">
       <div className={scroll ? "max-h-[32rem] overflow-auto overscroll-x-contain" : "overflow-x-auto overscroll-x-contain"}>
         <table className="w-full border-collapse text-left text-[13px] max-sm:block sm:min-w-[42rem]">
-          <thead className="sticky top-0 z-[1] border-b border-[var(--ops-line)] bg-[var(--ops-soft)] font-mono text-xs text-[var(--ops-muted)] max-sm:hidden">
+          <thead className="sticky top-0 z-[1] border-b border-[var(--q-line)] bg-[var(--q-soft)] font-mono text-xs text-[var(--q-muted)] max-sm:hidden">
             <tr>
               {columns.map((column, index) => (
-                <th key={`${index}-${column}`} scope="col" className="whitespace-nowrap px-3.5 py-2.5 font-bold uppercase tracking-wider text-[var(--ops-muted)]">
+                <th key={`${index}-${column}`} scope="col" className="whitespace-nowrap px-3.5 py-2.5 font-bold uppercase tracking-wider text-[var(--q-muted)]">
                   {column}
                 </th>
               ))}
             </tr>
           </thead>
           <Columns.Provider value={columns}>
-            <tbody className="divide-y divide-[var(--ops-line)] max-sm:block max-sm:divide-y-0 max-sm:p-2">
+            <tbody className="divide-y divide-[var(--q-line)] max-sm:block max-sm:divide-y-0 max-sm:p-2">
               {empty ? (
                 <tr className="max-sm:block">
-                  <td colSpan={columns.length} className="px-4 py-8 text-center text-sm font-semibold text-[var(--ops-muted)] max-sm:block">
-                    {emptyText}
+                  <td colSpan={columns.length} className="px-4 py-8 text-center text-sm font-semibold text-[var(--q-muted)] max-sm:block">
+                    {emptyText ?? t("Chưa có dữ liệu.")}
                   </td>
                 </tr>
               ) : (
@@ -303,7 +318,7 @@ export function Row({ children }: { children: ReactNode }) {
   const columns = useContext(Columns);
   let index = -1;
   return (
-    <tr className="border-b border-[var(--ops-line)] align-top transition-colors hover:bg-[var(--ops-hover)]/60 last:border-b-0 max-sm:block max-sm:my-2 max-sm:rounded-[8px] max-sm:border max-sm:border-[var(--ops-line)] max-sm:bg-[var(--ops-panel)] max-sm:p-3">
+    <tr className="border-b border-[var(--q-line)] align-top transition-colors hover:bg-[var(--q-hover)]/60 last:border-b-0 max-sm:block max-sm:my-2 max-sm:rounded-[8px] max-sm:border max-sm:border-[var(--q-line)] max-sm:bg-[var(--q-panel)] max-sm:p-3">
       {Children.map(children, child => {
         if (!isValidElement(child)) return child;
         index += 1;
@@ -317,9 +332,9 @@ export function Cell({ children, className = "", label }: { children?: ReactNode
   return (
     <td
       data-label={label || undefined}
-      className={`px-3.5 py-2.5 tabular-nums text-[var(--ops-ink)] max-sm:flex max-sm:min-w-0 max-sm:gap-3 max-sm:py-1.5 ${
+      className={`px-3.5 py-2.5 tabular-nums text-[var(--q-ink)] max-sm:flex max-sm:min-w-0 max-sm:gap-3 max-sm:py-1.5 ${
         label
-          ? "max-sm:before:w-28 max-sm:before:shrink-0 max-sm:before:font-mono max-sm:before:text-xs max-sm:before:font-bold max-sm:before:text-[var(--ops-muted)] max-sm:before:content-[attr(data-label)]"
+          ? "max-sm:before:w-28 max-sm:before:shrink-0 max-sm:before:font-mono max-sm:before:text-xs max-sm:before:font-bold max-sm:before:text-[var(--q-muted)] max-sm:before:content-[attr(data-label)]"
           : ""
       } ${className}`}
     >
@@ -329,49 +344,87 @@ export function Cell({ children, className = "", label }: { children?: ReactNode
 }
 
 export function Mono({ children }: { children: ReactNode }) {
-  return <span className="font-mono text-xs break-all font-medium tracking-tight text-[var(--ops-ink)]">{children}</span>;
+  return <span className="font-mono text-xs break-all font-medium tracking-tight text-[var(--q-ink)]">{children}</span>;
 }
 
 export function Json({ value }: { value: unknown }) {
   return (
-    <pre className="max-h-40 max-w-full overflow-auto rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3 font-mono text-xs leading-5 text-[var(--ops-ink)]">
+    <pre className="max-h-40 max-w-full overflow-auto rounded-[7px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3 font-mono text-xs leading-5 text-[var(--q-ink)]">
       {JSON.stringify(value, null, 2) ?? "null"}
     </pre>
   );
 }
 
+/**
+ * WAI-ARIA Tabs: role="tablist" + role="tab" with aria-controls, roving tabIndex,
+ * ArrowLeft / ArrowRight / Home / End keyboard navigation, and optional role="tabpanel" wrapper.
+ */
 export function Tabs<Id extends string>({
   label,
   value,
   onChange,
   tabs,
+  panelId,
+  children,
 }: {
   label: string;
   value: Id;
   onChange: (id: Id) => void;
   tabs: readonly { id: Id; label: string; count?: number | null }[];
+  panelId?: string;
+  children?: ReactNode;
 }) {
-  return (
-    <div role="tablist" aria-label={label} className="shell-tabs-scroll flex gap-1 overflow-x-auto overscroll-x-contain rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-1">
-      {tabs.map(tab => {
+  const baseId = useId();
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const activeTabId = `${baseId}-tab-${value}`;
+  const resolvedPanelId = panelId ?? (children !== undefined ? `${baseId}-panel-${value}` : undefined);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!tabs.length) return;
+    const currentIndex = Math.max(0, tabs.findIndex(item => item.id === value));
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const target = tabs[nextIndex];
+      onChange(target.id);
+      refs.current[nextIndex]?.focus();
+    }
+  };
+
+  const tablist = (
+    <div
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="shell-tabs-scroll flex gap-1 overflow-x-auto overscroll-x-contain rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-1"
+    >
+      {tabs.map((tab, index) => {
         const active = value === tab.id;
         return (
           <button
             key={tab.id}
+            ref={el => { refs.current[index] = el; }}
+            id={`${baseId}-tab-${tab.id}`}
             type="button"
             role="tab"
             aria-selected={active}
+            aria-controls={resolvedPanelId}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[6px] px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] ${
+            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[6px] px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
               active
-                ? "bg-[var(--ops-ink)] text-[var(--ops-panel)]"
-                : "text-[var(--ops-muted)] hover:bg-[var(--ops-hover)] hover:text-[var(--ops-ink)]"
+                ? "bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                : "text-[var(--q-muted)] hover:bg-[var(--q-hover)] hover:text-[var(--q-ink)]"
             }`}
           >
             {tab.label}
             {tab.count ? (
               <span className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                active ? "bg-white/20 text-inherit" : "border border-[var(--ops-line)] bg-[var(--ops-panel)] text-[var(--ops-ink)]"
+                active ? "bg-white/20 text-inherit" : "border border-[var(--q-line)] bg-[var(--q-panel)] text-[var(--q-ink)]"
               }`}>
                 {tab.count}
               </span>
@@ -381,44 +434,56 @@ export function Tabs<Id extends string>({
       })}
     </div>
   );
+
+  if (children === undefined) return tablist;
+  return (
+    <div className="space-y-4">
+      {tablist}
+      <div role="tabpanel" id={resolvedPanelId} aria-labelledby={activeTabId} tabIndex={0} className="focus-visible:outline-none">
+        {children}
+      </div>
+    </div>
+  );
 }
 
-export function Loading({ label = "Loading content…" }: { label?: string } = {}) {
+export function Loading({ label }: { label?: string } = {}) {
+  const text = label ?? t("Đang tải nội dung…");
   return (
     <Card>
-      <div role="status" aria-label={label} className="space-y-3.5">
+      <div role="status" aria-label={text} className="space-y-3.5">
         <div className="skeleton h-5 w-48 max-w-full rounded" aria-hidden="true" />
         <div className="skeleton h-24 rounded" aria-hidden="true" />
         <div className="skeleton h-16 rounded" aria-hidden="true" />
-        <span className="sr-only">{label}</span>
+        <span className="sr-only">{text}</span>
       </div>
     </Card>
   );
 }
 
-export function InlineSkeleton({ lines = 3, label = "Loading…" }: { lines?: number; label?: string }) {
+export function InlineSkeleton({ lines = 3, label }: { lines?: number; label?: string }) {
+  const text = label ?? t("Đang tải…");
   return (
-    <div role="status" aria-label={label} className="space-y-2 py-2">
+    <div role="status" aria-label={text} className="space-y-2 py-2">
       {Array.from({ length: lines }, (_, index) => (
         <div key={index} aria-hidden="true" className={`skeleton h-4 rounded ${index === 0 ? "w-2/5" : index === lines - 1 ? "w-3/4" : "w-full"}`} />
       ))}
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{text}</span>
     </div>
   );
 }
 
 export function QueryError({ error, retry }: { error: unknown; retry: () => void }) {
   return (
-    <Card className="border-[var(--ops-warn)]">
+    <Card className="border-[var(--q-sig-ink)]">
       <div role="alert" className="flex items-start gap-3">
-        <div className="grid size-10 shrink-0 place-items-center rounded-[7px] border border-[color-mix(in_srgb,var(--ops-warn)_50%,transparent)] bg-[var(--ops-warn-bg)] text-[var(--ops-warn)]">
+        <div className="grid size-10 shrink-0 place-items-center rounded-[7px] border border-[color-mix(in_srgb,var(--q-sig-ink)_50%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]">
           <TriangleAlert size={19} aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-black text-[var(--ops-ink)]">The gateway could not answer.</p>
-          <p className="mt-1 text-xs text-[var(--ops-muted)]">{errorText(error)}</p>
+          <p className="text-sm font-semibold text-[var(--q-ink)]">{t("Cổng bảo mật không phản hồi.")}</p>
+          <p className="mt-1 text-xs text-[var(--q-muted)]">{errorText(error)}</p>
           <Button className="mt-3" variant="secondary" onClick={retry}>
-            <RefreshCw size={14} aria-hidden="true" /> Retry
+            <RefreshCw size={14} aria-hidden="true" /> {t("Thử lại")}
           </Button>
         </div>
       </div>
@@ -427,16 +492,16 @@ export function QueryError({ error, retry }: { error: unknown; retry: () => void
 }
 
 export function ChainResult({ result, error, pending }: { result?: ChainVerification; error: unknown; pending: boolean }) {
-  if (pending) return <p role="status" className="text-xs font-semibold text-[var(--ops-muted)]">{t("Đang kiểm tra từng mã băm sự kiện…")}</p>;
-  if (error) return <p role="alert" className="text-xs font-bold text-[var(--ops-danger)]">{errorText(error)}</p>;
-  if (!result) return <p role="status" className="text-xs font-semibold text-[var(--ops-muted)]">{t("Chuỗi chưa được xác minh trong phiên xem này.")}</p>;
+  if (pending) return <p role="status" className="text-xs font-semibold text-[var(--q-muted)]">{t("Đang kiểm tra từng mã băm sự kiện…")}</p>;
+  if (error) return <p role="alert" className="text-xs font-bold text-[var(--q-sig-ink)]">{errorText(error)}</p>;
+  if (!result) return <p role="status" className="text-xs font-semibold text-[var(--q-muted)]">{t("Chuỗi chưa được xác minh trong phiên xem này.")}</p>;
   return (
     <div
       role={result.ok ? "status" : "alert"}
       className={`rounded-[7px] border p-3 text-xs ${
         result.ok
-          ? "border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] text-[var(--ops-ok)]"
-          : "border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)] text-[var(--ops-danger)]"
+          ? "border-[color-mix(in_srgb,var(--q-ink)_45%,transparent)] bg-[var(--q-soft)] text-[var(--q-ink)]"
+          : "border-[color-mix(in_srgb,var(--q-sig-ink)_45%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]"
       }`}
     >
       <p className="font-mono text-sm font-bold">
@@ -448,7 +513,7 @@ export function ChainResult({ result, error, pending }: { result?: ChainVerifica
               ? t("⚠ Lỗ hổng chỉ số lá tại sự kiện #{0}", result.first_bad_event_id ?? "?")
               : t("⚠ Chuỗi đứt tại sự kiện #{0}", result.first_bad_event_id ?? "?")}
       </p>
-      <p className="mt-1 font-mono text-xs text-[var(--ops-ink)] tabular-nums">
+      <p className="mt-1 font-mono text-xs text-[var(--q-ink)] tabular-nums">
         {t("Đã kiểm tra {0} sự kiện · đầu chuỗi {1}", number(result.checked, 0), short(result.stored_head, 18))}
         {result.redacted_metadata ? ` · ${t("{0} dòng ẩn danh metadata", number(result.redacted_metadata, 0))}` : ""}
       </p>
@@ -469,21 +534,21 @@ export function ChainPanel({ chain, api }: { chain: { head_event_id: number; hea
     >
       {chain ? (
         <div className="space-y-2 text-xs">
-          <div className="flex justify-between gap-3 border-b border-[var(--ops-line)] pb-2">
-            <span className="font-semibold text-[var(--ops-muted)]">{t("Sự kiện đầu chuỗi")}</span>
+          <div className="flex justify-between gap-3 border-b border-[var(--q-line)] pb-2">
+            <span className="font-semibold text-[var(--q-muted)]">{t("Sự kiện đầu chuỗi")}</span>
             <b className="font-mono font-bold tabular-nums">#{chain.head_event_id}</b>
           </div>
-          <div className="border-b border-[var(--ops-line)] pb-2">
-            <span className="font-semibold text-[var(--ops-muted)]">{t("Mã băm đầu chuỗi")}</span>
+          <div className="border-b border-[var(--q-line)] pb-2">
+            <span className="font-semibold text-[var(--q-muted)]">{t("Mã băm đầu chuỗi")}</span>
             <div className="mt-1"><Mono>{chain.head_hash}</Mono></div>
           </div>
           <div className="flex justify-between gap-3">
-            <span className="font-semibold text-[var(--ops-muted)]">{t("Cập nhật lúc")}</span>
+            <span className="font-semibold text-[var(--q-muted)]">{t("Cập nhật lúc")}</span>
             <span className="font-mono font-medium tabular-nums">{time(chain.updated_at)}</span>
           </div>
         </div>
       ) : (
-        <p className="text-sm text-[var(--ops-muted)]">{t("Chưa có sự kiện đầu chuỗi.")}</p>
+        <p className="text-sm text-[var(--q-muted)]">{t("Chưa có sự kiện đầu chuỗi.")}</p>
       )}
       <div className="mt-3">
         <ChainResult result={verify.data} error={verify.error} pending={verify.isPending} />

@@ -87,12 +87,11 @@ function VariantPicker({ value, onChange }: { value: string; onChange: (id: stri
   ];
 
   return (
-    <div className="space-y-3">
-      <Tabs label={t("Nhóm biến thể kiểm thử")} value={groupFilter} onChange={setGroupFilter} tabs={tabs} />
+    <Tabs label={t("Nhóm biến thể kiểm thử")} value={groupFilter} onChange={setGroupFilter} tabs={tabs}>
       <div className="space-y-2.5">
         {visibleGroups.map(group => (
-          <div key={group} className="rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
-            <h3 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">{variantGroups[group]}</h3>
+          <div key={group} className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
+            <h3 className="mb-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--q-muted)]">{variantGroups[group]}</h3>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={variantGroups[group]}>
               {variants
                 .filter(item => item.group === group)
@@ -102,10 +101,10 @@ function VariantPicker({ value, onChange }: { value: string; onChange: (id: stri
                     type="button"
                     aria-pressed={value === item.id}
                     onClick={() => onChange(item.id)}
-                    className={`min-h-11 cursor-pointer rounded-[6px] border px-3 text-left text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] ${
+                    className={`min-h-11 cursor-pointer rounded-[6px] border px-3 text-left text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
                       value === item.id
-                        ? "border-[var(--ops-accent)] bg-[var(--ops-accent)] text-[var(--ops-on-accent)]"
-                        : "border-[var(--ops-line)] bg-[var(--ops-panel)] text-[var(--ops-ink)] hover:border-[var(--ops-line-strong)] hover:bg-[var(--ops-hover)]"
+                        ? "border-[var(--q-ink)] bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                        : "border-[var(--q-line)] bg-[var(--q-panel)] text-[var(--q-ink)] hover:border-[var(--q-line-strong)] hover:bg-[var(--q-hover)]"
                     }`}
                   >
                     {item.label}
@@ -115,7 +114,7 @@ function VariantPicker({ value, onChange }: { value: string; onChange: (id: stri
           </div>
         ))}
       </div>
-    </div>
+    </Tabs>
   );
 }
 
@@ -198,43 +197,43 @@ function Result({ result, api }: { result: VariantResult; api: SectionProps["api
       <div className="flex flex-wrap items-center gap-2">
         <Verdict result={result} />
         <Badge tone={exchange.status === 200 ? "quiet" : exchange.status === 429 ? "alert" : "ink"}>{outcomeOf(exchange)}</Badge>
-        <span className="font-mono text-xs text-[var(--ops-muted)]">
+        <span className="font-mono text-xs text-[var(--q-muted)]">
           {number(exchange.ms, 1)} ms{refusedAt(exchange) ? ` · ${t("chặn tại tầng {0}", refusedAt(exchange)!)}` : ""}
         </span>
       </div>
       <TraceStrip trace={exchange.trace} />
       {exchange.code && (
-        <div className={`rounded-[8px] border p-3 ${exchange.status === 429 ? "border-[color-mix(in_srgb,var(--ops-accent)_50%,transparent)] bg-[var(--ops-info-bg)]" : "border-[color-mix(in_srgb,var(--ops-danger)_50%,transparent)] bg-[var(--ops-danger-bg)]"}`}>
+        <div className={`rounded-[8px] border p-3 ${exchange.status === 429 ? "border-[color-mix(in_srgb,var(--q-ink)_50%,transparent)] bg-[var(--q-soft)]" : "border-[color-mix(in_srgb,var(--q-sig-ink)_50%,transparent)] bg-[var(--q-sig-soft)]"}`}>
           <Reason code={exchange.code} />
         </div>
       )}
       {blocked && (
-        <p role="alert" className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[color-mix(in_srgb,var(--ops-accent)_50%,transparent)] bg-[var(--ops-info-bg)] p-3 text-xs">
+        <p role="alert" className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[color-mix(in_srgb,var(--q-ink)_50%,transparent)] bg-[var(--q-soft)] p-3 text-xs">
           <ShieldOff size={15} aria-hidden="true" /> {t("Địa chỉ trình duyệt này đang bị Guard khóa tạm {0} giây sau nhiều lần kiểm tra sai.", exchange.retryAfter ?? "…")}
-          <Link to="/crypto/detections?tab=guard" className="inline-flex min-h-11 items-center font-bold text-[var(--ops-accent)] underline">{t("Mở Edge Guard để gỡ chặn")}</Link>
+          <Link to="/crypto/detections?tab=guard" className="inline-flex min-h-11 items-center font-bold text-[var(--q-ink)] underline">{t("Mở Edge Guard để gỡ chặn")}</Link>
         </p>
       )}
       <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
-        <div><dt className="text-[var(--ops-muted)]">{t("Yêu cầu gửi đi")}</dt><dd><Mono>{exchange.method} {exchange.path}</Mono></dd></div>
-        <div><dt className="text-[var(--ops-muted)]">{t("Kết quả kỳ vọng")}</dt><dd><Mono>{expectedOf(result.variant)}</Mono></dd></div>
+        <div><dt className="text-[var(--q-muted)]">{t("Yêu cầu gửi đi")}</dt><dd><Mono>{exchange.method} {exchange.path}</Mono></dd></div>
+        <div><dt className="text-[var(--q-muted)]">{t("Kết quả kỳ vọng")}</dt><dd><Mono>{expectedOf(result.variant)}</Mono></dd></div>
         <div>
-          <dt className="text-[var(--ops-muted)]">Request ID</dt>
+          <dt className="text-[var(--q-muted)]">Request ID</dt>
           <dd className="flex flex-wrap items-center gap-1">
             <Mono>{exchange.requestId ?? "—"}</Mono>
             {exchange.requestId && (
               <>
                 <CopyButton value={exchange.requestId} label={t("Chép")} />
-                <Link to={`/crypto/telemetry?request=${encodeURIComponent(exchange.requestId)}`} className="inline-flex min-h-11 items-center rounded-[6px] px-2 text-xs font-bold text-[var(--ops-accent)] hover:underline">
+                <Link to={`/crypto/telemetry?request=${encodeURIComponent(exchange.requestId)}`} className="inline-flex min-h-11 items-center rounded-[6px] px-2 text-xs font-bold text-[var(--q-ink)] hover:underline">
                   {t("Truy vết trong Lưu lượng →")}
                 </Link>
               </>
             )}
           </dd>
         </div>
-        <div><dt className="text-[var(--ops-muted)]">{t("Kiểm soát bảo mật")}</dt><dd><Mono>{formatControlId(result.variant.requirement)}</Mono> · {result.variant.threat}</dd></div>
+        <div><dt className="text-[var(--q-muted)]">{t("Kiểm soát bảo mật")}</dt><dd><Mono>{formatControlId(result.variant.requirement)}</Mono> · {result.variant.threat}</dd></div>
       </dl>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
         <Button
           variant="secondary"
           onClick={() => recordExchange.mutate()}
@@ -254,10 +253,10 @@ function Result({ result, api }: { result: VariantResult; api: SectionProps["api
           <Download size={15} aria-hidden="true" /> {t("Tải JSON")}
         </Button>
         <CopyButton value={citation} label={t("Chép trích dẫn")} />
-        {recordExchange.error && <span role="alert" className="text-xs text-[var(--ops-danger)]">{errorText(recordExchange.error)}</span>}
+        {recordExchange.error && <span role="alert" className="text-xs text-[var(--q-sig-ink)]">{errorText(recordExchange.error)}</span>}
       </div>
 
-      <details className="rounded-[8px] border border-[var(--ops-line)] p-3 text-xs">
+      <details className="rounded-[8px] border border-[var(--q-line)] p-3 text-xs">
         <summary className="list-item min-h-11 cursor-pointer py-3 font-bold">{t("Nội dung phản hồi (JSON)")}</summary>
         <div className="mt-2"><Json value={exchange.body} /></div>
       </details>
@@ -265,10 +264,10 @@ function Result({ result, api }: { result: VariantResult; api: SectionProps["api
         <Button variant="ghost" onClick={() => logged.mutate()} disabled={!exchange.requestId || logged.isPending}>
           {logged.isPending ? t("Đang đọc nhật ký…") : t("Đối chiếu sự kiện bảo mật đã ghi")}
         </Button>
-        {logged.error && <p role="alert" className="mt-2 text-xs text-[var(--ops-danger)]">{errorText(logged.error)}</p>}
+        {logged.error && <p role="alert" className="mt-2 text-xs text-[var(--q-sig-ink)]">{errorText(logged.error)}</p>}
         {logged.data && (logged.data.items.length
           ? <div className="mt-2"><Json value={logged.data.items[0]} /></div>
-          : <p className="mt-2 text-xs text-[var(--ops-muted)]">{t("Chưa có sự kiện khớp mã này (khi đang bị tràn, Guard chỉ ghi sự kiện 1 lần lúc bắt đầu chặn).")}</p>)}
+          : <p className="mt-2 text-xs text-[var(--q-muted)]">{t("Chưa có sự kiện khớp mã này (khi đang bị tràn, Guard chỉ ghi sự kiện 1 lần lúc bắt đầu chặn).")}</p>)}
       </div>
     </div>
   );
@@ -320,17 +319,15 @@ export default function RequestStudioSection({ api }: SectionProps) {
   const passed = suite.data?.results.filter(item => item.ok).length ?? 0;
 
   return (
-    <div className="space-y-4">
-      <Tabs
-        label={t("Chế độ mô phỏng tấn công")}
-        value={pageTab}
-        onChange={setPageTab}
-        tabs={[
-          { id: "pep", label: t("Kiểm thử 6 tầng PEP (24 kịch bản)") },
-          { id: "ddos", label: t("Chống tràn DDoS & Edge Guard") },
-        ]}
-      />
-
+    <Tabs
+      label={t("Chế độ mô phỏng tấn công")}
+      value={pageTab}
+      onChange={setPageTab}
+      tabs={[
+        { id: "pep", label: t("Kiểm thử 6 tầng PEP (24 kịch bản)") },
+        { id: "ddos", label: t("Chống tràn DDoS & Edge Guard") },
+      ]}
+    >
       {pageTab === "ddos" ? (
         <DdosSection api={api} />
       ) : (
@@ -342,11 +339,11 @@ export default function RequestStudioSection({ api }: SectionProps) {
           />
 
           {/* 2. One-Tap Interactive Showcase Scenarios (immediately playable!) */}
-          <section aria-label={t("Kịch bản trình diễn 1 chạm")} className="ops-card rounded-[10px] border border-[var(--ops-line)] bg-[var(--ops-panel)] p-4">
+          <section aria-label={t("Kịch bản trình diễn 1 chạm")} className="ops-card rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sparkles size={15} className="text-[var(--ops-accent)]" aria-hidden="true" />
-                <h3 className="text-sm font-extrabold text-[var(--ops-ink)]">{t("Bấm thử nhanh (1 chạm gửi thẳng qua 6 tầng PEP)")}</h3>
+                <Sparkles size={15} className="text-[var(--q-ink)]" aria-hidden="true" />
+                <h2 className="text-sm font-extrabold text-[var(--q-ink)]">{t("Bấm thử nhanh (1 chạm gửi thẳng qua 6 tầng PEP)")}</h2>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="primary" onClick={() => send.mutate(variant)} disabled={busy}>
@@ -371,22 +368,22 @@ export default function RequestStudioSection({ api }: SectionProps) {
                       setVariantId(preset.id);
                       send.mutate(variantById(preset.id));
                     }}
-                    className={`flex min-h-11 cursor-pointer flex-col justify-center rounded-[8px] border px-3 py-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] disabled:opacity-60 ${
+                    className={`flex min-h-11 cursor-pointer flex-col justify-center rounded-[8px] border px-3 py-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] disabled:opacity-60 ${
                       active
-                        ? "border-[var(--ops-accent)] bg-[var(--ops-accent)] text-[var(--ops-on-accent)]"
-                        : "border-[var(--ops-line)] bg-[var(--ops-soft)] text-[var(--ops-ink)] hover:border-[var(--ops-line-strong)] hover:bg-[var(--ops-hover)]"
+                        ? "border-[var(--q-ink)] bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                        : "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-ink)] hover:border-[var(--q-line-strong)] hover:bg-[var(--q-hover)]"
                     }`}
                   >
                     <span className="font-extrabold">{preset.label}</span>
-                    <span className={`mt-0.5 font-mono text-xs ${active ? "opacity-90" : "text-[var(--ops-muted)]"}`}>{preset.hint}</span>
+                    <span className={`mt-0.5 font-mono text-xs ${active ? "opacity-90" : "text-[var(--q-muted)]"}`}>{preset.hint}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] px-3 py-2 text-xs">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] px-3 py-2 text-xs">
               <span>
-                <b>{variant.label}:</b> <span className="text-[var(--ops-muted)]">{variant.does}</span>
+                <b>{variant.label}:</b> <span className="text-[var(--q-muted)]">{variant.does}</span>
               </span>
               <span className="flex items-center gap-1.5 font-mono">
                 <Badge tone="ink">{formatControlId(variant.requirement)}</Badge>
@@ -405,13 +402,13 @@ export default function RequestStudioSection({ api }: SectionProps) {
               defaultOpen={true}
             >
               {send.error ? (
-                <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(send.error)}</p>
+                <p role="alert" className="text-sm text-[var(--q-sig-ink)]">{errorText(send.error)}</p>
               ) : send.data ? (
                 <Result key={`${send.data.variant.id}-${send.data.exchange.requestId ?? send.submittedAt}`} result={send.data} api={api} />
               ) : (
                 <div className="space-y-3">
                   <TraceStrip trace={null} pending={send.isPending} />
-                  <p className="text-sm text-[var(--ops-muted)]">
+                  <p className="text-sm text-[var(--q-muted)]">
                     {send.isPending ? t("Đang chờ Gateway phản hồi…") : t("Bấm bất kỳ kịch bản nhanh nào phía trên để xem từng tầng PEP xử lý trực tiếp.")}
                   </p>
                 </div>
@@ -431,10 +428,10 @@ export default function RequestStudioSection({ api }: SectionProps) {
                 defaultOpen={true}
               >
                 {suite.error ? (
-                  <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(suite.error)}</p>
+                  <p role="alert" className="text-sm text-[var(--q-sig-ink)]">{errorText(suite.error)}</p>
                 ) : suite.isPending ? (
                   <div className="space-y-2">
-                    <p role="status" className="text-sm text-[var(--ops-muted)]">{t("Đang gửi biến thể {0}/{1}…", progress?.done ?? 0, progress?.total ?? variants.length)}</p>
+                    <p role="status" className="text-sm text-[var(--q-muted)]">{t("Đang gửi biến thể {0}/{1}…", progress?.done ?? 0, progress?.total ?? variants.length)}</p>
                     <InlineSkeleton lines={3} label={t("Đang chạy bộ 24 kịch bản…")} />
                   </div>
                 ) : suite.data ? (
@@ -442,7 +439,7 @@ export default function RequestStudioSection({ api }: SectionProps) {
                     <Table columns={[t("Kịch bản"), t("Mối đe dọa"), t("Kỳ vọng"), t("Thực tế"), t("Chặn ở tầng"), "ms", ""]} scroll>
                       {suite.data.results.map(item => (
                         <Row key={item.variant.id}>
-                          <Cell><b>{item.variant.label}</b><div className="text-[var(--ops-muted)]">{variantGroups[item.variant.group]}</div></Cell>
+                          <Cell><b>{item.variant.label}</b><div className="text-[var(--q-muted)]">{variantGroups[item.variant.group]}</div></Cell>
                           <Cell>{item.variant.threat}</Cell>
                           <Cell><Mono>{expectedOf(item.variant)}</Mono></Cell>
                           <Cell><Mono>{outcomeOf(item.exchange)}</Mono></Cell>
@@ -470,9 +467,9 @@ export default function RequestStudioSection({ api }: SectionProps) {
           >
             <div className="space-y-4">
               <VariantPicker value={variantId} onChange={id => { setVariantId(id); send.reset(); }} />
-              <div className="border-t border-[var(--ops-line)] pt-4">
+              <div className="border-t border-[var(--q-line)] pt-4">
                 <TargetForm target={target} fixed={variant.target ?? {}} onChange={setTarget} />
-                <p className="mt-3 break-all font-mono text-xs text-[var(--ops-muted)]">
+                <p className="mt-3 break-all font-mono text-xs text-[var(--q-muted)]">
                   {effective.method} {sandboxPath(effective)} · {t("Vùng thử nghiệm cô lập, không đọc hay sửa dữ liệu người dùng thật.")}
                 </p>
               </div>
@@ -480,6 +477,6 @@ export default function RequestStudioSection({ api }: SectionProps) {
           </LabModule>
         </div>
       )}
-    </div>
+    </Tabs>
   );
 }

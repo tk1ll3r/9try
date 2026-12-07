@@ -18,7 +18,7 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
     >
       <div className="flex items-center justify-between text-xs">
         <p className="font-mono font-semibold uppercase tracking-wider text-[var(--q-muted)]">{label}</p>
-        <span className="font-mono text-xs tabular-nums text-[var(--q-muted)]">{items.length} routes</span>
+        <span className="font-mono text-xs tabular-nums text-[var(--q-muted)]">{t("{0} tuyến", items.length)}</span>
       </div>
 
       {items.length ? (
@@ -67,7 +67,7 @@ export function BarList({ items, label }: { items: { label: string; value: numbe
           })}
         </div>
       ) : (
-        <p className="rounded-[8px] border border-dashed border-[var(--q-line)] py-6 text-center text-xs text-[var(--q-muted)]">No rows.</p>
+        <p className="rounded-[8px] border border-dashed border-[var(--q-line)] py-6 text-center text-xs text-[var(--q-muted)]">{t("Không có dữ liệu.")}</p>
       )}
     </div>
   );
@@ -79,7 +79,7 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   if (!rows.length) {
-    return <p className="rounded-[8px] border border-dashed border-[var(--border)] py-10 text-center text-sm text-[var(--muted)]">No activity in this window.</p>;
+    return <p className="rounded-[8px] border border-dashed border-[var(--q-line)] py-10 text-center text-sm text-[var(--q-muted)]">{t("Chưa có hoạt động trong khung thời gian này.")}</p>;
   }
 
   const plotHeight = 144;
@@ -95,22 +95,22 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
       {hovered && hoveredIdx !== null && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute inset-x-1 top-1 z-20 mx-auto flex w-fit max-w-[calc(100%-0.5rem)] flex-col gap-1 rounded-[8px] border border-[var(--ops-line-strong)] bg-[var(--surface)] px-3 py-2 shadow-md transition-[transform,opacity] duration-150"
+          className="pointer-events-none absolute inset-x-1 top-1 z-20 mx-auto flex w-fit max-w-[calc(100%-0.5rem)] flex-col gap-1 rounded-[8px] border border-[var(--q-line-strong)] bg-[var(--q-panel)] px-3 py-2 shadow-md transition-[transform,opacity] duration-150"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-mono font-bold text-[var(--ink)]">{hovered.day}</span>
-            <span className="rounded-[4px] border border-[var(--border)] bg-[var(--soft)] px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--muted)]">
-              {hovered.total} events
+            <span className="font-mono font-bold text-[var(--q-ink)]">{hovered.day}</span>
+            <span className="rounded-[4px] border border-[var(--q-line)] bg-[var(--q-soft)] px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[var(--q-muted)]">
+              {t("{0} sự kiện", hovered.total)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums">
-            <span className="inline-flex items-center gap-1 font-bold text-[var(--ops-ok)]">
-              <span className="size-2 rounded-[2px] bg-[var(--ops-ok)]" aria-hidden />
-              {hovered.allow} allow ({Math.round((hovered.allow / (hovered.total || 1)) * 100)}%)
+            <span className="inline-flex items-center gap-1 font-bold text-[var(--q-ink)]">
+              <span className="size-2 rounded-[2px] bg-[var(--q-series)]" aria-hidden />
+              {hovered.allow} {t("cho phép")} ({Math.round((hovered.allow / (hovered.total || 1)) * 100)}%)
             </span>
-            <span className="inline-flex items-center gap-1 font-bold text-[var(--ops-danger)]">
-              <span className="size-2 rounded-[2px] bg-[var(--ops-danger)]" aria-hidden />
-              {hovered.deny} deny ({Math.round((hovered.deny / (hovered.total || 1)) * 100)}%)
+            <span className="inline-flex items-center gap-1 font-bold text-[var(--q-sig-ink)]">
+              <span className="size-2 rounded-[2px] bg-[var(--q-sig)]" aria-hidden />
+              {hovered.deny} {t("từ chối")} ({Math.round((hovered.deny / (hovered.total || 1)) * 100)}%)
             </span>
           </div>
         </div>
@@ -205,19 +205,19 @@ export function ActivityChart({ items }: { items: { day: string; total: number; 
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-2 pt-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--q-line)] px-2 pt-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] px-2.5 py-1 font-semibold text-[var(--ops-ok)]">
-            <span className="size-2 rounded-[2px] bg-[var(--ops-ok)]" aria-hidden />
-            Allowed: <b className="font-mono tabular-nums">{number(totalAllow, 0)}</b>
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--q-line-strong)] bg-[var(--q-soft)] px-2.5 py-1 font-semibold text-[var(--q-ink)]">
+            <span className="size-2 rounded-[2px] bg-[var(--q-series)]" aria-hidden />
+            {t("Cho phép:")} <b className="font-mono tabular-nums">{number(totalAllow, 0)}</b>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)] px-2.5 py-1 font-semibold text-[var(--ops-danger)]">
-            <span className="size-2 rounded-[2px] bg-[var(--ops-danger)]" aria-hidden />
-            Denied: <b className="font-mono tabular-nums">{number(totalDeny, 0)}</b>
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--q-sig-ink)_45%,transparent)] bg-[var(--q-sig-soft)] px-2.5 py-1 font-semibold text-[var(--q-sig-ink)]">
+            <span className="size-2 rounded-[2px] bg-[var(--q-sig)]" aria-hidden />
+            {t("Từ chối:")} <b className="font-mono tabular-nums">{number(totalDeny, 0)}</b>
           </span>
         </div>
-        <span className="font-mono text-xs tabular-nums text-[var(--muted)]">
-          14-day total: <b className="text-[var(--ink)]">{number(totalAllow + totalDeny, 0)}</b>
+        <span className="font-mono text-xs tabular-nums text-[var(--q-muted)]">
+          {t("Tổng 14 ngày:")} <b className="text-[var(--q-ink)]">{number(totalAllow + totalDeny, 0)}</b>
         </span>
       </div>
     </div>
@@ -287,7 +287,7 @@ export function ClassMix({ counts }: { counts: Record<string, number> }) {
         })
       ) : (
         <p className="rounded-[8px] border border-dashed border-[var(--q-line)] py-6 text-center text-xs text-[var(--q-muted)]">
-          Generate a dataset to see its scenario distribution.
+          {t("Tạo tập dữ liệu để xem phân bố kịch bản.")}
         </p>
       )}
     </div>
@@ -301,19 +301,19 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
   return (
     <div>
       <div className="mb-3 flex flex-wrap gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-accent)_45%,transparent)] bg-[var(--ops-info-bg)] px-2.5 py-1 font-semibold text-[var(--ops-accent)]">
-          <span className="size-2 rounded-[2px] bg-[var(--ops-accent)]" aria-hidden />
-          TSTR · synthetic training
+        <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--q-line-strong)] bg-[var(--q-soft)] px-2.5 py-1 font-semibold text-[var(--q-ink)]">
+          <span className="size-2 rounded-[2px] bg-[var(--q-ink)]" aria-hidden />
+          {t("TSTR · huấn luyện tổng hợp")}
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] px-2.5 py-1 font-semibold text-[var(--ops-ok)]">
-          <span className="size-2 rounded-[2px] bg-[var(--ops-ok)]" aria-hidden />
-          TRTR · reference training
+        <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--q-line)] bg-[var(--q-soft)] px-2.5 py-1 font-semibold text-[var(--q-muted)]">
+          <span className="size-2 rounded-[2px] bg-[var(--q-muted)]" aria-hidden />
+          {t("TRTR · huấn luyện tham chiếu")}
         </span>
       </div>
 
       <div
         role="img"
-        aria-label="Per-class recall comparing synthetic-trained and reference-trained classifiers"
+        aria-label={t("Độ phủ theo từng lớp so sánh mô hình huấn luyện trên dữ liệu tổng hợp và tham chiếu")}
         className="space-y-2"
       >
         {rows.map(([label, value]) => {
@@ -327,11 +327,11 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
               onMouseEnter={() => setHoveredClass(label)}
               onMouseLeave={() => setHoveredClass(null)}
               className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-[6px] border px-2 py-1.5 text-xs transition-colors sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_auto] sm:gap-2.5 ${
-                isHovered ? "border-[var(--ops-line-strong)] bg-[var(--soft)]" : "border-transparent hover:bg-[var(--soft)]/60"
+                isHovered ? "border-[var(--q-line-strong)] bg-[var(--q-soft)]" : "border-transparent hover:bg-[var(--q-soft)]"
               }`}
-              title={`${label}: Synthetic (TSTR) ${percent(value)} vs Reference (TRTR) ${percent(baseline)} (delta: ${delta >= 0 ? "+" : ""}${percent(delta)})`}
+              title={`${label}: TSTR ${percent(value)} vs TRTR ${percent(baseline)} (${delta >= 0 ? "+" : ""}${percent(delta)})`}
             >
-              <span className="min-w-0 truncate font-mono font-medium text-[var(--muted)] group-hover:text-[var(--ink)]" title={label}>
+              <span className="min-w-0 truncate font-mono font-medium text-[var(--q-muted)] group-hover:text-[var(--q-ink)]" title={label}>
                 {label}
               </span>
 
@@ -345,11 +345,11 @@ export function ClassUtilityChart({ synthetic, reference }: { synthetic: Record<
               </div>
 
               <div className="flex shrink-0 items-center justify-end gap-1.5 text-right font-mono text-xs tabular-nums max-sm:order-2">
-                <span className="font-bold text-[var(--ops-accent)]" title="TSTR Synthetic">
+                <span className="font-bold text-[var(--q-ink)]" title="TSTR">
                   {percent(value)}
                 </span>
-                <span className="text-[var(--muted)]">/</span>
-                <span className="font-bold text-[var(--ops-ok)]" title="TRTR Reference">
+                <span className="text-[var(--q-muted)]">/</span>
+                <span className="font-bold text-[var(--q-muted)]" title="TRTR">
                   {percent(baseline)}
                 </span>
               </div>
@@ -450,18 +450,18 @@ export function TrainingLossChart({ items }: { items: { epoch: number; generator
         </svg>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-2 pt-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--q-line)] px-2 pt-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-accent)_45%,transparent)] bg-[var(--ops-info-bg)] px-2.5 py-1 font-semibold text-[var(--ops-accent)]">
-            <span className="size-2 rounded-[2px] bg-[var(--ops-accent)]" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--q-line-strong)] bg-[var(--q-soft)] px-2.5 py-1 font-semibold text-[var(--q-ink)]">
+            <span className="size-2 rounded-[2px] bg-[var(--q-ink)]" aria-hidden />
             Generator: <b className="font-mono tabular-nums">{number(last.generator_loss, 3)}</b>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)] px-2.5 py-1 font-semibold text-[var(--ops-danger)]">
-            <span className="size-2 rounded-[2px] bg-[var(--ops-danger)]" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--q-line)] bg-[var(--q-soft)] px-2.5 py-1 font-semibold text-[var(--q-muted)]">
+            <span className="size-2 rounded-[2px] bg-[var(--q-muted)]" aria-hidden />
             Discriminator: <b className="font-mono tabular-nums">{number(last.discriminator_loss, 3)}</b>
           </span>
         </div>
-        <span className="font-mono text-xs tabular-nums text-[var(--muted)]">{items.length} epochs recorded</span>
+        <span className="font-mono text-xs tabular-nums text-[var(--q-muted)]">{t("{0} epoch đã ghi nhận", items.length)}</span>
       </div>
     </div>
   );
@@ -469,7 +469,7 @@ export function TrainingLossChart({ items }: { items: { epoch: number; generator
 
 export function EventTable({ events, empty = false }: { events: SecurityEvent[]; empty?: boolean }) {
   return (
-    <Table columns={["Time", "Type", "Route", "Status", "Decision", "Latency", "Reason"]} empty={empty} scroll>
+    <Table columns={[t("Thời gian"), t("Loại"), t("Tuyến"), t("Mã"), t("Quyết định"), t("Độ trễ"), t("Lý do")]} empty={empty} scroll>
       {events.map(event => (
         <Row key={event.id}>
           <Cell>
@@ -763,7 +763,7 @@ export function HourlyAnomalyChart({
                   strokeDasharray={frac === 0 ? undefined : "2 3"}
                 />
                 {(frac === 0 || frac === 0.5 || frac === 1) && (
-                  <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                  <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--q-muted)" fontSize="12" fontFamily="var(--q-mono)">
                     {Math.round(max * frac)}
                   </text>
                 )}
@@ -807,7 +807,7 @@ export function HourlyAnomalyChart({
                     fill={highDeny ? "var(--q-sig)" : "var(--q-ink)"}
                   />
                 )}
-                <text x={cx} y={height - 6} textAnchor="middle" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                <text x={cx} y={height - 6} textAnchor="middle" fill="var(--q-muted)" fontSize="12" fontFamily="var(--q-mono)">
                   {day.day}
                 </text>
               </g>
@@ -923,7 +923,7 @@ export function HourlyAnomalyChart({
                 strokeDasharray={frac === 0 ? undefined : "2 3"}
               />
               {(frac === 0 || frac === 0.5 || frac === 1) && (
-                <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--q-muted)" fontSize="12" fontFamily="var(--q-mono)">
                   {Math.round(max * frac)}
                 </text>
               )}
@@ -994,7 +994,7 @@ export function HourlyAnomalyChart({
                     y={Math.max(13, topY - 13)}
                     textAnchor="middle"
                     fill="var(--q-sig-ink)"
-                    fontSize="11.5"
+                    fontSize="12"
                     fontWeight="600"
                     fontFamily="var(--q-mono)"
                   >
@@ -1003,7 +1003,7 @@ export function HourlyAnomalyChart({
                 </>
               )}
               {(idx % 4 === 0 || idx === points.length - 1) && (
-                <text x={cx} y={height - 6} textAnchor="middle" fill="var(--q-muted)" fontSize="11" fontFamily="var(--q-mono)">
+                <text x={cx} y={height - 6} textAnchor="middle" fill="var(--q-muted)" fontSize="12" fontFamily="var(--q-mono)">
                   {idx === points.length - 1 ? t("Nay") : `${String(new Date(point.hour).getHours()).padStart(2, "0")}h`}
                 </text>
               )}

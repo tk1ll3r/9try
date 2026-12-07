@@ -105,9 +105,6 @@
   --pop-ink: #2b1422;
   --pop-shadow: #2b1422;
   --pop-dot: color-mix(in srgb, var(--ink) 8.5%, transparent);
-  /* The CryptoTrust console's ops palette (design-system/9try/pages/crypto-console.md), also used by the
-     links into it so they look like where they lead. */
-  --ops-bg: #0f172a; --ops-card: #1b2336; --ops-soft: #272f42; --ops-ink: #f8fafc; --ops-muted: #94a3b8; --ops-line: #334155; --ops-ok: #22c55e;
   /* The color of the current Mode; presence sets it on <html>. */
   --aurora-tint: #f472b6;
   /* Springs: settle fast with a small overshoot, or glide without one. */

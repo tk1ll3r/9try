@@ -111,7 +111,7 @@ export function RoleSwitch({ active, surface = "app", layout = "inline", onSwitc
 
   const shellTone =
     surface === "crypto"
-      ? "rounded-[8px] border border-[var(--ops-line-strong,var(--border))] bg-[var(--ops-soft,var(--soft))] p-0.5"
+      ? "rounded-[8px] border border-[var(--q-line-strong,var(--border))] bg-[var(--q-soft,var(--soft))] p-0.5"
       : surface === "admin"
         ? "rounded-[12px] border border-[var(--a-line)] bg-[var(--a-soft)] p-0.5"
         : "rounded-full border border-[var(--border)] bg-[var(--soft)] p-0.5 shadow-[var(--e1)]";
@@ -119,13 +119,13 @@ export function RoleSwitch({ active, surface = "app", layout = "inline", onSwitc
   const pillRadius = surface === "crypto" ? "rounded-[6px]" : surface === "admin" ? "rounded-[9px]" : "rounded-full";
   const activeLook =
     surface === "crypto"
-      ? "bg-[var(--ops-accent,#0369a1)] text-[var(--ops-on-accent,#ffffff)] shadow-xs"
+      ? "bg-[var(--q-ink,var(--ink))] text-[var(--q-on-ink,var(--paper))] shadow-xs"
       : surface === "admin"
         ? "bg-[var(--a-ink)] text-[var(--a-panel)] shadow-xs"
         : "bg-[var(--ink)] text-[var(--paper)] shadow-xs";
   const idleLook =
     surface === "crypto"
-      ? "text-[var(--ops-muted,var(--muted))] hover:text-[var(--ops-ink,var(--ink))]"
+      ? "text-[var(--q-muted,var(--muted))] hover:text-[var(--q-ink,var(--ink))]"
       : surface === "admin"
         ? "text-[var(--a-muted)] hover:text-[var(--a-ink)]"
         : "text-[var(--muted)] hover:text-[var(--ink)]";

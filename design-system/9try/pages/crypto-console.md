@@ -17,15 +17,15 @@ High-signal monochrome operations console: **white–black–zinc** at rest so *
 
 | Token | Light | Dark | Use / Contrast |
 | --- | --- | --- | --- |
-| `--q-canvas` | `#FAFAFA` | `#09090B` | workspace background |
-| `--q-panel` | `#FFFFFF` | `#111114` | cards, tables, modals, sidebar |
-| `--q-soft` / `--q-hover` | `#F4F4F5` / `#E4E4E7` | `#18181B` / `#222226` | wells, active nav pill, table headers |
-| `--q-line` / `--q-line-strong` | `#E4E4E7` / `#A1A1AA` | `#27272A` / `#52525B` | hairlines & emphasis dividers |
+| `--q-canvas` | `#F4F4F5` | `#09090B` | workspace background |
+| `--q-panel` | `#FFFFFF` | `#141417` | cards, tables, modals, sidebar |
+| `--q-soft` / `--q-hover` | `#FAFAFA` / `#F0F0F2` | `#1A1A1E` / `#222226` | wells, active nav pill, table headers |
+| `--q-line` / `--q-line-strong` | `#E4E4E7` / `#D4D4D8` | `#27272A` / `#3F3F46` | hairlines & emphasis dividers |
 | `--q-ink` / `--q-on-ink` | `#09090B` / `#FFFFFF` | `#FAFAFA` / `#09090B` | primary text & primary CTA (`≥ 18:1`) |
 | `--q-muted` | `#52525B` | `#A1A1AA` | secondary text (`≥ 7.2:1`) |
-| `--q-sig` / `--q-on-sig` | `#DC2626` / `#FFFFFF` | `#EF4444` / `#FFFFFF` | critical badge, anomaly dot, danger button |
-| `--q-sig-ink` / `--q-sig-soft` | `#B91C1C` / `#FEF2F2` | `#FCA5A5` / `#2A1215` | alert badge/text & soft anomaly wash (`≥ 6.4:1`) |
-| `--q-series` / `--q-band` | `#71717A` / `#E4E4E7` | `#71717A` / `#27272A` | neutral chart bars & baseline band |
+| `--q-sig` / `--q-on-sig` | `#DC2626` / `#FFFFFF` | `#DC2626` / `#FFFFFF` | critical badge, anomaly dot, danger button (`≥ 4.8:1` AA) |
+| `--q-sig-ink` / `--q-sig-soft` | `#B91C1C` / `#FEF2F2` | `#F87171` / `#2A1416` | alert badge/text & soft anomaly wash (`≥ 6.4:1`) |
+| `--q-series` / `--q-band` | `#3F3F46` / `#E4E4E7` | `#D4D4D8` / `#27272A` | neutral chart bars & baseline band |
 
 ## 4-Level Semantic `Tone` & Shape Coding
 

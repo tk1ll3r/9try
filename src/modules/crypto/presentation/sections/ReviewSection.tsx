@@ -111,9 +111,10 @@ export default function ReviewSection({ api }: SectionProps) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
 
-  // Admin trail state
+  // Admin trail state (cursor-based pagination using `next_before`)
   const [trailFilter, setTrailFilter] = useState<TrailFilter>("unreviewed");
-  const [trailLimit, setTrailLimit] = useState(50);
+  const [olderTrailItems, setOlderTrailItems] = useState<AdminTrailItem[]>([]);
+  const [olderNextBefore, setOlderNextBefore] = useState<number | null | undefined>(undefined);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [flagTarget, setFlagTarget] = useState<{ id: number; mode: "suspicious" | "resolved" } | null>(null);
   const [flagNote, setFlagNote] = useState("");
@@ -134,10 +135,21 @@ export default function ReviewSection({ api }: SectionProps) {
   });
 
   const trail = useQuery({
-    queryKey: key("admin-trail", trailFilter, trailLimit),
-    queryFn: () => api.adminTrail({ status: trailFilter, limit: trailLimit }),
+    queryKey: key("admin-trail", trailFilter),
+    queryFn: () => api.adminTrail({ status: trailFilter, limit: 50 }),
     enabled: tab === "trail",
     staleTime: 15_000,
+  });
+
+  const loadMoreTrail = useMutation({
+    mutationFn: (before: number) => api.adminTrail({ status: trailFilter, limit: 50, before }),
+    onSuccess: page => {
+      setOlderTrailItems(prev => {
+        const seen = new Set(prev.map(i => i.id));
+        return [...prev, ...page.items.filter(i => !seen.has(i.id))];
+      });
+      setOlderNextBefore(page.next_before);
+    },
   });
 
   const adminHealth = useQuery({
@@ -149,6 +161,8 @@ export default function ReviewSection({ api }: SectionProps) {
   });
 
   const refreshReview = () => {
+    setOlderTrailItems([]);
+    setOlderNextBefore(undefined);
     void client.invalidateQueries({ queryKey: key("approvals") });
     void client.invalidateQueries({ queryKey: key("admin-trail") });
     void client.invalidateQueries({ queryKey: key("overview") });
@@ -226,9 +240,18 @@ export default function ReviewSection({ api }: SectionProps) {
     ? adminHealth.data.openReports + adminHealth.data.unreadFeedback
     : 0;
 
+  const allTrailItems = useMemo(() => {
+    const first = trail.data?.items ?? [];
+    if (!olderTrailItems.length) return first;
+    const seen = new Set(first.map(i => i.id));
+    return [...first, ...olderTrailItems.filter(i => !seen.has(i.id))];
+  }, [trail.data?.items, olderTrailItems]);
+
+  const activeNextBefore = olderNextBefore !== undefined ? olderNextBefore : (trail.data?.next_before ?? null);
+
   const selectableTrailIds = useMemo(
-    () => (trail.data?.items ?? []).filter(item => item.verdict === "unreviewed").map(item => item.id),
-    [trail.data],
+    () => allTrailItems.filter(item => item.verdict === "unreviewed").map(item => item.id),
+    [allTrailItems],
   );
 
   const toggleSelect = (id: number) => {
@@ -244,18 +267,16 @@ export default function ReviewSection({ api }: SectionProps) {
   };
 
   return (
-    <div className="space-y-4">
-      <Tabs<ReviewTab>
-        label={t("Khu vực kiểm duyệt")}
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "approvals", label: t("Chờ duyệt"), count: pendingCount },
-          { id: "trail", label: t("Thao tác quản trị"), count: unreviewedTrail + suspiciousTrail },
-          { id: "content", label: t("Tài khoản & nội dung"), count: hasAppAdmin ? contentQueue : undefined },
-        ]}
-      />
-
+    <Tabs<ReviewTab>
+      label={t("Khu vực kiểm duyệt")}
+      value={tab}
+      onChange={setTab}
+      tabs={[
+        { id: "approvals", label: t("Chờ duyệt"), count: pendingCount },
+        { id: "trail", label: t("Thao tác quản trị"), count: unreviewedTrail + suspiciousTrail },
+        { id: "content", label: t("Tài khoản & nội dung"), count: hasAppAdmin ? contentQueue : undefined },
+      ]}
+    >
       {tab === "approvals" && (
         <div className="space-y-4">
           {approvalFeedback && (
@@ -503,6 +524,8 @@ export default function ReviewSection({ api }: SectionProps) {
                 value={trailFilter}
                 onChange={next => {
                   setTrailFilter(next);
+                  setOlderTrailItems([]);
+                  setOlderNextBefore(undefined);
                   setSelectedIds([]);
                   setFlagTarget(null);
                 }}
@@ -562,7 +585,7 @@ export default function ReviewSection({ api }: SectionProps) {
                   </label>
                 )}
 
-                {trail.data.items.map(item => {
+                {allTrailItems.map(item => {
                   const isSelected = selectedIds.includes(item.id);
                   const isFlagging = flagTarget?.id === item.id;
                   const canFlagSuspicious = item.verdict === "unreviewed" || item.verdict === "ok";
@@ -713,14 +736,15 @@ export default function ReviewSection({ api }: SectionProps) {
                   );
                 })}
 
-                {trail.data.next_before != null && (
+                {activeNextBefore != null && (
                   <div className="pt-2">
                     <Button
                       variant="secondary"
                       className="min-h-11 px-4 text-xs"
-                      onClick={() => setTrailLimit(limit => Math.min(limit + 50, 200))}
+                      disabled={loadMoreTrail.isPending}
+                      onClick={() => loadMoreTrail.mutate(activeNextBefore)}
                     >
-                      {t("Tải thêm thao tác cũ hơn")}
+                      {loadMoreTrail.isPending ? t("Đang tải thêm…") : t("Tải thêm thao tác cũ hơn")}
                     </Button>
                   </div>
                 )}
@@ -797,6 +821,6 @@ export default function ReviewSection({ api }: SectionProps) {
           )}
         </Card>
       )}
-    </div>
+    </Tabs>
   );
 }

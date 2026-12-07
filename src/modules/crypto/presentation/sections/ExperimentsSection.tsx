@@ -87,7 +87,7 @@ function RunView({ shown }: { shown: Shown }) {
               <span className="min-w-0">
                 <Mono>{check.test_id}</Mono>
                 {check.expected ? (
-                  <> — {check.expected}: <span className="text-[var(--ops-muted)]">{check.observed}</span></>
+                  <> — {check.expected}: <span className="text-[var(--q-muted)]">{check.observed}</span></>
                 ) : null}
               </span>
             </li>
@@ -95,7 +95,7 @@ function RunView({ shown }: { shown: Shown }) {
         </ul>
       )}
       {shown.notes && (
-        <p className="rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3 text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="rounded-[7px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3 text-xs leading-5 text-[var(--q-muted)]">
           <b>{t("Giới hạn phép đo:")}</b> {shown.notes}
         </p>
       )}
@@ -104,13 +104,13 @@ function RunView({ shown }: { shown: Shown }) {
 }
 
 function LastRun({ run }: { run?: RunSummary }) {
-  if (!run) return <span className="text-[var(--ops-muted)]">{t("chưa chạy")}</span>;
+  if (!run) return <span className="text-[var(--q-muted)]">{t("chưa chạy")}</span>;
   return (
     <>
       <Badge tone={run.failed ? "alert" : "quiet"}>
         {run.total ? t("{0}/{1} đạt", run.passed, run.total) : t("{0} mẫu", run.sample_count)}
       </Badge>
-      <div className="mt-1 font-mono text-xs text-[var(--ops-muted)]">{time(run.started_at)}</div>
+      <div className="mt-1 font-mono text-xs text-[var(--q-muted)]">{time(run.started_at)}</div>
     </>
   );
 }
@@ -199,7 +199,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
         icon={<SectionGlyph id="experiments" size={20} />}
         defaultOpen={true}
       >
-        <p className="text-sm leading-6 text-[var(--ops-muted)]">
+        <p className="text-sm leading-6 text-[var(--q-muted)]">
           {t("Tuần tự chạy các bài đo trực tuyến ({0}), lưu kết quả về Gateway rồi tải về 1 tệp ZIP duy nhất kèm chữ ký kiểm toán Merkle và mã băm SHA-256 để đối chiếu độc lập.", collectable.map(item => item.id).join(", "))}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -212,15 +212,15 @@ export default function ExperimentsSection({ api }: SectionProps) {
             {t("Đóng gói các lần đo đã lưu")}
           </Button>
         </div>
-        {progress && <p role="status" className="mt-3 font-mono text-xs text-[var(--ops-muted)]">{progress}</p>}
-        {failure ? <p role="alert" className="mt-3 text-sm font-semibold text-[var(--ops-danger)]">{errorText(failure)}</p> : null}
+        {progress && <p role="status" className="mt-3 font-mono text-xs text-[var(--q-muted)]">{progress}</p>}
+        {failure ? <p role="alert" className="mt-3 text-sm font-semibold text-[var(--q-sig-ink)]">{errorText(failure)}</p> : null}
         {bundle && !busy && (
-          <details className="mt-3 rounded-[8px] border border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)] p-3 text-xs">
-            <summary className="list-item min-h-11 cursor-pointer py-3 font-semibold text-[var(--ops-ok)]">
+          <details className="mt-3 rounded-[8px] border border-[color-mix(in_srgb,var(--q-ink)_45%,transparent)] bg-[var(--q-soft)] p-3 text-xs">
+            <summary className="list-item min-h-11 cursor-pointer py-3 font-semibold text-[var(--q-ink)]">
               {t("Đã tải xuống {0} · {1} tệp · {2} kB", bundle.name, bundle.files.length, number(bundle.bytes.length / 1024, 0))}
             </summary>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[var(--ops-muted)]">SHA-256</span>
+              <span className="font-semibold text-[var(--q-muted)]">SHA-256</span>
               <Mono>{bundle.checksum}</Mono>
               <CopyButton value={bundle.checksum} />
               <CopyButton
@@ -238,15 +238,15 @@ export default function ExperimentsSection({ api }: SectionProps) {
                 label={t("Sao chép trích dẫn")}
               />
               {bundle.eventId ? (
-                <span className="text-[var(--ops-muted)]">{t("đã neo vào chuỗi Audit sự kiện #{0}", bundle.eventId)}</span>
+                <span className="text-[var(--q-muted)]">{t("đã neo vào chuỗi Audit sự kiện #{0}", bundle.eventId)}</span>
               ) : (
-                <span className="text-[var(--ops-warn)]">{t("chưa ghi vào chuỗi Audit")}</span>
+                <span className="text-[var(--q-sig-ink)]">{t("chưa ghi vào chuỗi Audit")}</span>
               )}
-              <Link to="/crypto/verify?tab=files" className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-[var(--ops-accent)] hover:underline">
+              <Link to="/crypto/verify?tab=files" className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-[var(--q-ink)] hover:underline">
                 {t("Xem Sổ cái Bằng chứng")} →
               </Link>
             </div>
-            <ul className="mt-2 space-y-0.5 font-mono text-xs text-[var(--ops-muted)]">
+            <ul className="mt-2 space-y-0.5 font-mono text-xs text-[var(--q-muted)]">
               {bundle.files.map(name => <li key={name}>{name}</li>)}
             </ul>
           </details>
@@ -282,7 +282,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
               <Cell className="whitespace-nowrap"><Mono>{experiment.id}</Mono></Cell>
               <Cell className="max-w-[26rem]">
                 <b>{benchmarkTitle(experiment.id, experiment.title)}</b>
-                <p className="mt-0.5 leading-5 text-[var(--ops-muted)]">{experiment.goal}</p>
+                <p className="mt-0.5 leading-5 text-[var(--q-muted)]">{experiment.goal}</p>
               </Cell>
               <Cell>
                 <Badge tone={experiment.where === "console" ? "ink" : "quiet"}>
@@ -306,7 +306,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
                   </Link>
                 )}
                 {!experiment.run && !experiment.section && (
-                  <span className="font-mono text-xs text-[var(--ops-muted)]">{t("Chạy từ Docker Lab")}</span>
+                  <span className="font-mono text-xs text-[var(--q-muted)]">{t("Chạy từ Docker Lab")}</span>
                 )}
               </Cell>
             </Row>
@@ -323,7 +323,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
         defaultOpen={false}
       >
         {runs.error ? (
-          <p role="alert" className="text-sm font-semibold text-[var(--ops-danger)]">{errorText(runs.error)}</p>
+          <p role="alert" className="text-sm font-semibold text-[var(--q-sig-ink)]">{errorText(runs.error)}</p>
         ) : (
           <Table columns={[t("Mã"), t("Phiên đo"), t("Môi trường"), t("Mẫu đo"), t("Kiểm tra"), t("Thao tác")]} empty={!items.length} emptyText={t("Chưa có phiên đo nào được lưu.")} scroll>
             {items.map(run => (
@@ -331,7 +331,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
                 <Cell className="whitespace-nowrap"><Mono>{run.experiment}</Mono></Cell>
                 <Cell className="max-w-[24rem]">
                   <b>{run.title}</b>
-                  <div className="font-mono text-xs text-[var(--ops-muted)]">{time(run.started_at)} · {run.id.slice(0, 8)}</div>
+                  <div className="font-mono text-xs text-[var(--q-muted)]">{time(run.started_at)} · {run.id.slice(0, 8)}</div>
                 </Cell>
                 <Cell>{run.environment}</Cell>
                 <Cell>{run.sample_count}</Cell>
@@ -339,7 +339,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
                 <Cell className="whitespace-nowrap">
                   <button
                     type="button"
-                    className="mr-1 min-h-11 rounded-[6px] px-2 text-xs font-bold text-[var(--ops-accent)] hover:underline"
+                    className="mr-1 min-h-11 rounded-[6px] px-2 text-xs font-bold text-[var(--q-ink)] hover:underline"
                     aria-expanded={viewing === run.id}
                     onClick={() => setViewing(viewing === run.id ? null : run.id)}
                   >
@@ -347,7 +347,7 @@ export default function ExperimentsSection({ api }: SectionProps) {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center gap-1 rounded-[6px] px-2 text-xs font-semibold text-[var(--ops-ink)] hover:bg-[var(--ops-hover)]"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-[6px] px-2 text-xs font-semibold text-[var(--q-ink)] hover:bg-[var(--q-hover)]"
                     disabled={exportRun.isPending}
                     onClick={() => exportRun.mutate(run.id)}
                   >
@@ -359,11 +359,11 @@ export default function ExperimentsSection({ api }: SectionProps) {
           </Table>
         )}
         {viewing && (
-          <div className="mt-4 rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-4">
+          <div className="mt-4 rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-4">
             {detail.isPending ? (
               <InlineSkeleton lines={3} label={t("Đang đọc dữ liệu phiên đo…")} />
             ) : detail.error ? (
-              <p role="alert" className="text-sm font-semibold text-[var(--ops-danger)]">{errorText(detail.error)}</p>
+              <p role="alert" className="text-sm font-semibold text-[var(--q-sig-ink)]">{errorText(detail.error)}</p>
             ) : detail.data ? (
               <RunView
                 shown={{
@@ -396,11 +396,11 @@ export default function ExperimentsSection({ api }: SectionProps) {
         ) : (
           <ul className="space-y-2 text-xs">
             {states.map(({ item, state, because }) => (
-              <li key={item.text} className="flex flex-wrap items-baseline gap-2 border-b border-[var(--ops-line)] pb-2 last:border-b-0 last:pb-0">
+              <li key={item.text} className="flex flex-wrap items-baseline gap-2 border-b border-[var(--q-line)] pb-2 last:border-b-0 last:pb-0">
                 <Badge tone={stateTone[state]}>{stateLabel[state] ?? state}</Badge>
                 <span className="min-w-0 flex-1 basis-48">
-                  <b className="text-[var(--ops-ink)]">{item.text}</b>
-                  <span className="mt-0.5 block font-mono text-xs text-[var(--ops-muted)]">{formatChecklistReason(because)}</span>
+                  <b className="text-[var(--q-ink)]">{item.text}</b>
+                  <span className="mt-0.5 block font-mono text-xs text-[var(--q-muted)]">{formatChecklistReason(because)}</span>
                 </span>
               </li>
             ))}

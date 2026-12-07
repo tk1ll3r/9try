@@ -133,8 +133,8 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
             ))}
           </Table>
 
-          {(revoke.error || others.error) ? <p role="alert" className="text-xs text-[var(--ops-danger)]">{errorText(revoke.error ?? others.error)}</p> : null}
-          {others.data && <p role="status" className="text-xs font-semibold text-[var(--ops-ok)]">{t("Đã hủy {0} phiên khác.", others.data.revoked)}</p>}
+          {(revoke.error || others.error) ? <p role="alert" className="text-xs text-[var(--q-sig-ink)]">{errorText(revoke.error ?? others.error)}</p> : null}
+          {others.data && <p role="status" className="text-xs font-semibold text-[var(--q-ink)]">{t("Đã hủy {0} phiên khác.", others.data.revoked)}</p>}
           <SessionTable sessions={live} current={me.data?.session_id} busy={revoke.isPending} onRevoke={id => void askRevoke(id)} empty={t("Chưa có phiên nào đang mở.")} />
         </div>
       </LabModule>
@@ -147,19 +147,19 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
         badge={<Badge tone={attestation === "enforced" ? "quiet" : attestation === "off" ? "alert" : "quiet"}>{attestation ?? "…"}</Badge>}
         defaultOpen={true}
       >
-        <p className="text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="text-xs leading-5 text-[var(--q-muted)]">
           {attestation === "enforced"
             ? t("PostgreSQL từ chối mọi lời gọi hàm bảo mật không kèm chứng thực HMAC hợp lệ từ Cloudflare Worker Gateway (hạn 60 giây). Kẻ tấn công dù đánh cắp được JWT đăng nhập vẫn không thể gọi thẳng DB né Gateway.")
             : t("Chế độ bắt buộc HMAC đang tắt: DB vẫn kiểm tra vai trò admin và phiên DPoP, nhưng chưa chặn lời gọi đi thẳng vào RPC né Gateway.")}
         </p>
         {attestation !== "enforced" && (
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-5 text-[var(--ops-muted)]">
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-5 text-[var(--q-muted)]">
             <li>{t("Đặt secret ngẫu nhiên ≥ 32 ký tự trên Worker:")} <Mono>npx wrangler secret put CRYPTO_DB_GATEWAY_SECRET</Mono></li>
             <li>{t("Đồng bộ cùng giá trị vào PostgreSQL:")} <Mono>select public.crypto_set_gateway_secret('…');</Mono></li>
             <li>{t("Tải lại trang này để xác nhận trạng thái chuyển xanh (enforced).")}</li>
           </ol>
         )}
-        <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Mọi sự kiện trong chuỗi Audit đều gắn kèm request_id từ Gateway; quy tắc H10 tự động đối chiếu để bắt các lượt ghi thẳng DB né Gateway.")}</p>
+        <p className="mt-3 text-xs text-[var(--q-muted)]">{t("Mọi sự kiện trong chuỗi Audit đều gắn kèm request_id từ Gateway; quy tắc H10 tự động đối chiếu để bắt các lượt ghi thẳng DB né Gateway.")}</p>
       </LabModule>
 
       {api.passkeys && (
@@ -175,7 +175,7 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
           }
           defaultOpen={true}
         >
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-[var(--ops-muted)]">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-[var(--q-muted)]">
             <Badge tone={passkeys.data?.passkey_required ? "ink" : "quiet"}>
               {passkeys.data?.passkey_required ? t("Bắt buộc Passkey") : t("Đang mở rộng")}
             </Badge>
@@ -197,17 +197,17 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
                 placeholder={t("Tên thiết bị (ví dụ: YubiKey, Laptop)…")}
                 aria-label={t("Tên thiết bị Passkey")}
                 maxLength={80}
-                className="min-h-11 min-w-[220px] flex-1 rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-panel)] px-3 text-sm text-[var(--ops-ink)]"
+                className="min-h-11 min-w-[220px] flex-1 rounded-[7px] border border-[var(--q-line)] bg-[var(--q-panel)] px-3 text-sm text-[var(--q-ink)]"
               />
               <Button variant="primary" type="submit" disabled={registerPasskey.isPending}>
                 {registerPasskey.isPending ? t("Đang đăng ký…") : t("Đăng ký Passkey")}
               </Button>
             </form>
           ) : (
-            <p className="mb-3 text-xs text-[var(--ops-muted)]">{t("Trình duyệt này không hỗ trợ WebAuthn.")}</p>
+            <p className="mb-3 text-xs text-[var(--q-muted)]">{t("Trình duyệt này không hỗ trợ WebAuthn.")}</p>
           )}
-          {registerPasskey.error ? <p role="alert" className="mb-3 text-xs text-[var(--ops-danger)]">{errorText(registerPasskey.error)}</p> : null}
-          {revokePasskey.error ? <p role="alert" className="mb-3 text-xs text-[var(--ops-danger)]">{errorText(revokePasskey.error)}</p> : null}
+          {registerPasskey.error ? <p role="alert" className="mb-3 text-xs text-[var(--q-sig-ink)]">{errorText(registerPasskey.error)}</p> : null}
+          {revokePasskey.error ? <p role="alert" className="mb-3 text-xs text-[var(--q-sig-ink)]">{errorText(revokePasskey.error)}</p> : null}
           <Table
             columns={[t("Thiết bị"), t("Thuật toán"), t("Bộ đếm"), t("Dùng gần nhất"), ""]}
             empty={!passkeys.data?.items.length}
@@ -215,10 +215,10 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
           >
             {(passkeys.data?.items ?? []).map(item => (
               <Row key={item.id}>
-                <Cell><b>{item.label}</b><div className="text-[var(--ops-muted)]"><Mono>{short(item.credential_id, 14)}</Mono></div></Cell>
+                <Cell><b>{item.label}</b><div className="text-[var(--q-muted)]"><Mono>{short(item.credential_id, 14)}</Mono></div></Cell>
                 <Cell><Mono>{item.alg}</Mono></Cell>
                 <Cell><Mono>{item.sign_count}</Mono></Cell>
-                <Cell>{item.last_used_at ? <When value={item.last_used_at} /> : <span className="text-[var(--ops-muted)]">—</span>}</Cell>
+                <Cell>{item.last_used_at ? <When value={item.last_used_at} /> : <span className="text-[var(--q-muted)]">—</span>}</Cell>
                 <Cell>
                   {api.revokePasskey ? (
                     <Button

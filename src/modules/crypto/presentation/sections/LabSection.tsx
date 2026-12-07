@@ -22,7 +22,7 @@ export default function LabSection({ api }: { api: CryptoConsoleApi }) {
         <Metric label={t("Phiên Lab mới nhất")} value={latestLab ? `${latestLab.passed}/${latestLab.total}` : "—"} />
       </div>
 
-      <p className="text-xs leading-5 text-[var(--ops-muted)]">
+      <p className="text-xs leading-5 text-[var(--q-muted)]">
         {t("Các tổng số trên lưu giữ cả lịch sử kiểm thử trước đây để truy vết. Phiên mới nhất là kết quả hiện hành; độ phủ tiêu chuẩn SR luôn tính theo lần kiểm thử gần nhất.")}
       </p>
 
@@ -60,7 +60,7 @@ export default function LabSection({ api }: { api: CryptoConsoleApi }) {
               <Cell>
                 <b>{scenario.scenario}</b>
                 <details className="mt-1">
-                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--ops-muted)]">
+                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--q-muted)]">
                     {t("bằng chứng")}
                   </summary>
                   <Json value={scenario.evidence} />
@@ -93,7 +93,7 @@ export default function LabSection({ api }: { api: CryptoConsoleApi }) {
               <Cell><Badge tone={toneFor(result.status)}>{result.status}</Badge></Cell>
               <Cell>
                 <details>
-                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--ops-muted)]">
+                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--q-muted)]">
                     {t("xem")}
                   </summary>
                   <Json value={result.evidence} />

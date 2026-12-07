@@ -125,17 +125,17 @@ export default function DdosSection({ api }: SectionProps) {
               aria-pressed={plan.scenario === id}
               disabled={running}
               onClick={() => set("scenario", id)}
-              className={`min-h-11 cursor-pointer rounded-[8px] border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] disabled:opacity-60 ${
+              className={`min-h-11 cursor-pointer rounded-[8px] border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] disabled:opacity-60 ${
                 plan.scenario === id
-                  ? "border-[var(--ops-accent)] bg-[var(--ops-accent)] text-[var(--ops-on-accent)]"
-                  : "border-[var(--ops-line)] bg-[var(--ops-soft)] text-[var(--ops-ink)] hover:border-[var(--ops-line-strong)] hover:bg-[var(--ops-hover)]"
+                  ? "border-[var(--q-ink)] bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                  : "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-ink)] hover:border-[var(--q-line-strong)] hover:bg-[var(--q-hover)]"
               }`}
             >
               <span className="flex items-center justify-between gap-2">
                 <b className="text-sm font-extrabold">{scenarios[id].label}</b>
                 <Badge>{scenarios[id].scenario}</Badge>
               </span>
-              <span className={`mt-1 block text-xs leading-5 ${plan.scenario === id ? "opacity-90" : "text-[var(--ops-muted)]"}`}>{scenarios[id].does}</span>
+              <span className={`mt-1 block text-xs leading-5 ${plan.scenario === id ? "opacity-90" : "text-[var(--q-muted)]"}`}>{scenarios[id].does}</span>
             </button>
           ))}
         </div>
@@ -150,9 +150,9 @@ export default function DdosSection({ api }: SectionProps) {
           ) : (
             <Button variant="primary" onClick={() => void start()}><Play size={15} aria-hidden="true" /> {t("Bắt đầu gửi {0} yêu cầu", bounded.total)}</Button>
           )}
-          <span className="text-xs leading-4 text-[var(--ops-muted)]">{t("Chỉ gửi vào vùng thử nghiệm nội bộ và tự dừng sau tối đa {0} giây.", LOAD_BOUNDS.seconds)}</span>
+          <span className="text-xs leading-4 text-[var(--q-muted)]">{t("Chỉ gửi vào vùng thử nghiệm nội bộ và tự dừng sau tối đa {0} giây.", LOAD_BOUNDS.seconds)}</span>
         </div>
-        {error ? <p role="alert" className="mt-3 text-sm text-[var(--ops-danger)]">{errorText(error)}</p> : null}
+        {error ? <p role="alert" className="mt-3 text-sm text-[var(--q-sig-ink)]">{errorText(error)}</p> : null}
       </LabModule>
 
       <LabModule
@@ -174,7 +174,7 @@ export default function DdosSection({ api }: SectionProps) {
             />
           </div>
         ) : (
-          <p className="text-sm text-[var(--ops-muted)]">{running ? t("Đang gửi…") : t("Bấm bắt đầu để xem biểu đồ phân bổ theo từng giây giữa yêu cầu hợp lệ, 401 sai chữ ký và 429 bị Guard chặn.")}</p>
+          <p className="text-sm text-[var(--q-muted)]">{running ? t("Đang gửi…") : t("Bấm bắt đầu để xem biểu đồ phân bổ theo từng giây giữa yêu cầu hợp lệ, 401 sai chữ ký và 429 bị Guard chặn.")}</p>
         )}
       </LabModule>
 
@@ -197,15 +197,15 @@ export default function DdosSection({ api }: SectionProps) {
           title={t("4 · Cảnh báo tự động sinh ra (H2 / H12 / H13)")}
           subtitle={t("Tự động quét tương quan nhật ký sau đợt tràn lưu lượng.")}
           icon={<SectionGlyph id="detections" size={20} />}
-          action={<Link to="/crypto/detections" className="inline-flex min-h-11 items-center text-xs font-bold text-[var(--ops-accent)] hover:underline">{t("Mở hàng đợi cảnh báo →")}</Link>}
+          action={<Link to="/crypto/detections" className="inline-flex min-h-11 items-center text-xs font-bold text-[var(--q-ink)] hover:underline">{t("Mở hàng đợi cảnh báo →")}</Link>}
           defaultOpen={true}
         >
           {raised.status === "sweeping" ? (
-            <p role="status" className="flex items-center gap-2 text-sm text-[var(--ops-muted)]"><ScanSearch size={16} className="animate-pulse motion-reduce:animate-none" aria-hidden="true" /> {t("Đang quét tương quan H1–H14…")}</p>
+            <p role="status" className="flex items-center gap-2 text-sm text-[var(--q-muted)]"><ScanSearch size={16} className="animate-pulse motion-reduce:animate-none" aria-hidden="true" /> {t("Đang quét tương quan H1–H14…")}</p>
           ) : raised.status === "failed" ? (
-            <p role="alert" className="text-sm text-[var(--ops-danger)]">{raised.message}</p>
+            <p role="alert" className="text-sm text-[var(--q-sig-ink)]">{raised.message}</p>
           ) : !raised.items.length ? (
-            <p className="text-sm text-[var(--ops-muted)]">{t("Không phát sinh cảnh báo mới (đợt tràn đã được ghi nhận từ lần quét trước hoặc quy tắc đang tắt).")}</p>
+            <p className="text-sm text-[var(--q-muted)]">{t("Không phát sinh cảnh báo mới (đợt tràn đã được ghi nhận từ lần quét trước hoặc quy tắc đang tắt).")}</p>
           ) : (
             <ul className="space-y-2">
               {raised.items.map(item => (

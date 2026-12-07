@@ -68,14 +68,14 @@ function CloseForm({ count, busy, onClose, onCancel }: { count: number; busy: bo
   const [text, setText] = useState("");
   const ok = text.trim().length >= 3 && text.trim().length <= 300;
   return (
-    <form className="mt-3 space-y-2 rounded-[8px] border border-[var(--ops-line-strong)] bg-[var(--ops-soft)] p-3" onSubmit={event => { event.preventDefault(); if (ok) onClose(text.trim()); }}>
+    <form className="mt-3 space-y-2 rounded-[8px] border border-[var(--q-line-strong)] bg-[var(--q-soft)] p-3" onSubmit={event => { event.preventDefault(); if (ok) onClose(text.trim()); }}>
       <label className="block text-xs font-semibold">
-        {t("Lý do đóng {0} cảnh báo này?", count)} <span className="font-normal text-[var(--ops-muted)]">{t("Ghi lại cùng cảnh báo và neo vào chuỗi Audit.")}</span>
+        {t("Lý do đóng {0} cảnh báo này?", count)} <span className="font-normal text-[var(--q-muted)]">{t("Ghi lại cùng cảnh báo và neo vào chuỗi Audit.")}</span>
         <input className={`${inputClass} mt-1`} value={text} onChange={event => setText(event.target.value)} maxLength={300} placeholder={t("Ví dụ: Đã khóa nguồn tấn công ở Edge Guard")} autoFocus />
       </label>
       <div className="flex flex-wrap gap-1.5">
         {RESOLUTIONS.map(item => (
-          <button key={item} type="button" onClick={() => setText(item)} className="min-h-11 cursor-pointer rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-panel)] px-2.5 text-xs font-bold transition-colors hover:bg-[var(--ops-hover)]">
+          <button key={item} type="button" onClick={() => setText(item)} className="min-h-11 cursor-pointer rounded-[6px] border border-[var(--q-line)] bg-[var(--q-panel)] px-2.5 text-xs font-bold transition-colors hover:bg-[var(--q-hover)]">
             {item}
           </button>
         ))}
@@ -101,54 +101,56 @@ function DetectionCard({ item, rule, blocked, own, selected, onSelect, actions }
   const evidence = evidenceOf(item);
   const done = item.status === "closed";
   return (
-    <li className={`rounded-[8px] border border-l-[3px] bg-[var(--ops-panel)] p-3.5 ${
+    <li className={`rounded-[8px] border border-l-[3px] bg-[var(--q-panel)] p-3.5 ${
       item.status === "open" && item.severity === "critical"
-        ? "border-[var(--ops-line)] border-l-[var(--ops-danger)]"
-        : item.status === "open"
-          ? "border-[var(--ops-line)] border-l-[var(--ops-warn)]"
-          : "border-[var(--ops-line)] border-l-[var(--ops-line-strong)]"
+        ? "border-[var(--q-line)] border-l-[var(--q-sig)]"
+        : item.status === "open" && item.severity === "high"
+          ? "border-[var(--q-line)] border-l-[var(--q-sig-ink)]"
+          : item.status === "open"
+            ? "border-[var(--q-line)] border-l-[var(--q-ink)]"
+            : "border-[var(--q-line)] border-l-[var(--q-line-strong)]"
     }`}>
       <div className="flex flex-wrap items-start gap-3">
-        {!done && <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" className="size-5 accent-[var(--ops-accent)]" checked={selected} onChange={event => onSelect(event.target.checked)} aria-label={t("Chọn cảnh báo #{0}", item.id)} /></label>}
+        {!done && <label className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center"><input type="checkbox" className="size-5 accent-[var(--q-ink)]" checked={selected} onChange={event => onSelect(event.target.checked)} aria-label={t("Chọn cảnh báo #{0}", item.id)} /></label>}
         <div className="min-w-0 flex-1 basis-52 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={severityTone(item.severity)}>{item.severity}</Badge>
             <Mono>{item.rule_id}</Mono>
-            <b className="text-sm text-[var(--ops-ink)]">{item.title}</b>
+            <b className="text-sm text-[var(--q-ink)]">{item.title}</b>
             <Badge tone={toneFor(item.status)}>{item.status}</Badge>
           </div>
-          <p className="text-xs leading-5 text-[var(--ops-muted)]">{rule?.description ?? item.rule_title}</p>
+          <p className="text-xs leading-5 text-[var(--q-muted)]">{rule?.description ?? item.rule_title}</p>
           {evidence.reasons?.[0] && (
-            <div className="rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-2">
+            <div className="rounded-[6px] border border-[var(--q-line)] bg-[var(--q-soft)] p-2">
               <Reason code={evidence.reasons[0]} compact />
-              {evidence.reasons.length > 1 && <span className="mt-1 block text-xs text-[var(--ops-muted)]">+ {evidence.reasons.slice(1).join(", ")}</span>}
+              {evidence.reasons.length > 1 && <span className="mt-1 block text-xs text-[var(--q-muted)]">+ {evidence.reasons.slice(1).join(", ")}</span>}
             </div>
           )}
           <dl className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
-            {evidence.count !== undefined && <div><dt className="inline text-[var(--ops-muted)]">{t("Số lần:")} </dt><dd className="inline font-semibold">{evidence.count}×{evidence.threshold ? ` (${t("ngưỡng")} ${evidence.threshold} / ${Math.round((evidence.window_seconds ?? 0) / 60)}p)` : ""}</dd></div>}
-            <div><dt className="inline text-[var(--ops-muted)]">{t("Đầu tiên:")} </dt><dd className="inline font-semibold"><When value={evidence.first_seen ?? item.created_at} /></dd></div>
-            {evidence.last_seen && <div><dt className="inline text-[var(--ops-muted)]">{t("Gần nhất:")} </dt><dd className="inline font-semibold"><When value={evidence.last_seen} /></dd></div>}
-            {evidence.group && <div><dt className="inline text-[var(--ops-muted)]">{t("Nguồn:")} </dt><dd className="inline font-mono">{short(evidence.group, 28)}</dd></div>}
-            {(evidence.technique || evidence.owasp) && <div><dt className="inline text-[var(--ops-muted)]">{t("Ánh xạ:")} </dt><dd className="inline font-semibold">{[evidence.technique && `ATT&CK ${evidence.technique}`, evidence.owasp && `OWASP ${evidence.owasp}`].filter(Boolean).join(" · ")}</dd></div>}
+            {evidence.count !== undefined && <div><dt className="inline text-[var(--q-muted)]">{t("Số lần:")} </dt><dd className="inline font-semibold">{evidence.count}×{evidence.threshold ? ` (${t("ngưỡng")} ${evidence.threshold} / ${Math.round((evidence.window_seconds ?? 0) / 60)}p)` : ""}</dd></div>}
+            <div><dt className="inline text-[var(--q-muted)]">{t("Đầu tiên:")} </dt><dd className="inline font-semibold"><When value={evidence.first_seen ?? item.created_at} /></dd></div>
+            {evidence.last_seen && <div><dt className="inline text-[var(--q-muted)]">{t("Gần nhất:")} </dt><dd className="inline font-semibold"><When value={evidence.last_seen} /></dd></div>}
+            {evidence.group && <div><dt className="inline text-[var(--q-muted)]">{t("Nguồn:")} </dt><dd className="inline font-mono">{short(evidence.group, 28)}</dd></div>}
+            {(evidence.technique || evidence.owasp) && <div><dt className="inline text-[var(--q-muted)]">{t("Ánh xạ:")} </dt><dd className="inline font-semibold">{[evidence.technique && `ATT&CK ${evidence.technique}`, evidence.owasp && `OWASP ${evidence.owasp}`].filter(Boolean).join(" · ")}</dd></div>}
           </dl>
           {evidence.request_ids?.length ? (
             <p className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-[var(--ops-muted)]">{t("Truy vết yêu cầu:")}</span>
+              <span className="text-[var(--q-muted)]">{t("Truy vết yêu cầu:")}</span>
               {evidence.request_ids.slice(0, 3).map(id => (
-                <Link key={id} to={`/crypto/telemetry?request=${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center rounded-[6px] border border-[var(--ops-line)] bg-[var(--ops-soft)] px-2 font-mono text-[var(--ops-accent)] hover:underline">
+                <Link key={id} to={`/crypto/telemetry?request=${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center rounded-[6px] border border-[var(--q-line)] bg-[var(--q-soft)] px-2 font-mono text-[var(--q-ink)] hover:underline">
                   {short(id, 12)}
                 </Link>
               ))}
             </p>
           ) : null}
-          {item.resolution && <p className="text-xs"><span className="text-[var(--ops-muted)]">{t("Đã đóng")} <When value={item.closed_at} />: </span>{item.resolution}</p>}
-          <details className="text-xs"><summary className="list-item min-h-11 cursor-pointer py-3 text-[var(--ops-muted)]">{t("Xem chi tiết bằng chứng JSON")}</summary><Json value={item.evidence} /></details>
+          {item.resolution && <p className="text-xs"><span className="text-[var(--q-muted)]">{t("Đã đóng")} <When value={item.closed_at} />: </span>{item.resolution}</p>}
+          <details className="text-xs"><summary className="list-item min-h-11 cursor-pointer py-3 text-[var(--q-muted)]">{t("Xem chi tiết bằng chứng JSON")}</summary><Json value={item.evidence} /></details>
         </div>
         {!done && (
           <div className="flex w-full flex-wrap gap-1.5 sm:w-auto sm:shrink-0 sm:flex-col">
             {item.status === "open" && <Button variant="secondary" disabled={actions.busy} onClick={actions.ack}><Check size={14} aria-hidden="true" /> {t("Xác nhận")}</Button>}
             {evidence.guard_key && (own
-              ? <span className="max-w-[11rem] text-xs leading-4 text-[var(--ops-muted)]">{t("Trùng địa chỉ trình duyệt hiện tại: không tự chặn tại đây.")}</span>
+              ? <span className="max-w-[11rem] text-xs leading-4 text-[var(--q-muted)]">{t("Trùng địa chỉ trình duyệt hiện tại: không tự chặn tại đây.")}</span>
               : <Button variant="danger" disabled={actions.busy || blocked} onClick={actions.block}><Ban size={14} aria-hidden="true" /> {blocked ? t("Đã chặn nguồn") : t("Chặn nguồn")}</Button>)}
             <Button variant="ghost" disabled={actions.busy} onClick={() => setClosing(value => !value)}><X size={14} aria-hidden="true" /> {t("Đóng…")}</Button>
           </div>
@@ -167,7 +169,7 @@ function GuardLimitsTab({ api }: SectionProps) {
     <div className="space-y-4">
       <GuardPanel api={api} />
       <Card title={t("Hạn mức bảo vệ tại Edge Guard")}>
-        <p className="mb-3 text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="mb-3 text-xs leading-5 text-[var(--q-muted)]">
           {t("Mọi địa chỉ gửi sai token, sai proof DPoP hoặc vượt tốc độ đều bị đếm trong bộ nhớ Durable Object và chặn ngay ở tầng 1 (0 µs mật mã) trước khi chạy xác minh chữ ký.")}
         </p>
         <Table columns={[t("Nhóm hạn mức"), t("Giới hạn"), t("Cửa sổ thời gian"), t("Thời gian khóa")]} empty={!limits.length} emptyText={t("Chưa có cấu hình hạn mức.")}>
@@ -213,7 +215,13 @@ export default function DetectionsSection({ api }: SectionProps) {
   };
 
   const { org } = useSocOrg();
-  const detections = useQuery({ queryKey: key("detections", filter), queryFn: () => api.detections(filter === "all" ? undefined : filter) });
+  const detections = useQuery({
+    queryKey: key("detections", filter),
+    queryFn: () => api.detections(filter === "all" ? undefined : filter),
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    staleTime: 10_000,
+  });
   const guard = useQuery({ queryKey: key("guard"), queryFn: () => api.guard() });
   const me = useQuery({ queryKey: key("me"), queryFn: () => api.me() });
   const socJobs = useQuery({
@@ -247,18 +255,16 @@ export default function DetectionsSection({ api }: SectionProps) {
   const blockedCount = guard.data?.items.length ?? 0;
 
   return (
-    <div className="space-y-4">
-      <Tabs
-        label={t("Chế độ phát hiện và chặn")}
-        value={pageTab}
-        onChange={setPageTab}
-        tabs={[
-          { id: "alerts", label: t("Hàng đợi"), count: detections.data?.counts.open ?? null },
-          { id: "guard", label: t("Nguồn bị chặn"), count: blockedCount || null },
-          { id: "rules", label: t("Luật (H1–H14)"), count: detections.data?.rules.length ?? null },
-        ]}
-      />
-
+    <Tabs
+      label={t("Chế độ phát hiện và chặn")}
+      value={pageTab}
+      onChange={setPageTab}
+      tabs={[
+        { id: "alerts", label: t("Hàng đợi"), count: detections.data?.counts.open ?? null },
+        { id: "guard", label: t("Nguồn bị chặn"), count: blockedCount || null },
+        { id: "rules", label: t("Luật (H1–H14)"), count: detections.data?.rules.length ?? null },
+      ]}
+    >
       {pageTab === "guard" ? (
         <GuardLimitsTab api={api} />
       ) : detections.isPending ? (
@@ -388,7 +394,7 @@ export default function DetectionsSection({ api }: SectionProps) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Tabs label={t("Trạng thái cảnh báo")} value={filter} onChange={value => { setFilter(value); setSelected(new Set()); }} tabs={[
+              <Tabs label={t("Trạng thái cảnh báo")} value={filter} panelId="detections-list-panel" onChange={value => { setFilter(value); setSelected(new Set()); }} tabs={[
                 { id: "open", label: t("Đang mở"), count: data.counts.open },
                 { id: "acknowledged", label: t("Đã xác nhận"), count: data.counts.acknowledged },
                 { id: "closed", label: t("Đã đóng"), count: data.counts.closed },
@@ -414,52 +420,54 @@ export default function DetectionsSection({ api }: SectionProps) {
             )}
             {failure ? <p role="alert" className="text-sm text-[var(--q-sig-ink)]">{errorText(failure)}</p> : null}
 
-            {!shownItems.length ? (
-              <Card>
-                <p className="text-sm text-[var(--q-muted)]">
-                  {filter === "open"
-                    ? t("Không có cảnh báo đang mở trong bộ lọc này. Bạn có thể gửi mẫu giả mạo ở Mô phỏng tấn công để kiểm tra quy tắc H1–H14.")
-                    : t("Không có cảnh báo nào khớp bộ lọc hiện tại.")}
-                </p>
-              </Card>
-            ) : (
-              <div className="space-y-4">
-                {SEVERITIES.map(severity => {
-                  const group = shownItems.filter(item => item.severity === severity);
-                  if (!group.length) return null;
-                  return (
-                    <section key={severity} aria-label={severity} className="space-y-2.5">
-                      <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--q-muted)]">
-                        <Badge tone={severityTone(severity)} mark>{severity}</Badge>
-                        <span className="font-mono">{group.length}</span>
-                      </h3>
-                      <ul className="space-y-2.5">
-                        {group.map(item => (
-                          <DetectionCard
-                            key={item.id}
-                            item={item}
-                            rule={rules.get(item.rule_id)}
-                            blocked={Boolean(evidenceOf(item).guard_key && blockedKeys.has(evidenceOf(item).guard_key!))}
-                            own={Boolean(me.data?.guard_key && evidenceOf(item).guard_key === me.data.guard_key)}
-                            selected={selected.has(item.id)}
-                            onSelect={on => toggle(item.id, on)}
-                            actions={{
-                              busy,
-                              ack: () => ack.mutate(item.id),
-                              block: () => block.mutate(item),
-                              close: resolution => close.mutate({ ids: [item.id], resolution }),
-                            }}
-                          />
-                        ))}
-                      </ul>
-                    </section>
-                  );
-                })}
-              </div>
-            )}
+            <div id="detections-list-panel" role="tabpanel">
+              {!shownItems.length ? (
+                <Card>
+                  <p className="text-sm text-[var(--q-muted)]">
+                    {filter === "open"
+                      ? t("Không có cảnh báo đang mở trong bộ lọc này. Bạn có thể gửi mẫu giả mạo ở Mô phỏng tấn công để kiểm tra quy tắc H1–H14.")
+                      : t("Không có cảnh báo nào khớp bộ lọc hiện tại.")}
+                  </p>
+                </Card>
+              ) : (
+                <div className="space-y-4">
+                  {SEVERITIES.map(severity => {
+                    const group = shownItems.filter(item => item.severity === severity);
+                    if (!group.length) return null;
+                    return (
+                      <section key={severity} aria-label={severity} className="space-y-2.5">
+                        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--q-muted)]">
+                          <Badge tone={severityTone(severity)} mark>{severity}</Badge>
+                          <span className="font-mono">{group.length}</span>
+                        </h2>
+                        <ul className="space-y-2.5">
+                          {group.map(item => (
+                            <DetectionCard
+                              key={item.id}
+                              item={item}
+                              rule={rules.get(item.rule_id)}
+                              blocked={Boolean(evidenceOf(item).guard_key && blockedKeys.has(evidenceOf(item).guard_key!))}
+                              own={Boolean(me.data?.guard_key && evidenceOf(item).guard_key === me.data.guard_key)}
+                              selected={selected.has(item.id)}
+                              onSelect={on => toggle(item.id, on)}
+                              actions={{
+                                busy,
+                                ack: () => ack.mutate(item.id),
+                                block: () => block.mutate(item),
+                                close: resolution => close.mutate({ ids: [item.id], resolution }),
+                              }}
+                            />
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         );
       })()}
-    </div>
+    </Tabs>
   );
 }

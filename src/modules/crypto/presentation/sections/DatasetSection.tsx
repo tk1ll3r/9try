@@ -150,24 +150,24 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
           </form>
 
           {generatorUnavailable ? (
-            <p role="status" className="mt-4 rounded-[7px] border border-[color-mix(in_srgb,var(--ops-warn)_50%,transparent)] bg-[var(--ops-warn-bg)] p-3 text-xs leading-5 text-[var(--ops-warn)]">
+            <p role="status" className="mt-4 rounded-[7px] border border-[color-mix(in_srgb,var(--q-sig-ink)_50%,transparent)] bg-[var(--q-sig-soft)] p-3 text-xs leading-5 text-[var(--q-sig-ink)]">
               {t("Bộ sinh GAN chỉ hoạt động trong môi trường Docker Lab nội bộ để bảo vệ tài nguyên Edge. Bản chạy trực tuyến chỉ hiển thị lịch sử và chỉ số đánh giá đã lưu.")}
             </p>
           ) : generate.error ? (
-            <p role="alert" className="mt-4 text-xs font-bold text-[var(--ops-danger)]">{errorText(generate.error)}</p>
+            <p role="alert" className="mt-4 text-xs font-bold text-[var(--q-sig-ink)]">{errorText(generate.error)}</p>
           ) : null}
 
           {job.data?.status === "running" && (
-            <p role="status" className="mt-4 rounded-[7px] border border-[color-mix(in_srgb,var(--ops-violet)_50%,transparent)] bg-[var(--ops-violet-bg)] p-3 text-xs leading-5 text-[var(--ops-ink)]">
+            <p role="status" className="mt-4 rounded-[7px] border border-[color-mix(in_srgb,var(--q-ink)_50%,transparent)] bg-[var(--q-soft)] p-3 text-xs leading-5 text-[var(--q-ink)]">
               {t("Tác vụ {0} đang huấn luyện trên dữ liệu mô phỏng, lập chỉ mục SIEM và kiểm thử luật phát hiện.", short(jobId, 14))}
             </p>
           )}
           {job.data?.status === "failed" && (
-            <p role="alert" className="mt-4 rounded-[7px] border border-[color-mix(in_srgb,var(--ops-danger)_50%,transparent)] bg-[var(--ops-danger-bg)] p-3 text-xs leading-5 text-[var(--ops-danger)]">
+            <p role="alert" className="mt-4 rounded-[7px] border border-[color-mix(in_srgb,var(--q-sig-ink)_50%,transparent)] bg-[var(--q-sig-soft)] p-3 text-xs leading-5 text-[var(--q-sig-ink)]">
               {t("Sinh dữ liệu thất bại: {0}", job.data.error ?? "unknown")}
             </p>
           )}
-          <p className="mt-4 text-xs leading-5 text-[var(--ops-muted)]">
+          <p className="mt-4 text-xs leading-5 text-[var(--q-muted)]">
             {t("Hoàn toàn là dữ liệu tổng hợp: không dùng log sản phẩm thật, không dùng thông tin đăng nhập hay dữ liệu người dùng thật.")}
           </p>
         </Card>
@@ -181,9 +181,9 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
           ) : (
             <div className="grid min-h-56 place-items-center text-center">
               <div>
-                <Database className="mx-auto text-[var(--ops-muted)]" size={26} aria-hidden="true" />
-                <p className="mt-2 text-sm font-bold text-[var(--ops-ink)]">{t("Chưa có tập dữ liệu tổng hợp nào")}</p>
-                <p className="mt-1 max-w-sm text-xs leading-5 text-[var(--ops-muted)]">
+                <Database className="mx-auto text-[var(--q-muted)]" size={26} aria-hidden="true" />
+                <p className="mt-2 text-sm font-bold text-[var(--q-ink)]">{t("Chưa có tập dữ liệu tổng hợp nào")}</p>
+                <p className="mt-1 max-w-sm text-xs leading-5 text-[var(--q-muted)]">
                   {t("Chọn chế độ hỗn hợp hoặc tập trung vào 1 lớp tấn công để xem phân bố và độ chính xác phát hiện.")}
                 </p>
               </div>
@@ -212,13 +212,13 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
                 <Metric label="Pairwise JSD ↓" value={number(completed.quality.conditioned_pairwise_categorical_js_distance_mean, 3)} />
                 <Metric label="Corr MAE ↓" value={number(completed.quality.conditioned_numeric_pairwise_correlation_mae_mean, 3)} />
               </div>
-              <p className="mt-3 text-xs leading-5 text-[var(--ops-muted)]">
+              <p className="mt-3 text-xs leading-5 text-[var(--q-muted)]">
                 {t("So sánh khoảng cách JS / Wasserstein và sai số tương quan giữa mẫu tổng hợp với tập đối chứng (holdout) theo từng lớp sự kiện.")}
               </p>
             </Card>
             <Card title={t("Đường cong huấn luyện CTGAN")} action={<Badge tone="ink">CTGAN · {completed.batch_size} / PAC {completed.pac}</Badge>}>
               <TrainingLossChart items={completed.loss_curve} />
-              <p className="mt-2 text-xs leading-5 text-[var(--ops-muted)]">
+              <p className="mt-2 text-xs leading-5 text-[var(--q-muted)]">
                 {t("Biểu đồ hàm mất mát trung bình theo từng epoch dùng để theo dõi quá trình hội tụ.")}
               </p>
             </Card>
@@ -251,26 +251,26 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
             <Card title={t("Độ phủ luật săn mối đe dọa (SIEM)")} action={<Badge tone={completed.hunt_count ? "ink" : "quiet"}>{t("{0} luật khớp", completed.hunt_count)}</Badge>}>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {completed.hunts.map(hunt => (
-                  <div key={hunt.rule_id} className="rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
+                  <div key={hunt.rule_id} className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
                     <div className="flex items-center justify-between gap-2">
                       <Mono>{hunt.rule_id}</Mono>
                       <Badge tone={toneFor(hunt.severity)}>{hunt.severity}</Badge>
                     </div>
-                    <p className="mt-2 font-mono text-lg font-black text-[var(--ops-ink)]">{hunt.event_count}</p>
-                    <p className="text-xs text-[var(--ops-muted)]">{t("sự kiện khớp")}</p>
+                    <p className="mt-2 font-mono text-lg font-black text-[var(--q-ink)]">{hunt.event_count}</p>
+                    <p className="text-xs text-[var(--q-muted)]">{t("sự kiện khớp")}</p>
                   </div>
                 ))}
               </div>
-              {!completed.hunts.length && <p className="text-sm text-[var(--ops-muted)]">{t("Không có luật nào kích hoạt trên mẫu này.")}</p>}
+              {!completed.hunts.length && <p className="text-sm text-[var(--q-muted)]">{t("Không có luật nào kích hoạt trên mẫu này.")}</p>}
             </Card>
           </div>
 
           <Card title={t("Nguồn gốc phiên sinh dữ liệu")}>
             <dl className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
-              <div><dt className="text-[var(--ops-muted)]">Run ID</dt><dd className="mt-1"><Mono>{completed.run_id}</Mono></dd></div>
-              <div><dt className="text-[var(--ops-muted)]">{t("Bộ sinh / hồ sơ")}</dt><dd className="mt-1">{completed.generator} {completed.generator_version} · {completed.profile}</dd></div>
-              <div><dt className="text-[var(--ops-muted)]">Seed / epochs</dt><dd className="mt-1">{completed.seed} / {completed.epochs}</dd></div>
-              <div><dt className="text-[var(--ops-muted)]">{t("Nguồn huấn luyện")}</dt><dd className="mt-1">{completed.training_data}</dd></div>
+              <div><dt className="text-[var(--q-muted)]">Run ID</dt><dd className="mt-1"><Mono>{completed.run_id}</Mono></dd></div>
+              <div><dt className="text-[var(--q-muted)]">{t("Bộ sinh / hồ sơ")}</dt><dd className="mt-1">{completed.generator} {completed.generator_version} · {completed.profile}</dd></div>
+              <div><dt className="text-[var(--q-muted)]">Seed / epochs</dt><dd className="mt-1">{completed.seed} / {completed.epochs}</dd></div>
+              <div><dt className="text-[var(--q-muted)]">{t("Nguồn huấn luyện")}</dt><dd className="mt-1">{completed.training_data}</dd></div>
             </dl>
           </Card>
         </>
@@ -287,7 +287,7 @@ export default function DatasetSection({ api }: { api: CryptoConsoleApi }) {
         {datasets.isPending ? (
           <InlineSkeleton lines={3} label={t("Đang tải lịch sử tập dữ liệu…")} />
         ) : datasets.error ? (
-          <p role="status" className="text-sm text-[var(--ops-muted)]">
+          <p role="status" className="text-sm text-[var(--q-muted)]">
             {t("Chưa kết nối tới chỉ mục tập dữ liệu cục bộ (dịch vụ GAN Lab có thể chưa bật).")}
           </p>
         ) : datasets.data ? (

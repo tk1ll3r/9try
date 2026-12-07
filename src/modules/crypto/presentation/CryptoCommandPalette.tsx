@@ -72,6 +72,9 @@ export function CryptoCommandPalette({
     else entry.run();
   };
 
+  const activeIdx = entries.length > 0 ? Math.min(cursor, entries.length - 1) : -1;
+  const activeOptionId = activeIdx >= 0 ? `soc-cmdk-opt-${activeIdx}` : undefined;
+
   return (
     <Dialog.Root open={open} onOpenChange={v => { if (!v) onClose(); }}>
       <Dialog.Portal>
@@ -80,9 +83,11 @@ export function CryptoCommandPalette({
           className="ops-cmdk"
           data-surface="ops"
           onKeyDown={e => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setCursor(c => Math.min(entries.length - 1, c + 1)); }
+            if (e.key === "ArrowDown") { e.preventDefault(); setCursor(c => Math.min(Math.max(entries.length - 1, 0), c + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setCursor(c => Math.max(0, c - 1)); }
-            else if (e.key === "Enter" && entries.length > 0) { e.preventDefault(); execute(entries[Math.min(cursor, entries.length - 1)]); }
+            else if (e.key === "Home") { e.preventDefault(); setCursor(0); }
+            else if (e.key === "End" && entries.length > 0) { e.preventDefault(); setCursor(entries.length - 1); }
+            else if (e.key === "Enter" && entries.length > 0) { e.preventDefault(); execute(entries[activeIdx]); }
           }}
         >
           <Dialog.Title className="sr-only">{t("Tìm nhanh trong CryptoTrust SOC")}</Dialog.Title>
@@ -92,6 +97,12 @@ export function CryptoCommandPalette({
             <input
               autoFocus
               type="search"
+              role="combobox"
+              aria-expanded={true}
+              aria-controls="soc-cmdk-listbox"
+              aria-activedescendant={activeOptionId}
+              aria-autocomplete="list"
+              aria-label={t("Tìm nhanh trong CryptoTrust SOC")}
               value={query}
               onChange={e => { setQuery(e.target.value); setCursor(0); }}
               placeholder={t("Tìm bảng SOC, kịch bản tấn công, quy tắc H1–H14…")}
@@ -105,13 +116,15 @@ export function CryptoCommandPalette({
             {entries.length === 0 ? (
               <p className="p-6 text-center text-sm text-[var(--q-muted)]">{t("Không tìm thấy mục nào khớp.")}</p>
             ) : (
-              <ul role="listbox" aria-label={t("Kết quả tìm nhanh SOC")} className="grid gap-1">
+              <ul id="soc-cmdk-listbox" role="listbox" aria-label={t("Kết quả tìm nhanh SOC")} className="grid gap-1">
                 {entries.map((entry, idx) => {
-                  const active = idx === Math.min(cursor, entries.length - 1);
+                  const active = idx === activeIdx;
+                  const optId = `soc-cmdk-opt-${idx}`;
                   if (entry.kind === "section") {
                     return (
                       <li key={entry.key} role="presentation">
                         <button
+                          id={optId}
                           type="button"
                           role="option"
                           aria-selected={active}
@@ -131,6 +144,7 @@ export function CryptoCommandPalette({
                   return (
                     <li key={entry.key} role="presentation">
                       <button
+                        id={optId}
                         type="button"
                         role="option"
                         aria-selected={active}

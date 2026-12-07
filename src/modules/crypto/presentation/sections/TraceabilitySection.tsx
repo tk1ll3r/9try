@@ -48,13 +48,13 @@ export default function TraceabilitySection({ api }: { api: CryptoConsoleApi }) 
   return (
     <div className="space-y-4">
       {selectedId ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-panel)] px-4 py-2.5">
-          <p className="min-w-0 text-sm text-[var(--ops-ink)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--q-line)] bg-[var(--q-panel)] px-4 py-2.5">
+          <p className="min-w-0 text-sm text-[var(--q-ink)]">
             {t("Đang lọc tiêu chuẩn kiểm soát")} <Mono>{formatControlId(selectedId)}</Mono>
           </p>
           <Link
             to="/crypto/verify?tab=matrix"
-            className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-[var(--ops-accent)] hover:underline"
+            className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-[var(--q-ink)] hover:underline"
           >
             {t("Hiện tất cả tiêu chuẩn")}
           </Link>
@@ -121,20 +121,20 @@ export default function TraceabilitySection({ api }: { api: CryptoConsoleApi }) 
               <Cell className="max-w-[22rem]">
                 <b>{item.title}</b>
                 <details className="mt-1">
-                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--ops-muted)]">
+                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--q-muted)]">
                     {t("chi tiết yêu cầu")}
                   </summary>
-                  <p className="mt-1 leading-5 text-[var(--ops-muted)]">{item.security_requirement}</p>
+                  <p className="mt-1 leading-5 text-[var(--q-muted)]">{item.security_requirement}</p>
                 </details>
               </Cell>
               <Cell className="max-w-[20rem]">{item.threat}</Cell>
               <Cell className="max-w-[24rem]">
                 {item.control}
                 <details className="mt-1">
-                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--ops-muted)]">
+                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--q-muted)]">
                     {t("phương pháp kiểm thử")}
                   </summary>
-                  <p className="mt-1 leading-5 text-[var(--ops-muted)]">{item.test_method}</p>
+                  <p className="mt-1 leading-5 text-[var(--q-muted)]">{item.test_method}</p>
                 </details>
               </Cell>
               <Cell>
@@ -144,10 +144,10 @@ export default function TraceabilitySection({ api }: { api: CryptoConsoleApi }) 
                 {item.latest_test ? (
                   <>
                     <Badge tone={toneFor(item.latest_test.status)}>{item.latest_test.status}</Badge>
-                    <div className="mt-1 font-mono text-xs text-[var(--ops-muted)]">{item.latest_test.test_id}</div>
+                    <div className="mt-1 font-mono text-xs text-[var(--q-muted)]">{item.latest_test.test_id}</div>
                   </>
                 ) : (
-                  <span className="text-[var(--ops-muted)]">{t("chưa chạy")}</span>
+                  <span className="text-[var(--q-muted)]">{t("chưa chạy")}</span>
                 )}
               </Cell>
             </Row>

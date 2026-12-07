@@ -67,7 +67,7 @@ test("all legacy routes redirect into the 8 unified workspaces and sidebar expos
   await expect(page).toHaveURL(/\/crypto$/);
 
   // Sidebar exposes exactly 8 workspace links across 3 groups
-  await expect(page.getByRole("navigation", { name: "CryptoTrust sections" }).getByRole("link")).toHaveCount(8);
+  await expect(page.getByRole("navigation", { name: /Các mục CryptoTrust|CryptoTrust sections/ }).getByRole("link")).toHaveCount(8);
 
   // Gateway offline tile reflects 503 cleanly
   const status = page.getByRole("region", { name: "Trạng thái Gateway" });
@@ -140,7 +140,7 @@ test("CryptoTrust SOC Quiet Signal: 1-screen Command Center (no scroll 1440x900 
   await page.keyboard.press("Control+k");
   const cmdk = page.getByRole("dialog", { name: "Tìm nhanh trong CryptoTrust SOC" });
   await expect(cmdk).toBeVisible();
-  await cmdk.getByRole("searchbox").fill("Cảnh báo");
+  await cmdk.getByRole("combobox").fill("Cảnh báo");
   await cmdk.getByRole("option", { name: /Cảnh báo/ }).first().click();
   await expect(page).toHaveURL(/\/crypto\/detections/);
   await expect(page.getByRole("group", { name: "Nhóm hành vi tấn công" })).toBeVisible();

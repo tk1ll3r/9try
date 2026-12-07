@@ -259,8 +259,12 @@ export default function OverviewSection({ api }: SectionProps) {
     return set;
   }, [blockedItems]);
 
-  const total24h = analysis.points.reduce((sum, p) => sum + p.total, 0);
-  const deny24h = analysis.points.reduce((sum, p) => sum + p.deny, 0);
+  const rangeTotal = range === "7d"
+    ? analysis.days7.reduce((sum, d) => sum + d.total, 0)
+    : analysis.points.reduce((sum, p) => sum + p.total, 0);
+  const rangeDeny = range === "7d"
+    ? analysis.days7.reduce((sum, d) => sum + d.deny, 0)
+    : analysis.points.reduce((sum, p) => sum + p.deny, 0);
   const criticalCount = queue.filter(item => item.tone === "critical").length;
   const attentionCount = queue.filter(item => item.tone === "attention").length;
   const urgentCount = criticalCount + attentionCount;
@@ -361,7 +365,7 @@ export default function OverviewSection({ api }: SectionProps) {
                   {range === "24h" ? t("Biến động 24 giờ so với nền 7 ngày") : t("Lưu lượng 7 ngày gần nhất")}
                 </h2>
                 <span className="text-xs tabular-nums text-[var(--q-muted)]">
-                  {t("Tổng {0} · Từ chối {1}", number(total24h, 0), number(deny24h, 0))}
+                  {t("Tổng {0} · Từ chối {1}", number(rangeTotal, 0), number(rangeDeny, 0))}
                 </span>
               </div>
               <Link

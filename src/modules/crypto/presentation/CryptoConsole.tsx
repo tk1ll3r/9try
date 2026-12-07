@@ -304,7 +304,7 @@ export function CryptoConsole() {
             </button>
           </div>
 
-          <nav aria-label="CryptoTrust sections" className="flex flex-1 flex-col overflow-hidden">
+          <nav aria-label={t("Các mục CryptoTrust")} className="flex flex-1 flex-col overflow-hidden">
             {navContent()}
           </nav>
 
@@ -334,7 +334,7 @@ export function CryptoConsole() {
                 <span className="ops-brand"><span className="ops-brand-mark" aria-hidden="true"><Lock size={16} /></span><span>CryptoTrust SOC</span></span>
                 <Dialog.Close aria-label={t("Đóng")} className="ops-icon-button !min-w-11 !px-0 !border-transparent"><X size={18} aria-hidden="true" /></Dialog.Close>
               </div>
-              <nav aria-label="CryptoTrust sections (mobile)" className="flex flex-1 flex-col overflow-hidden">
+              <nav aria-label={t("Các mục CryptoTrust (di động)")} className="flex flex-1 flex-col overflow-hidden">
                 {navContent(() => setMobileNav(false))}
               </nav>
               <div className="ops-sidebar-foot">

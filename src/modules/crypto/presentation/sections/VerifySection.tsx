@@ -162,7 +162,7 @@ function ArchitectureBlueprintView({ api, initialMapOpen }: { api: SectionProps[
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
             <SectionGlyph id={active.glyph} size={18} />
-            <span className="font-mono text-xs font-bold text-[var(--ops-accent)]">
+            <span className="font-mono text-xs font-bold text-[var(--q-ink)]">
               {t("LỚP {0}/10", String(active.step).padStart(2, "0"))}
             </span>
             <span>{active.title}</span>
@@ -194,27 +194,27 @@ function ArchitectureBlueprintView({ api, initialMapOpen }: { api: SectionProps[
         <div className="grid gap-4 lg:grid-cols-[1.25fr_.75fr]">
           <div className="space-y-3">
             <Badge tone="ink">{active.tagline}</Badge>
-            <p className="text-sm leading-6 text-[var(--ops-ink)]">{active.summary}</p>
-            <div className="rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-3">
-              <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
+            <p className="text-sm leading-6 text-[var(--q-ink)]">{active.summary}</p>
+            <div className="rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-3">
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--q-muted)]">
                 {t("Nguyên lý mật mã & Thiết kế")}
               </p>
-              <p className="mt-1 text-xs leading-5 text-[var(--ops-ink)]">{active.principle}</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--q-ink)]">{active.principle}</p>
             </div>
-            <div className="rounded-[8px] border border-[color-mix(in_srgb,var(--ops-accent)_35%,var(--ops-line))] bg-[var(--ops-info-bg)] p-3">
-              <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-accent)]">
+            <div className="rounded-[8px] border border-[color-mix(in_srgb,var(--q-ink)_35%,var(--q-line))] bg-[var(--q-soft)] p-3">
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--q-ink)]">
                 {t("Cơ chế & Chuẩn RFC áp dụng")}
               </p>
-              <p className="mt-1 break-words font-mono text-xs font-semibold leading-5 text-[var(--ops-ink)]">
+              <p className="mt-1 break-words font-mono text-xs font-semibold leading-5 text-[var(--q-ink)]">
                 {active.mechanism}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-4 rounded-[8px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-4">
+          <div className="flex flex-col justify-between gap-4 rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-4">
             <div className="space-y-3">
-              <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ops-muted)]">
-                <ShieldCheck size={14} className="text-[var(--ops-ok)]" aria-hidden="true" />
+              <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--q-muted)]">
+                <ShieldCheck size={14} className="text-[var(--q-ink)]" aria-hidden="true" />
                 {t("Tiêu chuẩn kiểm soát đối chiếu")}
               </h3>
               <div className="flex flex-wrap gap-1.5">
@@ -222,21 +222,21 @@ function ArchitectureBlueprintView({ api, initialMapOpen }: { api: SectionProps[
                   <Link
                     key={control}
                     to={`/crypto/verify?tab=matrix&requirement=${encodeURIComponent(control)}`}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-[6px] border border-[var(--ops-line-strong)] bg-[var(--ops-panel)] px-2.5 font-mono text-xs font-bold text-[var(--ops-accent)] transition-colors hover:border-[var(--ops-accent)]"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-[6px] border border-[var(--q-line-strong)] bg-[var(--q-panel)] px-2.5 font-mono text-xs font-bold text-[var(--q-ink)] transition-colors hover:border-[var(--q-ink)]"
                   >
                     <CheckCircle2 size={12} aria-hidden="true" />
                     <span>{control}</span>
                   </Link>
                 ))}
               </div>
-              <p className="text-xs leading-5 text-[var(--ops-muted)]">
+              <p className="text-xs leading-5 text-[var(--q-muted)]">
                 {t("Bấm vào từng mã SR để lọc thẳng vào Ma trận Kiểm soát và xem bài kiểm thử gần nhất.")}
               </p>
             </div>
 
             <Link
               to={active.liveTo}
-              className="app-button inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[7px] border border-[var(--ops-accent)] bg-[var(--ops-accent)] px-4 py-2 text-xs font-bold text-[var(--ops-on-accent)] transition-colors hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)]"
+              className="app-button inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[7px] border border-[var(--q-ink)] bg-[var(--q-ink)] px-4 py-2 text-xs font-bold text-[var(--q-on-ink)] transition-colors hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)]"
             >
               <span>{active.liveLabel}</span>
               <ArrowRight size={14} aria-hidden="true" />
@@ -258,32 +258,32 @@ function ArchitectureBlueprintView({ api, initialMapOpen }: { api: SectionProps[
                 key={layer.id}
                 className={`flex flex-col justify-between gap-2.5 rounded-[8px] border p-3 transition-colors ${
                   isSelected
-                    ? "border-[var(--ops-accent)] bg-[var(--ops-info-bg)]"
-                    : "border-[var(--ops-line)] bg-[var(--ops-soft)]"
+                    ? "border-[var(--q-ink)] bg-[var(--q-soft)]"
+                    : "border-[var(--q-line)] bg-[var(--q-soft)]"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[var(--ops-accent)]">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[var(--q-ink)]">
                       <SectionGlyph id={layer.glyph} size={14} />
                       <span>{String(layer.step).padStart(2, "0")}</span>
                     </span>
-                    <span className="font-mono text-xs text-[var(--ops-muted)]">{layer.controls[0]}</span>
+                    <span className="font-mono text-xs text-[var(--q-muted)]">{layer.controls[0]}</span>
                   </div>
-                  <h3 className="mt-1.5 text-sm font-extrabold leading-5 text-[var(--ops-ink)]">{layer.title}</h3>
-                  <p className="mt-1 text-xs leading-5 text-[var(--ops-muted)]">{layer.tagline}</p>
+                  <h3 className="mt-1.5 text-sm font-extrabold leading-5 text-[var(--q-ink)]">{layer.title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-[var(--q-muted)]">{layer.tagline}</p>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-1 border-t border-[var(--ops-line)] pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-1 border-t border-[var(--q-line)] pt-2">
                   <button
                     type="button"
                     onClick={() => setSelectedStep(layer.step)}
-                    className="inline-flex min-h-11 cursor-pointer items-center px-1.5 font-mono text-xs font-bold text-[var(--ops-ink)] hover:text-[var(--ops-accent)]"
+                    className="inline-flex min-h-11 cursor-pointer items-center px-1.5 font-mono text-xs font-bold text-[var(--q-ink)] hover:text-[var(--q-ink)]"
                   >
                     {t("Chi tiết")}
                   </button>
                   <Link
                     to={layer.liveTo}
-                    className="inline-flex min-h-11 items-center gap-1 px-1.5 font-mono text-xs font-bold text-[var(--ops-accent)] hover:underline"
+                    className="inline-flex min-h-11 items-center gap-1 px-1.5 font-mono text-xs font-bold text-[var(--q-ink)] hover:underline"
                   >
                     {t("Thử")} <ArrowRight size={12} aria-hidden="true" />
                   </Link>
@@ -355,8 +355,7 @@ export default function VerifySection({ api }: SectionProps) {
           { id: "record", label: t("Ghi nhận & Đối chiếu") },
           { id: "datasets", label: t("Dữ liệu Tấn công AI") },
         ]}
-      />
-
+      >
       {tab === "architecture" ? (
         <ArchitectureBlueprintView api={api} initialMapOpen={params.get("map") === "1"} />
       ) : tab === "matrix" ? (
@@ -370,6 +369,7 @@ export default function VerifySection({ api }: SectionProps) {
       ) : (
         <DatasetSection api={api} />
       )}
+      </Tabs>
     </div>
   );
 }

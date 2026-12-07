@@ -2,6 +2,26 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-07 21:58 +07: P5.0 — Legacy UI bug fixes, WAI-ARIA accessibility, localization, semantic tones & `--ops-*` alias removal
+
+**Frontend-only (no DB migrations).**
+
+- **Functional bug fixes:**
+  - `TelemetrySection.tsx`: replaced frozen `Date.now()` bounds with live `useNow(15_000)` quantized to 15 s; switched range selector to `Segmented` and wired `Tabs` to `#telemetry-tabpanel`.
+  - `OverviewSection.tsx`: fixed `7d` KPI header summary so `rangeTotal` and `rangeDeny` sum `analysis.days7` instead of always summing 24 h `analysis.points`.
+  - `ReviewSection.tsx`: wired `"Tải thêm thao tác cũ hơn"` to true cursor pagination via `next_before` (`api.adminTrail({ before })`) with deduplication and clean reset on filter/review changes.
+  - `GuardPanel.tsx`: added live `useNow(1000)` ticking countdown in `remaining(block, now)`.
+  - `DetectionsSection.tsx`: added 20 s auto-refresh (`refetchInterval: 20_000`) on detections query and distinct severity border accents (`critical` → `--q-sig`, `high` → `--q-sig-ink`, `medium`/`low` → `--q-ink`, closed → `--q-line-strong`).
+  - `KeysSection.tsx`: separated key lifecycle badge tones (`active` → `ink`, `verify` → `alert`, `retired` → `quiet`).
+- **WAI-ARIA & heading hierarchy:**
+  - `ui.tsx`: upgraded `Tabs` with `useId`, `aria-controls`, roving `tabIndex`, `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard navigation, and integrated `role="tabpanel"` wrapper across `KeysSection`, `VerifySection`, `RequestStudioSection`, `DetectionsSection`, `ReviewSection`, and `TelemetrySection`; gave `LabModule` unique collapse labels (`Thu gọn {0}` / `Mở rộng {0}`); added `HeadingDepth` context so nested `Card` renders `<h3>` inside `<h2>` modules; fixed top-level heading levels in `RequestStudioSection` and `DetectionsSection`.
+  - `CryptoCommandPalette.tsx`: upgraded search input to WAI-ARIA 1.2 `role="combobox"` with `aria-expanded`, `aria-controls="soc-cmdk-listbox"`, `aria-activedescendant`, and `Home`/`End` keys (`e2e/crypto-workspace.spec.ts` updated accordingly).
+- **Localization, typography floor & token cleanup:**
+  - Localized remaining hardcoded English UI strings across `ui.tsx`, `parts.tsx`, `CryptoConsole.tsx`, and `charts.tsx` (adding 28 entries to `src/kernel/locales/en.ts`), and raised SVG tick font sizes in `HourlyAnomalyChart` to `12px`.
+  - Removed all `--ops-*` legacy aliases from `ops.css` and dead `--ops-*` block from `src/styles.css`, replacing every reference across `src/modules/crypto/` and `src/kernel/ui/RoleSwitch.tsx` with canonical `--q-*` tokens (`0` remaining references in `src/`).
+  - Synced `design-system/9try/pages/crypto-console.md` 1:1 with `src/kernel/ui/console.css`.
+- **Checks:** `npm run typecheck` clean; `npm test` **81 files, 580/580** (`i18n.test.ts` 0 missing / 0 unused, `architecture.test.ts` pass); `npm run build` + `bundle-budget` **83 files, `298.7 kB` gzip**; Playwright `crypto-workspace` + `admin` + `passkey-stepup` **14/14** active passed (Light & Dark WCAG AA 0 violations).
+
 ## 2026-12-07 16:27 +07: P4 — Topic 09 Lab upgraded as Org 2 (signed forwarder, OPA ES256 bundles + formal model, TLS 1.3 + DPoP/XFCC, SOAR §D, BOLA/BFLA + Vault Transit, two-zone SPIRE)
 
 **Local lab only (`labs/topic09/`).** Only `forwarder` (Compose profile `forwarder`) is permitted egress to a non-loopback production URL; all other containers remain on internal/loopback networks.

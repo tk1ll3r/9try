@@ -51,13 +51,13 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
           </Badge>
         }
       >
-        <p className="mb-3 text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="mb-3 text-xs leading-5 text-[var(--q-muted)]">
           {t("So sánh đường cơ sở mTLS với Envoy, phân quyền OPA và mTLS giữa các workload. Thời gian CPU đo ở cấp tiến trình; chu kỳ phần cứng chỉ hiện khi có bộ đếm hiệu năng từ host.")}
         </p>
         {siemBenchmarks.isPending ? (
           <InlineSkeleton lines={3} label={t("Đang tải kết quả hồ sơ đo…")} />
         ) : siemBenchmarks.error ? (
-          <p role="status" className="text-sm text-[var(--ops-muted)]">
+          <p role="status" className="text-sm text-[var(--q-muted)]">
             {t("Dịch vụ SIEM cục bộ chưa kết nối. Các bảng đo hiệu năng CryptoTrust vẫn xem đầy đủ ngay phía dưới.")}
           </p>
         ) : siemBenchmarks.data ? (
@@ -71,12 +71,12 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
               <Row key={item.benchmark_id}>
                 <Cell>
                   <Mono>{short(item.run_id, 18)}</Mono>
-                  <div className="mt-1 font-mono text-xs text-[var(--ops-muted)]">{time(item.created_at)}</div>
+                  <div className="mt-1 font-mono text-xs text-[var(--q-muted)]">{time(item.created_at)}</div>
                 </Cell>
                 <Cell><Badge tone="quiet">{item.profile}</Badge></Cell>
                 <Cell>
                   <b>{item.mode}</b>
-                  <div className="mt-1 max-w-56 text-[var(--ops-muted)]">{item.algorithm}</div>
+                  <div className="mt-1 max-w-56 text-[var(--q-muted)]">{item.algorithm}</div>
                 </Cell>
                 <Cell>{item.operation}</Cell>
                 <Cell>{item.sample_count}</Cell>
@@ -93,7 +93,7 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
 
       <Card
         title={t("Mẫu đo chi tiết (Raw Samples)")}
-        action={<span className="font-mono text-xs text-[var(--ops-muted)]">node scripts/bench-crypto.mjs</span>}
+        action={<span className="font-mono text-xs text-[var(--q-muted)]">node scripts/bench-crypto.mjs</span>}
       >
         <Table
           columns={[t("Bài đo"), t("Thuật toán"), t("Thao tác"), t("Số vòng"), "p50", "p95", "p99", "Ops/s", t("Môi trường"), "Commit"]}
@@ -113,7 +113,7 @@ export default function BenchmarksSection({ api }: { api: CryptoConsoleApi }) {
               <Cell>{number(row.ops_per_sec, 0)}</Cell>
               <Cell>
                 <details>
-                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--ops-muted)]">{t("xem")}</summary>
+                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--q-muted)]">{t("xem")}</summary>
                   <Json value={row.environment} />
                 </details>
               </Cell>

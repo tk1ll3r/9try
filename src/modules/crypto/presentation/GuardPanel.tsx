@@ -6,11 +6,12 @@ import { useConfirm } from "../../../kernel/ui/Confirm";
 import type { CryptoConsoleApi } from "../domain/CryptoGateway";
 import type { BlockEntry } from "../domain/Exchange";
 import { Badge, Card, Cell, errorText, InlineSkeleton, key, Mono, Row, Table } from "./ui";
+import { useNow } from "./live";
 
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString();
 
-function remaining(block: BlockEntry) {
-  const seconds = Math.max(0, block.until - Math.floor(Date.now() / 1000));
+function remaining(block: BlockEntry, nowMs: number) {
+  const seconds = Math.max(0, block.until - Math.floor(nowMs / 1000));
   return seconds >= 60 ? `${Math.floor(seconds / 60)}p ${seconds % 60}s` : `${seconds}s`;
 }
 
@@ -18,6 +19,7 @@ function remaining(block: BlockEntry) {
 export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?: boolean }) {
   const client = useQueryClient();
   const confirm = useConfirm();
+  const now = useNow(1000);
   const guard = useQuery({
     queryKey: key("guard"),
     queryFn: () => api.guard(),
@@ -46,12 +48,12 @@ export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?
       }
     >
       {guard.error ? (
-        <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(guard.error)}</p>
+        <p role="alert" className="text-sm text-[var(--q-sig-ink)]">{errorText(guard.error)}</p>
       ) : guard.isPending ? (
         <InlineSkeleton lines={3} label={t("Đang đọc trạng thái Edge Guard…")} />
       ) : !items.length ? (
-        <p className="flex items-center gap-2 text-sm text-[var(--ops-muted)]">
-          <ShieldCheck size={16} aria-hidden="true" className="text-[var(--ops-ok)]" />
+        <p className="flex items-center gap-2 text-sm text-[var(--q-muted)]">
+          <ShieldCheck size={16} aria-hidden="true" className="text-[var(--q-ink)]" />
           {t("Chưa có nguồn nào bị chặn. Guard sẽ tự động khóa nguồn sau nhiều lần gửi token hoặc proof sai liên tiếp.")}
         </p>
       ) : (
@@ -60,11 +62,11 @@ export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?
             <Row key={block.key}>
               <Cell>
                 <Mono>{block.key}</Mono>
-                <div className="text-[var(--ops-muted)]">{block.key.startsWith("sandbox:") ? t("vùng thử nghiệm") : t("mặt phẳng API")}</div>
+                <div className="text-[var(--q-muted)]">{block.key.startsWith("sandbox:") ? t("vùng thử nghiệm") : t("mặt phẳng API")}</div>
               </Cell>
               <Cell>
                 {block.reason === "auto_failed_checks" ? t("Vượt ngưỡng sai chữ ký / proof") : block.reason}
-                <div className="text-[var(--ops-muted)]">
+                <div className="text-[var(--q-muted)]">
                   {block.by === "gateway" ? t("tự động bởi Gateway") : t("bởi quản trị viên")} · {clock(block.created)}
                 </div>
               </Cell>
@@ -72,7 +74,7 @@ export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?
               <Cell>{t("{0} yêu cầu", block.refused)}</Cell>
               <Cell>
                 {clock(block.until)}
-                <div className="text-[var(--ops-muted)]">{t("còn {0}", remaining(block))}</div>
+                <div className="text-[var(--q-muted)]">{t("còn {0}", remaining(block, now))}</div>
               </Cell>
               <Cell>
                 <Button
@@ -96,7 +98,7 @@ export function GuardPanel({ api, live = false }: { api: CryptoConsoleApi; live?
           ))}
         </Table>
       )}
-      {lift.error && <p role="alert" className="mt-2 text-xs text-[var(--ops-danger)]">{errorText(lift.error)}</p>}
+      {lift.error && <p role="alert" className="mt-2 text-xs text-[var(--q-sig-ink)]">{errorText(lift.error)}</p>}
     </Card>
   );
 }

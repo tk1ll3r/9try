@@ -48,7 +48,7 @@ function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }
   });
 
   return (
-    <div role={result.ok ? "status" : "alert"} className={`rounded-[8px] border p-3 text-xs ${result.ok ? "border-[color-mix(in_srgb,var(--ops-ok)_45%,transparent)] bg-[var(--ops-ok-bg)]" : "border-[color-mix(in_srgb,var(--ops-danger)_45%,transparent)] bg-[var(--ops-danger-bg)]"}`}>
+    <div role={result.ok ? "status" : "alert"} className={`rounded-[8px] border p-3 text-xs ${result.ok ? "border-[color-mix(in_srgb,var(--q-ink)_45%,transparent)] bg-[var(--q-soft)]" : "border-[color-mix(in_srgb,var(--q-sig-ink)_45%,transparent)] bg-[var(--q-sig-soft)]"}`}>
       <p className="font-bold">
         {result.ok
           ? t("Lô #{0}–#{1} xác minh toàn vẹn 4/4 điểm", result.from_event_id, result.to_event_id)
@@ -58,14 +58,14 @@ function CheckList({ result, batch }: { result: BatchCheck; batch?: AuditBatch }
         {checks.map(check => (
           <li key={check.id} className="flex items-baseline gap-2">
             <Badge tone={result.checks[check.id] ? "quiet" : "critical"}>{result.checks[check.id] ? t("đạt") : t("lỗi")}</Badge>
-            <span><b>{check.label}</b> <span className="text-[var(--ops-muted)]">— {check.what}</span></span>
+            <span><b>{check.label}</b> <span className="text-[var(--q-muted)]">— {check.what}</span></span>
           </li>
         ))}
       </ul>
       {!result.ok && (
         <p className="mt-2">
           {result.problem ? <Mono>{result.problem}</Mono> : null}{" "}
-          {result.detection_id ? <Link to="/crypto/detections" className="inline-flex min-h-11 items-center font-semibold text-[var(--ops-danger)] underline">{t("Đã mở cảnh báo H6 #{0}", result.detection_id)}</Link> : null}
+          {result.detection_id ? <Link to="/crypto/detections" className="inline-flex min-h-11 items-center font-semibold text-[var(--q-sig-ink)] underline">{t("Đã mở cảnh báo H6 #{0}", result.detection_id)}</Link> : null}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -133,14 +133,14 @@ export default function AuditSection({ api }: SectionProps) {
       >
         <div className="grid gap-4 xl:grid-cols-2">
           <Card title={t("1 · Niêm phong lô Merkle")} action={<Button variant="primary" onClick={() => seal.mutate()} disabled={seal.isPending || !pending?.events}><Lock size={15} aria-hidden="true" /> {seal.isPending ? t("Đang niêm phong…") : t("Niêm phong ngay")}</Button>}>
-            <p className="text-sm leading-6 text-[var(--ops-muted)]">
+            <p className="text-sm leading-6 text-[var(--q-muted)]">
               {t("Chuỗi băm SHA-256 chỉ phát hiện sửa đổi khi giữ được mã băm gốc tin cậy; nếu ai có quyền ghi DB có thể tính lại cả chuỗi. Việc niêm phong tính gốc Merkle RFC 6962 rồi ký bằng khóa Audit nằm hoàn toàn ngoài PostgreSQL.")}
             </p>
-            {seal.error ? <p role="alert" className="mt-3 text-sm text-[var(--ops-danger)]">{errorText(seal.error)}</p> : null}
-            {seal.data && <p role="status" className="mt-3 text-xs font-semibold text-[var(--ops-ok)]">{seal.data.sealed ? seal.data.batches.map(batch => t("Đã niêm phong #{0}–#{1} ({2} sự kiện)", batch.from_event_id, batch.to_event_id, batch.count)).join(" · ") : t("Không có sự kiện nào đang chờ.")}</p>}
+            {seal.error ? <p role="alert" className="mt-3 text-sm text-[var(--q-sig-ink)]">{errorText(seal.error)}</p> : null}
+            {seal.data && <p role="status" className="mt-3 text-xs font-semibold text-[var(--q-ink)]">{seal.data.sealed ? seal.data.batches.map(batch => t("Đã niêm phong #{0}–#{1} ({2} sự kiện)", batch.from_event_id, batch.to_event_id, batch.count)).join(" · ") : t("Không có sự kiện nào đang chờ.")}</p>}
             {data.sth ? (
-              <div className="mt-3 rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-2.5 text-xs">
-                <span className="font-semibold text-[var(--ops-muted)]">{t("Đầu cây STH mới nhất")}</span>{" "}
+              <div className="mt-3 rounded-[7px] border border-[var(--q-line)] bg-[var(--q-soft)] p-2.5 text-xs">
+                <span className="font-semibold text-[var(--q-muted)]">{t("Đầu cây STH mới nhất")}</span>{" "}
                 <b className="font-mono tabular-nums">{t("{0} lá", number(data.sth.tree_size, 0))}</b>{" · "}
                 <Mono>{short(data.sth.root_hash, 16)}</Mono>{" · "}
                 <Mono>{data.sth.kid}</Mono>
@@ -152,9 +152,9 @@ export default function AuditSection({ api }: SectionProps) {
                   <Download size={14} aria-hidden="true" /> {exportLog.isPending ? t("Đang xuất nhật ký…") : t("Xuất gói kiểm chứng (.json)")}
                 </Button>
               ) : null}
-              {exportLog.error ? <p role="alert" className="text-xs text-[var(--ops-danger)]">{errorText(exportLog.error)}</p> : null}
+              {exportLog.error ? <p role="alert" className="text-xs text-[var(--q-sig-ink)]">{errorText(exportLog.error)}</p> : null}
             </div>
-            <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Hệ thống cũng tự động niêm phong khi tích lũy đủ 200 sự kiện hoặc quá 1 giờ.")}</p>
+            <p className="mt-3 text-xs text-[var(--q-muted)]">{t("Hệ thống cũng tự động niêm phong khi tích lũy đủ 200 sự kiện hoặc quá 1 giờ.")}</p>
           </Card>
           <ChainPanel chain={data.chain} api={api} />
         </div>
@@ -169,23 +169,23 @@ export default function AuditSection({ api }: SectionProps) {
         defaultOpen={true}
       >
         {verify.data && <div className="mb-4"><CheckList result={verify.data} batch={sealedBatches.find(item => item.id === verify.data.batch_id)} /></div>}
-        {verify.error ? <p role="alert" className="mb-3 text-sm text-[var(--ops-danger)]">{errorText(verify.error)}</p> : null}
+        {verify.error ? <p role="alert" className="mb-3 text-sm text-[var(--q-sig-ink)]">{errorText(verify.error)}</p> : null}
         <Table columns={[t("Phạm vi sự kiện"), t("Gốc Merkle"), t("Khóa Audit"), t("Niêm phong lúc"), t("Kiểm tra cuối"), ""]} empty={!sealedBatches.length} emptyText={t("Chưa có lô nào. Hãy bấm Niêm phong ngay rồi bấm Xác minh.")}>
           {sealedBatches.map(batch => {
             const last = batch.metadata.last_check as { ok?: boolean; at?: string } | undefined;
             return (
               <Row key={batch.id}>
-                <Cell className="whitespace-nowrap"><b>#{batch.from_event_id}–#{batch.to_event_id}</b><div className="text-[var(--ops-muted)]">{t("{0} sự kiện", String(batch.metadata.count ?? ""))}</div></Cell>
+                <Cell className="whitespace-nowrap"><b>#{batch.from_event_id}–#{batch.to_event_id}</b><div className="text-[var(--q-muted)]">{t("{0} sự kiện", String(batch.metadata.count ?? ""))}</div></Cell>
                 <Cell><span className="inline-flex items-center gap-1"><Mono>{short(batch.root_hash, 16)}</Mono><CopyButton value={batch.root_hash} label={t("Chép")} /></span></Cell>
-                <Cell><Mono>{batch.kid ?? "—"}</Mono><div className="text-[var(--ops-muted)]">{String(batch.metadata.alg ?? "")}</div></Cell>
+                <Cell><Mono>{batch.kid ?? "—"}</Mono><div className="text-[var(--q-muted)]">{String(batch.metadata.alg ?? "")}</div></Cell>
                 <Cell><When value={batch.created_at} /></Cell>
-                <Cell>{last ? <><Badge tone={last.ok ? "quiet" : "critical"}>{last.ok ? t("toàn vẹn") : t("lỗi")}</Badge><div className="mt-1 text-[var(--ops-muted)]"><When value={last.at} /></div></> : <span className="text-[var(--ops-muted)]">{t("chưa kiểm tra")}</span>}</Cell>
+                <Cell>{last ? <><Badge tone={last.ok ? "quiet" : "critical"}>{last.ok ? t("toàn vẹn") : t("lỗi")}</Badge><div className="mt-1 text-[var(--q-muted)]"><When value={last.at} /></div></> : <span className="text-[var(--q-muted)]">{t("chưa kiểm tra")}</span>}</Cell>
                 <Cell><Button variant="secondary" className="min-h-11 px-3 text-xs" disabled={verify.isPending} onClick={() => verify.mutate(batch.id)}><ShieldCheck size={14} aria-hidden="true" /> {verify.isPending && verify.variables === batch.id ? t("Đang kiểm tra…") : t("Xác minh")}</Button></Cell>
               </Row>
             );
           })}
         </Table>
-        {otherBatches.length > 0 && <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Ẩn {0} lô khởi tạo ban đầu chưa qua chữ ký Gateway.", otherBatches.length)}</p>}
+        {otherBatches.length > 0 && <p className="mt-3 text-xs text-[var(--q-muted)]">{t("Ẩn {0} lô khởi tạo ban đầu chưa qua chữ ký Gateway.", otherBatches.length)}</p>}
       </LabModule>
 
       <LabModule
@@ -204,7 +204,7 @@ export default function AuditSection({ api }: SectionProps) {
               <Cell>{item.purpose}</Cell>
               <Cell><Badge tone={toneFor(String(item.metadata.state ?? item.status))}>{String(item.metadata.state ?? item.status)}</Badge></Cell>
               <Cell><When value={item.retired_at ?? item.activated_at ?? item.created_at} /></Cell>
-              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--ops-muted)]">{t("xem")}</summary><Json value={item.public_jwk} /></details></Cell>
+              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--q-muted)]">{t("xem")}</summary><Json value={item.public_jwk} /></details></Cell>
             </Row>
           ))}
         </Table>
@@ -221,13 +221,13 @@ export default function AuditSection({ api }: SectionProps) {
         <Table columns={["#", t("Thời điểm"), t("Sự kiện"), "Request", t("Quyết định"), "Prev → hash", ""]} scroll>
           {data.events.map(event => (
             <Row key={event.id}>
-              <Cell className="whitespace-nowrap">#{event.id}{pending && event.id > pending.sealed_until ? <div className="text-xs text-[var(--ops-warn)]">{t("chờ ký")}</div> : <div className="text-xs text-[var(--ops-ok)]">{t("đã ký")}</div>}</Cell>
+              <Cell className="whitespace-nowrap">#{event.id}{pending && event.id > pending.sealed_until ? <div className="text-xs text-[var(--q-sig-ink)]">{t("chờ ký")}</div> : <div className="text-xs text-[var(--q-ink)]">{t("đã ký")}</div>}</Cell>
               <Cell><When value={event.event_time} /></Cell>
-              <Cell><b>{event.event_type}</b><div className="text-[var(--ops-muted)]">{event.source}{event.reason ? ` · ${event.reason}` : ""}</div></Cell>
-              <Cell>{event.request_id ? <Link to={`/crypto/telemetry?request=${encodeURIComponent(event.request_id)}`} className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--ops-accent)] hover:underline">{short(event.request_id, 12)}</Link> : <span className="text-[var(--ops-muted)]">—</span>}</Cell>
+              <Cell><b>{event.event_type}</b><div className="text-[var(--q-muted)]">{event.source}{event.reason ? ` · ${event.reason}` : ""}</div></Cell>
+              <Cell>{event.request_id ? <Link to={`/crypto/telemetry?request=${encodeURIComponent(event.request_id)}`} className="inline-flex min-h-11 items-center font-mono text-xs text-[var(--q-ink)] hover:underline">{short(event.request_id, 12)}</Link> : <span className="text-[var(--q-muted)]">—</span>}</Cell>
               <Cell><Badge tone={toneFor(event.decision)}>{event.decision}</Badge></Cell>
               <Cell><Mono>{short(event.prev_hash, 8)} → {short(event.event_hash, 8)}</Mono></Cell>
-              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--ops-muted)]">{t("chi tiết")}</summary><Json value={event.metadata} /></details></Cell>
+              <Cell><details><summary className="list-item min-h-11 cursor-pointer py-3 text-xs text-[var(--q-muted)]">{t("chi tiết")}</summary><Json value={event.metadata} /></details></Cell>
             </Row>
           ))}
         </Table>

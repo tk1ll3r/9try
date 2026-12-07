@@ -57,7 +57,7 @@ function RequirementPicker({
   if (!available.length) return null;
   return (
     <div>
-      <p className="text-xs font-semibold text-[var(--ops-muted)]">{t("Tiêu chuẩn kiểm soát liên quan (tùy chọn)")}</p>
+      <p className="text-xs font-semibold text-[var(--q-muted)]">{t("Tiêu chuẩn kiểm soát liên quan (tùy chọn)")}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label={t("Tiêu chuẩn kiểm soát liên quan")}>
         {available.map(req => {
           const active = selected.includes(req.id);
@@ -68,10 +68,10 @@ function RequirementPicker({
               title={req.title}
               aria-pressed={active}
               onClick={() => onToggle(req.id)}
-              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border px-3 font-mono text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ops-accent)] ${
+              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[7px] border px-3 font-mono text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
                 active
-                  ? "border-[var(--ops-ink)] bg-[var(--ops-ink)] text-[var(--ops-panel)]"
-                  : "border-[var(--ops-line)] bg-[var(--ops-soft)] text-[var(--ops-muted)] hover:border-[var(--ops-line-strong)] hover:text-[var(--ops-ink)]"
+                  ? "border-[var(--q-ink)] bg-[var(--q-ink)] text-[var(--q-panel)]"
+                  : "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-muted)] hover:border-[var(--q-line-strong)] hover:text-[var(--q-ink)]"
               }`}
             >
               <span>{formatControlId(req.id)}</span>
@@ -94,20 +94,20 @@ function RecordedBanner({
   return (
     <div
       role="status"
-      className="rounded-[8px] border border-[color-mix(in_srgb,var(--ops-ok)_50%,transparent)] bg-[var(--ops-ok-bg)] p-4 text-xs"
+      className="rounded-[8px] border border-[color-mix(in_srgb,var(--q-ink)_50%,transparent)] bg-[var(--q-soft)] p-4 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-black text-[var(--ops-ok)]">
+        <p className="flex items-center gap-1.5 text-sm font-black text-[var(--q-ink)]">
           <CheckCircle2 size={16} aria-hidden="true" />
           {t("Đã neo vào chuỗi Audit băm liên kết · sự kiện #{0}", result.eventId)}
         </p>
         <Badge tone="quiet">{result.item.kind}</Badge>
       </div>
-      <p className="mt-1.5 text-xs text-[var(--ops-ink)]">
+      <p className="mt-1.5 text-xs text-[var(--q-ink)]">
         <b>{result.item.title}</b> · <Mono>{result.item.path}</Mono>
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-[var(--ops-muted)]">SHA-256:</span>
+        <span className="font-semibold text-[var(--q-muted)]">SHA-256:</span>
         <Mono>{result.item.checksum}</Mono>
         {result.item.checksum && <CopyButton value={result.item.checksum} label={t("Sao chép SHA-256")} />}
         <CopyButton value={citation} label={t("Sao chép trích dẫn Markdown")} />
@@ -329,7 +329,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
         title={t("Ghi nhận bằng chứng & Neo SHA-256")}
         action={<Badge tone="quiet">{t("SHA-256 tại trình duyệt · SR-10")}</Badge>}
       >
-        <p className="mb-4 text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="mb-4 text-xs leading-5 text-[var(--q-muted)]">
           {t("Tính băm SHA-256 cục bộ qua Web Crypto cho mọi tệp bằng chứng (.pcap, .json, .csv, .log, ảnh chụp, PDF, ZIP) hoặc lập biên bản kiểm thử. Dữ liệu tệp gốc không rời khỏi máy bạn — chỉ mã băm 64 ký tự và siêu dữ liệu được neo vào chuỗi Audit.")}
         </p>
 
@@ -353,7 +353,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
                 event.preventDefault();
                 void handleLoggerFile(event.dataTransfer.files?.[0]);
               }}
-              className="rounded-[8px] border border-dashed border-[var(--ops-line-strong)] bg-[var(--ops-soft)] p-4"
+              className="rounded-[8px] border border-dashed border-[var(--q-line-strong)] bg-[var(--q-soft)] p-4"
             >
               <Field
                 label={t("Chọn hoặc kéo thả tệp cần băm (.pcap, .pdf, .json, .csv, .log, .png, .zip)")}
@@ -361,31 +361,31 @@ export function EvidenceRecordView({ api }: SectionProps) {
               >
                 <input
                   type="file"
-                  className={`${inputClass} max-w-full overflow-hidden py-2 file:mr-3 file:rounded-[6px] file:border file:border-[var(--ops-line)] file:bg-[var(--ops-soft)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--ops-ink)]`}
+                  className={`${inputClass} max-w-full overflow-hidden py-2 file:mr-3 file:rounded-[6px] file:border file:border-[var(--q-line)] file:bg-[var(--q-soft)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--q-ink)]`}
                   onChange={event => void handleLoggerFile(event.target.files?.[0])}
                 />
               </Field>
 
               {hashingFile && (
-                <p role="status" className="mt-2 text-xs font-semibold text-[var(--ops-muted)]">
+                <p role="status" className="mt-2 text-xs font-semibold text-[var(--q-muted)]">
                   {t("Đang tính mã băm SHA-256…")}
                 </p>
               )}
               {fileError && (
-                <p role="alert" className="mt-2 text-xs font-bold text-[var(--ops-danger)]">
+                <p role="alert" className="mt-2 text-xs font-bold text-[var(--q-sig-ink)]">
                   {fileError}
                 </p>
               )}
               {hashedFile && (
-                <div className="mt-3 rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-panel)] p-3 text-xs">
+                <div className="mt-3 rounded-[7px] border border-[var(--q-line)] bg-[var(--q-panel)] p-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--ops-ink)]">{hashedFile.name}</span>
-                    <span className="font-mono text-[var(--ops-muted)]">
+                    <span className="font-bold text-[var(--q-ink)]">{hashedFile.name}</span>
+                    <span className="font-mono text-[var(--q-muted)]">
                       {number(hashedFile.size / 1024, 2)} kB · {hashedFile.type}
                     </span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[var(--ops-muted)]">SHA-256:</span>
+                    <span className="font-semibold text-[var(--q-muted)]">SHA-256:</span>
                     <Mono>{hashedFile.checksum}</Mono>
                     <CopyButton value={hashedFile.checksum} label={t("Sao chép SHA-256")} />
                   </div>
@@ -458,7 +458,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
                 {recordFileMutation.isPending ? t("Đang neo vào chuỗi Audit…") : t("Ghi nhận vào chuỗi băm")}
               </Button>
               {recordFileMutation.error && (
-                <span role="alert" className="text-xs font-bold text-[var(--ops-danger)]">
+                <span role="alert" className="text-xs font-bold text-[var(--q-sig-ink)]">
                   {errorText(recordFileMutation.error)}
                 </span>
               )}
@@ -551,7 +551,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
                 <Download size={15} aria-hidden="true" /> {t("Tải tệp .md")}
               </Button>
               {recordNoteMutation.error && (
-                <span role="alert" className="text-xs font-bold text-[var(--ops-danger)]">
+                <span role="alert" className="text-xs font-bold text-[var(--q-sig-ink)]">
                   {errorText(recordNoteMutation.error)}
                 </span>
               )}
@@ -577,7 +577,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
           </Badge>
         }
       >
-        <p className="mb-3 text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="mb-3 text-xs leading-5 text-[var(--q-muted)]">
           {t("Kéo thả bất kỳ gói bằng chứng ZIP, báo cáo hay tệp thu thập nào để tính SHA-256 và đối chiếu xem đúng chuỗi byte đó đã được neo trong sổ cái của Gateway hay chưa.")}
         </p>
 
@@ -592,7 +592,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
           <Field label={t("Chọn tệp cục bộ cần đối chiếu")}>
             <input
               type="file"
-              className={`${inputClass} max-w-full overflow-hidden py-2 file:mr-3 file:rounded-[6px] file:border file:border-[var(--ops-line)] file:bg-[var(--ops-soft)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--ops-ink)]`}
+              className={`${inputClass} max-w-full overflow-hidden py-2 file:mr-3 file:rounded-[6px] file:border file:border-[var(--q-line)] file:bg-[var(--q-soft)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--q-ink)]`}
               onChange={event => void handleVerifierFile(event.target.files?.[0])}
             />
           </Field>
@@ -608,7 +608,7 @@ export function EvidenceRecordView({ api }: SectionProps) {
         </div>
 
         {verifying && (
-          <p role="status" className="mt-3 text-xs font-semibold text-[var(--ops-muted)]">
+          <p role="status" className="mt-3 text-xs font-semibold text-[var(--q-muted)]">
             {t("Đang tính mã băm SHA-256…")}
           </p>
         )}
@@ -618,10 +618,10 @@ export function EvidenceRecordView({ api }: SectionProps) {
             {matchedEvidence ? (
               <div
                 role="status"
-                className="rounded-[8px] border border-[color-mix(in_srgb,var(--ops-ok)_50%,transparent)] bg-[var(--ops-ok-bg)] p-4 text-xs"
+                className="rounded-[8px] border border-[color-mix(in_srgb,var(--q-ink)_50%,transparent)] bg-[var(--q-soft)] p-4 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-sm font-black text-[var(--ops-ok)]">
+                  <p className="flex items-center gap-1.5 text-sm font-black text-[var(--q-ink)]">
                     <FileCheck2 size={16} aria-hidden="true" />
                     {t("Đã xác minh khớp trong sổ cái bằng chứng")}
                   </p>
@@ -629,19 +629,19 @@ export function EvidenceRecordView({ api }: SectionProps) {
                 </div>
                 <dl className="mt-2 grid gap-2 sm:grid-cols-2">
                   <div>
-                    <dt className="text-[var(--ops-muted)]">{t("Tiêu đề")}</dt>
-                    <dd className="font-bold text-[var(--ops-ink)]">{matchedEvidence.title}</dd>
+                    <dt className="text-[var(--q-muted)]">{t("Tiêu đề")}</dt>
+                    <dd className="font-bold text-[var(--q-ink)]">{matchedEvidence.title}</dd>
                   </div>
                   <div>
-                    <dt className="text-[var(--ops-muted)]">{t("Thời gian ghi nhận")}</dt>
+                    <dt className="text-[var(--q-muted)]">{t("Thời gian ghi nhận")}</dt>
                     <dd><When value={matchedEvidence.created_at} /></dd>
                   </div>
                   <div>
-                    <dt className="text-[var(--ops-muted)]">{t("Đường dẫn")}</dt>
+                    <dt className="text-[var(--q-muted)]">{t("Đường dẫn")}</dt>
                     <dd><Mono>{matchedEvidence.path}</Mono></dd>
                   </div>
                   <div>
-                    <dt className="text-[var(--ops-muted)]">SHA-256</dt>
+                    <dt className="text-[var(--q-muted)]">SHA-256</dt>
                     <dd><Mono>{matchedEvidence.checksum}</Mono></dd>
                   </div>
                 </dl>
@@ -655,13 +655,13 @@ export function EvidenceRecordView({ api }: SectionProps) {
             ) : (
               <div
                 role="status"
-                className="rounded-[8px] border border-[color-mix(in_srgb,var(--ops-warn)_50%,transparent)] bg-[var(--ops-warn-bg)] p-4 text-xs"
+                className="rounded-[8px] border border-[color-mix(in_srgb,var(--q-sig-ink)_50%,transparent)] bg-[var(--q-sig-soft)] p-4 text-xs"
               >
-                <p className="flex items-center gap-1.5 text-sm font-black text-[var(--ops-warn)]">
+                <p className="flex items-center gap-1.5 text-sm font-black text-[var(--q-sig-ink)]">
                   <ShieldAlert size={16} aria-hidden="true" />
                   {t("Không tìm thấy mã băm này trong sổ cái")}
                 </p>
-                <p className="mt-1 text-[var(--ops-ink)]">
+                <p className="mt-1 text-[var(--q-ink)]">
                   {t("Chưa có bằng chứng nào khớp mã SHA-256")} <Mono>{activeVerifyHash}</Mono>.
                 </p>
                 {verifyFile && (
@@ -739,7 +739,7 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
       </Card>
 
       <Card title={t("Gói bằng chứng ZIP đã niêm phong")} action={<Badge tone="ink">{t("{0} gói", bundles.length)}</Badge>}>
-        <p className="mb-3 text-xs leading-5 text-[var(--ops-muted)]">
+        <p className="mb-3 text-xs leading-5 text-[var(--q-muted)]">
           {t("Mỗi gói ZIP xuất từ mục Hiệu năng & Kiểm thử đều được băm SHA-256 ngay trên trình duyệt và ghi nối chuỗi Audit để đối chiếu độc lập bằng lệnh sha256sum.")}
         </p>
         <Table
@@ -751,7 +751,7 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
             <Row key={item.id}>
               <Cell>
                 <b>{item.title}</b>
-                <div className="text-[var(--ops-muted)]">
+                <div className="text-[var(--q-muted)]">
                   <Mono>{item.path.replace(/^bundle:/, "")}</Mono>
                 </div>
               </Cell>
@@ -776,7 +776,7 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
 
       <Card
         title={t("Tệp bằng chứng & Ghi nhận thực địa")}
-        action={<span className="font-mono text-xs text-[var(--ops-muted)]">{t("{0} mục", files.length)}</span>}
+        action={<span className="font-mono text-xs text-[var(--q-muted)]">{t("{0} mục", files.length)}</span>}
       >
         <Table
           columns={[t("Loại"), t("Tiêu đề"), t("Đường dẫn"), "SHA-256", t("Thời gian"), t("Trích dẫn")]}
@@ -792,7 +792,7 @@ export function EvidenceFilesView({ api, onLogNew }: SectionProps & { onLogNew: 
               <Cell>
                 <b>{item.title}</b>
                 <details className="mt-1">
-                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--ops-muted)]">
+                  <summary className="list-item min-h-11 cursor-pointer py-3 text-xs font-semibold text-[var(--q-muted)]">
                     {t("siêu dữ liệu")}
                   </summary>
                   <Json value={item.metadata} />

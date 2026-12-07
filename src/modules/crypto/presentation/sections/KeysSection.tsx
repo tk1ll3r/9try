@@ -76,7 +76,7 @@ export default function KeysSection({ api }: SectionProps) {
     verify: t("chỉ xác minh token cũ cho tới hết cửa sổ chuyển tiếp"),
     retired: t("đã thu hồi, từ chối mọi token"),
   } as const;
-  const statusTone = { active: "quiet", verify: "ink", retired: "quiet" } as const;
+  const statusTone = { active: "ink", verify: "alert", retired: "quiet" } as const;
   const originText = (origin: string) => (origin === "env" ? t("Worker secret") : origin === "rotated" ? t("Xoay trong Key Store") : t("Khóa tạm (chưa cấu hình)"));
 
   async function askRetire(kid: string) {
@@ -100,8 +100,7 @@ export default function KeysSection({ api }: SectionProps) {
           { id: "sessions", label: t("Phiên DPoP & Xác thực DB HMAC") },
           { id: "sources", label: t("Nguồn & tổ chức") },
         ]}
-      />
-
+      >
       {pageTab === "sessions" ? (
         <AccessSection api={api} />
       ) : pageTab === "sources" ? (
@@ -141,7 +140,7 @@ export default function KeysSection({ api }: SectionProps) {
                     <Row key={item.kid}>
                       <Cell><Mono>{item.kid}</Mono></Cell>
                       <Cell>{item.alg}</Cell>
-                      <Cell><Badge tone={statusTone[item.status]}>{item.status}</Badge><div className="mt-1 text-[var(--ops-muted)]">{statusNote[item.status]}</div></Cell>
+                      <Cell><Badge tone={statusTone[item.status]}>{item.status}</Badge><div className="mt-1 text-[var(--q-muted)]">{statusNote[item.status]}</div></Cell>
                       <Cell>{originText(item.origin)}</Cell>
                       <Cell>{item.verify_until ? <span title={new Date(item.verify_until * 1000).toLocaleString()}>{relative(item.verify_until * 1000, now)}</span> : "—"}</Cell>
                       <Cell>
@@ -211,8 +210,8 @@ export default function KeysSection({ api }: SectionProps) {
                 </div>
               )}
               {requestNotice && <p role="status" className="mt-2 text-xs font-semibold text-[var(--q-ink)]">{requestNotice}</p>}
-              {(retire.error || requestRetire.error) && <p role="alert" className="mt-2 text-sm text-[var(--ops-danger)]">{errorText(retire.error ?? requestRetire.error)}</p>}
-              {retire.data && <p role="status" className="mt-2 text-xs font-semibold text-[var(--ops-ok)]">{t("Đã thu hồi {0}; mọi token của khóa này sẽ bị từ chối từ bây giờ.", retire.data.kid)}</p>}
+              {(retire.error || requestRetire.error) && <p role="alert" className="mt-2 text-sm text-[var(--q-sig-ink)]">{errorText(retire.error ?? requestRetire.error)}</p>}
+              {retire.data && <p role="status" className="mt-2 text-xs font-semibold text-[var(--q-ink)]">{t("Đã thu hồi {0}; mọi token của khóa này sẽ bị từ chối từ bây giờ.", retire.data.kid)}</p>}
             </LabModule>
 
             <LabModule
@@ -223,10 +222,10 @@ export default function KeysSection({ api }: SectionProps) {
               defaultOpen={true}
             >
               {!configured ? (
-                <p className="text-sm text-[var(--ops-warn)]">{t("Cần cấu hình secret khóa ký chính (CRYPTO_ADMIN_PRIVATE_JWK và CRYPTO_ADMIN_KID) trước khi xoay khóa.")}</p>
+                <p className="text-sm text-[var(--q-sig-ink)]">{t("Cần cấu hình secret khóa ký chính (CRYPTO_ADMIN_PRIVATE_JWK và CRYPTO_ADMIN_KID) trước khi xoay khóa.")}</p>
               ) : (
                 <>
-                  <p className="text-sm leading-6 text-[var(--ops-muted)]">
+                  <p className="text-sm leading-6 text-[var(--q-muted)]">
                     {t("Khóa mới ký token ngay lập tức. Khóa cũ giữ trạng thái chỉ xác minh trong {0} phút (bằng TTL token + sai số đồng hồ) rồi tự rút khỏi JWKS — 0% gián đoạn phiên hợp lệ. Nếu nghi lộ khóa cần cắt sớm, bấm \"Yêu cầu thu hồi\" ở dòng khóa phía trên.", Math.round(state.overlap_seconds / 60))}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -248,14 +247,14 @@ export default function KeysSection({ api }: SectionProps) {
                   </div>
                 </>
               )}
-              {rotate.error && <p role="alert" className="mt-3 text-sm text-[var(--ops-danger)]">{errorText(rotate.error)}</p>}
+              {rotate.error && <p role="alert" className="mt-3 text-sm text-[var(--q-sig-ink)]">{errorText(rotate.error)}</p>}
               {rotate.data && (
                 <div className="mt-4 space-y-3">
                   <ul className="space-y-1.5 text-xs">
                     {rotate.data.checks.map(check => (
                       <li key={check.test_id} className="flex flex-wrap items-center gap-2">
                         <Badge tone={check.status === "pass" ? "quiet" : "alert"}>{check.status}</Badge>
-                        <span><b>{check.expected}</b> — <span className="text-[var(--ops-muted)]">{check.observed}</span></span>
+                        <span><b>{check.expected}</b> — <span className="text-[var(--q-muted)]">{check.observed}</span></span>
                       </li>
                     ))}
                   </ul>
@@ -273,7 +272,7 @@ export default function KeysSection({ api }: SectionProps) {
               defaultOpen={true}
             >
               {auditKeys.error ? (
-                <p role="alert" className="text-sm text-[var(--ops-danger)]">{errorText(auditKeys.error)}</p>
+                <p role="alert" className="text-sm text-[var(--q-sig-ink)]">{errorText(auditKeys.error)}</p>
               ) : (
                 <Table columns={[t("Mã khóa (kid)"), t("Thuật toán"), t("Vai trò")]} empty={!auditKeys.data?.keys.length} emptyText={t("Chưa có khóa Audit — hệ thống sẽ tự tạo ở lần niêm phong lô đầu tiên.")}>
                   {(auditKeys.data?.keys ?? []).map(item => (
@@ -301,11 +300,12 @@ export default function KeysSection({ api }: SectionProps) {
                   <RotateCw size={15} aria-hidden="true" /> {t("Xoay khóa Audit")}
                 </Button>
               </div>
-              {rotateAudit.error && <p role="alert" className="mt-2 text-sm text-[var(--ops-danger)]">{errorText(rotateAudit.error)}</p>}
+              {rotateAudit.error && <p role="alert" className="mt-2 text-sm text-[var(--q-sig-ink)]">{errorText(rotateAudit.error)}</p>}
             </LabModule>
           </div>
         );
       })()}
+      </Tabs>
     </div>
   );
 }
