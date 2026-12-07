@@ -362,6 +362,14 @@ export interface CryptoConsoleApi extends RequestPort {
   activateSocSource?(org: string, keyid: string): Promise<{ id: string; org: string; keyid: string; state: string; approval_id: string | null; activated_at: string }>;
   revokeSocSource?(org: string, keyid: string, reason: string): Promise<{ id: string; org: string; keyid: string; state: string; revoked_at: string }>;
   socSourceBatches?(org: string, keyid: string, limit?: number): Promise<SocSourceBatchesResponse>;
+  socAlertQueue?(filters?: { org?: string; status?: string; severity?: string; assignee?: string; sla?: string; limit?: number }): Promise<SocAlertQueueResponse>;
+  socUpdateAlert?(id: number, input: SocUpdateAlertInput): Promise<{ id: number; status: string; disposition: string | null; assignee_id: string | null; reopen_count: number }>;
+  socCases?(filters?: { org?: string; status?: string; severity?: string; limit?: number }): Promise<SocCasesResponse>;
+  socCaseDetail?(org: string, id: number): Promise<SocCaseDetailResponse>;
+  socCreateCase?(input: SocCreateCaseInput): Promise<{ id: number; code: string; title: string; severity: string; status: string; alert_count: number }>;
+  socUpdateCase?(id: number, input: SocUpdateCaseInput): Promise<{ id: number; code: string; status: string; disposition: string | null; reopen_count: number }>;
+  socAddCaseNote?(id: number, org: string, body: string): Promise<SocCaseNote>;
+  socLinkCaseAlert?(id: number, org: string, alertId: number, unlink?: boolean): Promise<{ case_id: number; code: string; alert_id: number; linked: boolean }>;
 }
 
 export type ApprovalKind = "role_grant" | "account_delete" | "key_retire" | "rule_disable" | "soc_role_grant" | "source_activate";
@@ -952,6 +960,179 @@ export interface SocSourceBatchesResponse {
   keyid: string;
   last_seq: number;
   items: SocSourceBatch[];
+}
+
+export type SocAlertStatus = "open" | "triaged" | "investigating" | "resolved" | "closed";
+export type SocCaseStatus = "open" | "investigating" | "contained" | "resolved" | "closed";
+export type SocDisposition = "true_positive" | "false_positive" | "benign" | "duplicate";
+export type SocSeverity = "low" | "medium" | "high" | "critical";
+
+export interface SocAssigneeOption {
+  user_id: string;
+  role: string;
+  display_name: string | null;
+  username: string | null;
+}
+
+export interface SocAlertItem {
+  id: number;
+  event_id: number | null;
+  rule_id: string;
+  rule_title: string | null;
+  title: string;
+  severity: SocSeverity;
+  confidence: number;
+  status: SocAlertStatus;
+  raw_status?: string;
+  disposition: SocDisposition | null;
+  fingerprint: string | null;
+  evidence: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  acknowledged_at: string | null;
+  triaged_at: string | null;
+  resolved_at: string | null;
+  closed_at: string | null;
+  reopened_at: string | null;
+  reopen_count: number;
+  resolution: string | null;
+  ack_sla_at: string | null;
+  resolve_sla_at: string | null;
+  ack_sla_breached: boolean;
+  resolve_sla_breached: boolean;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  assignee_username: string | null;
+  case_id: number | null;
+  case_code: string | null;
+  case_status: SocCaseStatus | null;
+}
+
+export interface SocAlertQueueResponse {
+  org: string;
+  generated_at: string;
+  items: SocAlertItem[];
+  counts: {
+    total: number;
+    open: number;
+    triaged: number;
+    investigating: number;
+    resolved: number;
+    closed: number;
+    active: number;
+    critical_open: number;
+    unassigned: number;
+    ack_sla_breached: number;
+    resolve_sla_breached: number;
+  };
+  rules: DetectionRule[];
+  members: SocAssigneeOption[];
+}
+
+export interface SocUpdateAlertInput {
+  org: string;
+  status?: SocAlertStatus;
+  disposition?: SocDisposition;
+  assignee_id?: string | null;
+  clear_assignee?: boolean;
+  note?: string;
+}
+
+export interface SocCaseSummary {
+  id: number;
+  code: string;
+  title: string;
+  summary: string | null;
+  severity: SocSeverity;
+  status: SocCaseStatus;
+  disposition: SocDisposition | null;
+  entity_key: string | null;
+  auto_grouped: boolean;
+  reopen_count: number;
+  reopened_at: string | null;
+  resolved_at: string | null;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  assignee_username: string | null;
+  alert_count: number;
+  note_count: number;
+  sla_breached_count: number;
+}
+
+export interface SocCasesResponse {
+  org: string;
+  generated_at: string;
+  items: SocCaseSummary[];
+  counts: {
+    total: number;
+    open: number;
+    investigating: number;
+    contained: number;
+    resolved: number;
+    closed: number;
+    active: number;
+    critical_open: number;
+  };
+  members: SocAssigneeOption[];
+}
+
+export interface SocCaseNote {
+  id: number;
+  kind: "note" | "status_change" | "assignment" | "alert_linked" | "alert_unlinked" | "auto_grouped";
+  body: string;
+  metadata: Record<string, unknown>;
+  author_id: string | null;
+  author_name: string | null;
+  author_username: string | null;
+  created_at: string;
+}
+
+export interface SocTimelineEntry {
+  id: string;
+  at: string;
+  kind: string;
+  title: string;
+  detail?: string;
+  actor?: string;
+  severity?: SocSeverity;
+  alert_id?: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface SocCaseDetailResponse {
+  org: string;
+  generated_at: string;
+  case: Omit<SocCaseSummary, "alert_count" | "note_count" | "sla_breached_count"> & { created_by?: string | null };
+  alerts: (Pick<
+    SocAlertItem,
+    "id" | "rule_id" | "rule_title" | "title" | "severity" | "confidence" | "status" | "disposition" | "fingerprint" | "evidence" | "created_at" | "ack_sla_at" | "resolve_sla_at" | "ack_sla_breached" | "resolve_sla_breached" | "assignee_id" | "assignee_name"
+  > & { added_at: string })[];
+  notes: SocCaseNote[];
+  timeline: SocTimelineEntry[];
+}
+
+export interface SocCreateCaseInput {
+  org: string;
+  title: string;
+  severity?: SocSeverity;
+  alert_ids?: number[];
+  assignee_id?: string | null;
+  summary?: string;
+}
+
+export interface SocUpdateCaseInput {
+  org: string;
+  status?: SocCaseStatus;
+  severity?: SocSeverity;
+  disposition?: SocDisposition;
+  assignee_id?: string | null;
+  clear_assignee?: boolean;
+  title?: string;
+  summary?: string;
+  note?: string;
 }
 
 export interface Me {

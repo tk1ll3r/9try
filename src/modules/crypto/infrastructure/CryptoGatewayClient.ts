@@ -26,6 +26,11 @@ import type {
   SiemDatasetJob,
   SiemDatasetsPage,
   SiemSummary,
+  SocAlertQueueResponse,
+  SocCaseDetailResponse,
+  SocCaseNote,
+  SocCasesResponse,
+  SocCreateCaseInput,
   SocJobsResponse,
   SocMembersResponse,
   SocOrgsResponse,
@@ -33,6 +38,8 @@ import type {
   SocSource,
   SocSourceBatchesResponse,
   SocSourcesResponse,
+  SocUpdateAlertInput,
+  SocUpdateCaseInput,
   SweepResult,
   Telemetry,
   Traceability,
@@ -424,6 +431,73 @@ export class CryptoGatewayClient implements RequestPort {
   socSourceBatches(org: string, keyid: string, limit = 50) {
     return this.request<SocSourceBatchesResponse>(
       this.withQuery(`/crypto/api/soc/sources/${encodeURIComponent(keyid)}/batches`, { org, limit: String(limit) }),
+    );
+  }
+
+  // ---- P5.1: Alert Queue & Cases ----
+
+  socAlertQueue(filters: { org?: string; status?: string; severity?: string; assignee?: string; sla?: string; limit?: number } = {}) {
+    return this.request<SocAlertQueueResponse>(
+      this.withQuery("/crypto/api/soc/alerts", {
+        org: filters.org ?? "9try",
+        status: filters.status,
+        severity: filters.severity,
+        assignee: filters.assignee,
+        sla: filters.sla,
+        limit: filters.limit === undefined ? undefined : String(filters.limit),
+      }),
+    );
+  }
+
+  socUpdateAlert(id: number, input: SocUpdateAlertInput) {
+    return this.request<{ id: number; status: string; disposition: string | null; assignee_id: string | null; reopen_count: number }>(
+      `/crypto/api/soc/alerts/${id}`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  socCases(filters: { org?: string; status?: string; severity?: string; limit?: number } = {}) {
+    return this.request<SocCasesResponse>(
+      this.withQuery("/crypto/api/soc/cases", {
+        org: filters.org ?? "9try",
+        status: filters.status,
+        severity: filters.severity,
+        limit: filters.limit === undefined ? undefined : String(filters.limit),
+      }),
+    );
+  }
+
+  socCaseDetail(org: string, id: number) {
+    return this.request<SocCaseDetailResponse>(
+      this.withQuery(`/crypto/api/soc/cases/${id}`, { org }),
+    );
+  }
+
+  socCreateCase(input: SocCreateCaseInput) {
+    return this.request<{ id: number; code: string; title: string; severity: string; status: string; alert_count: number }>(
+      "/crypto/api/soc/cases",
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  socUpdateCase(id: number, input: SocUpdateCaseInput) {
+    return this.request<{ id: number; code: string; status: string; disposition: string | null; reopen_count: number }>(
+      `/crypto/api/soc/cases/${id}`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+  }
+
+  socAddCaseNote(id: number, org: string, body: string) {
+    return this.request<SocCaseNote>(
+      `/crypto/api/soc/cases/${id}/notes`,
+      { method: "POST", body: JSON.stringify({ org, body }) },
+    );
+  }
+
+  socLinkCaseAlert(id: number, org: string, alertId: number, unlink = false) {
+    return this.request<{ case_id: number; code: string; alert_id: number; linked: boolean }>(
+      `/crypto/api/soc/cases/${id}/alerts`,
+      { method: "POST", body: JSON.stringify({ org, alert_id: alertId, unlink }) },
     );
   }
 

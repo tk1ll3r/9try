@@ -13,6 +13,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SOC_ROLES = new Set(["owner", "admin", "analyst", "viewer", "auditor"]);
 const SOURCE_KINDS = new Set(["forwarder", "envoy", "opa", "keycloak", "spire", "vault", "bridge", "custom"]);
 const SOURCE_ALGS = new Set(["ed25519", "ecdsa-p256-sha256"]);
+const ALERT_STATUSES = new Set(["open", "triaged", "investigating", "resolved", "closed"]);
+const ALERT_FILTERS = new Set(["all", "active", "open", "acknowledged", "triaged", "investigating", "resolved", "closed"]);
+const CASE_STATUSES = new Set(["open", "investigating", "contained", "resolved", "closed"]);
+const CASE_FILTERS = new Set(["all", "active", "open", "investigating", "contained", "resolved", "closed"]);
+const SEVERITIES = new Set(["low", "medium", "high", "critical"]);
+const DISPOSITIONS = new Set(["true_positive", "false_positive", "benign", "duplicate"]);
+const SLA_FILTERS = new Set(["all", "breached", "ok"]);
+
+function parseBigIntId(raw, code) {
+  if (!/^\d{1,18}$/.test(String(raw ?? ""))) throw new HttpError(400, code);
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n) || n < 1) throw new HttpError(400, code);
+  return n;
+}
 
 async function body(call, maxBytes = 16 * 1024) {
   const { body: parsed, raw } = await readBody(call.request, maxBytes);
@@ -166,6 +180,190 @@ export const socRoutes = [
       const rawLimit = call.url.searchParams.get("limit");
       const limit = rawLimit ? Math.min(Math.max(Number(rawLimit) || 50, 1), 200) : 50;
       return callDb(call, "soc_source_batches", { p_org: org, p_keyid: keyid, p_limit: limit });
+    },
+  }),
+
+  // ---- P5.1: Alert Queue lifecycle, SLA clocks, and Case management ----
+  route("GET", "/crypto/api/soc/alerts", {
+    ...read,
+    handler: call => {
+      const sp = call.url.searchParams;
+      const org = orgParam(sp.get("org") ?? "9try");
+      const status = sp.get("status");
+      const severity = sp.get("severity");
+      const assignee = sp.get("assignee");
+      const sla = sp.get("sla");
+      const rawLimit = sp.get("limit");
+      if (status && !ALERT_FILTERS.has(status)) throw new HttpError(400, "status_invalid");
+      if (severity && severity !== "all" && !SEVERITIES.has(severity)) throw new HttpError(400, "severity_invalid");
+      if (assignee && assignee !== "all" && assignee !== "me" && assignee !== "unassigned" && !UUID.test(assignee)) {
+        throw new HttpError(400, "assignee_invalid");
+      }
+      if (sla && !SLA_FILTERS.has(sla)) throw new HttpError(400, "sla_invalid");
+      const limit = rawLimit ? Math.min(Math.max(Number(rawLimit) || 100, 1), 500) : 100;
+      return callDb(call, "soc_alert_queue", {
+        p_org: org,
+        p_status: status || null,
+        p_severity: severity || null,
+        p_assignee: assignee || null,
+        p_sla: sla || null,
+        p_limit: limit,
+      });
+    },
+  }),
+
+  route("POST", /^\/crypto\/api\/soc\/alerts\/(\d{1,18})$/, {
+    ...operate,
+    event: "soc_alert_updated",
+    handler: async call => {
+      const alertId = parseBigIntId(call.params[0], "alert_id_invalid");
+      const payload = await body(call);
+      const org = orgParam(payload.org ?? "9try");
+      const status = payload.status === undefined || payload.status === null ? null : String(payload.status);
+      const disposition = payload.disposition === undefined || payload.disposition === null ? null : String(payload.disposition);
+      const assigneeId = payload.assignee_id === undefined || payload.assignee_id === null || payload.assignee_id === ""
+        ? null
+        : String(payload.assignee_id);
+      const clearAssignee = payload.clear_assignee === true || payload.assignee_id === "";
+      const note = typeof payload.note === "string" ? payload.note.trim() : null;
+      if (status !== null && !ALERT_STATUSES.has(status)) throw new HttpError(400, "status_invalid");
+      if (disposition !== null && !DISPOSITIONS.has(disposition)) throw new HttpError(400, "disposition_invalid");
+      if (assigneeId !== null && !UUID.test(assigneeId)) throw new HttpError(400, "assignee_invalid");
+      if (note !== null && note.length > 500) throw new HttpError(400, "note_too_long");
+      return callDb(call, "soc_update_alert", {
+        p_org: org,
+        p_alert_id: alertId,
+        p_status: status,
+        p_disposition: disposition,
+        p_assignee_id: assigneeId,
+        p_clear_assignee: clearAssignee,
+        p_note: note,
+      });
+    },
+  }),
+
+  route("GET", "/crypto/api/soc/cases", {
+    ...read,
+    handler: call => {
+      const sp = call.url.searchParams;
+      const org = orgParam(sp.get("org") ?? "9try");
+      const status = sp.get("status");
+      const severity = sp.get("severity");
+      const rawLimit = sp.get("limit");
+      if (status && !CASE_FILTERS.has(status)) throw new HttpError(400, "status_invalid");
+      if (severity && severity !== "all" && !SEVERITIES.has(severity)) throw new HttpError(400, "severity_invalid");
+      const limit = rawLimit ? Math.min(Math.max(Number(rawLimit) || 100, 1), 200) : 100;
+      return callDb(call, "soc_cases", {
+        p_org: org,
+        p_status: status || null,
+        p_severity: severity || null,
+        p_limit: limit,
+      });
+    },
+  }),
+
+  route("POST", "/crypto/api/soc/cases", {
+    ...operate,
+    event: "soc_case_created",
+    handler: async call => {
+      const payload = await body(call);
+      const org = orgParam(payload.org ?? "9try");
+      const title = typeof payload.title === "string" ? payload.title.trim() : "";
+      const severity = payload.severity === undefined || payload.severity === null ? "medium" : String(payload.severity);
+      const summary = typeof payload.summary === "string" ? payload.summary.trim() : null;
+      const assigneeId = payload.assignee_id === undefined || payload.assignee_id === null || payload.assignee_id === ""
+        ? null
+        : String(payload.assignee_id);
+      if (title.length < 3 || title.length > 200) throw new HttpError(400, "case_title_invalid");
+      if (!SEVERITIES.has(severity)) throw new HttpError(400, "severity_invalid");
+      if (summary !== null && summary.length > 2000) throw new HttpError(400, "summary_too_long");
+      if (assigneeId !== null && !UUID.test(assigneeId)) throw new HttpError(400, "assignee_invalid");
+      let alertIds = null;
+      if (Array.isArray(payload.alert_ids)) {
+        if (payload.alert_ids.length > 100) throw new HttpError(400, "too_many_alerts");
+        alertIds = payload.alert_ids.map(id => parseBigIntId(id, "alert_id_invalid"));
+      }
+      return callDb(call, "soc_create_case", {
+        p_org: org,
+        p_title: title,
+        p_severity: severity,
+        p_alert_ids: alertIds,
+        p_assignee_id: assigneeId,
+        p_summary: summary,
+      });
+    },
+  }),
+
+  route("GET", /^\/crypto\/api\/soc\/cases\/(\d{1,18})$/, {
+    ...read,
+    handler: call => {
+      const caseId = parseBigIntId(call.params[0], "case_id_invalid");
+      const org = orgParam(call.url.searchParams.get("org") ?? "9try");
+      return callDb(call, "soc_case_detail", { p_org: org, p_case_id: caseId });
+    },
+  }),
+
+  route("POST", /^\/crypto\/api\/soc\/cases\/(\d{1,18})$/, {
+    ...operate,
+    event: "soc_case_updated",
+    handler: async call => {
+      const caseId = parseBigIntId(call.params[0], "case_id_invalid");
+      const payload = await body(call);
+      const org = orgParam(payload.org ?? "9try");
+      const status = payload.status === undefined || payload.status === null ? null : String(payload.status);
+      const severity = payload.severity === undefined || payload.severity === null ? null : String(payload.severity);
+      const disposition = payload.disposition === undefined || payload.disposition === null ? null : String(payload.disposition);
+      const assigneeId = payload.assignee_id === undefined || payload.assignee_id === null || payload.assignee_id === ""
+        ? null
+        : String(payload.assignee_id);
+      const clearAssignee = payload.clear_assignee === true || payload.assignee_id === "";
+      const title = typeof payload.title === "string" ? payload.title.trim() : null;
+      const summary = typeof payload.summary === "string" ? payload.summary.trim() : null;
+      const note = typeof payload.note === "string" ? payload.note.trim() : null;
+      if (status !== null && !CASE_STATUSES.has(status)) throw new HttpError(400, "status_invalid");
+      if (severity !== null && !SEVERITIES.has(severity)) throw new HttpError(400, "severity_invalid");
+      if (disposition !== null && !DISPOSITIONS.has(disposition)) throw new HttpError(400, "disposition_invalid");
+      if (assigneeId !== null && !UUID.test(assigneeId)) throw new HttpError(400, "assignee_invalid");
+      if (title !== null && (title.length < 3 || title.length > 200)) throw new HttpError(400, "case_title_invalid");
+      if (note !== null && note.length > 2000) throw new HttpError(400, "note_too_long");
+      return callDb(call, "soc_update_case", {
+        p_org: org,
+        p_case_id: caseId,
+        p_status: status,
+        p_severity: severity,
+        p_disposition: disposition,
+        p_assignee_id: assigneeId,
+        p_clear_assignee: clearAssignee,
+        p_title: title,
+        p_summary: summary,
+        p_note: note,
+      });
+    },
+  }),
+
+  route("POST", /^\/crypto\/api\/soc\/cases\/(\d{1,18})\/notes$/, {
+    ...operate,
+    event: "soc_case_note_added",
+    handler: async call => {
+      const caseId = parseBigIntId(call.params[0], "case_id_invalid");
+      const payload = await body(call);
+      const org = orgParam(payload.org ?? "9try");
+      const text = typeof payload.body === "string" ? payload.body.trim() : "";
+      if (text.length < 1 || text.length > 2000) throw new HttpError(400, "note_body_invalid");
+      return callDb(call, "soc_add_case_note", { p_org: org, p_case_id: caseId, p_body: text });
+    },
+  }),
+
+  route("POST", /^\/crypto\/api\/soc\/cases\/(\d{1,18})\/alerts$/, {
+    ...operate,
+    event: "soc_case_alert_linked",
+    handler: async call => {
+      const caseId = parseBigIntId(call.params[0], "case_id_invalid");
+      const payload = await body(call);
+      const org = orgParam(payload.org ?? "9try");
+      const alertId = parseBigIntId(payload.alert_id, "alert_id_invalid");
+      const unlink = payload.unlink === true;
+      return callDb(call, "soc_link_case_alert", { p_org: org, p_case_id: caseId, p_alert_id: alertId, p_unlink: unlink });
     },
   }),
 ];

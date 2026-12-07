@@ -2,6 +2,20 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-07 22:38 +07: P5.1 — Alert Queue lifecycle, 2-tier SLA clocks, Case Management & auto-grouping (0138)
+
+**Not released when written.** P5.1 extends `soc.alerts` and adds private `soc` case-management tables while keeping legacy `crypto_detections` / `crypto_ack_detection` / `crypto_close_detections` backwards-compatible and preserving 8 sidebar links until P5.4.
+
+- **DB (`0138_soc_queue_and_cases.sql`):**
+  - Extended `soc.alerts` with 5-stage lifecycle (`open → triaged → investigating → resolved → closed`) + reopen (`reopen_count`, `reopened_at`), `disposition` (`true_positive`, `false_positive`, `benign`, `duplicate`), org-scoped `assignee_id`, and 2-tier SLA deadlines (`ack_sla_at`, `resolve_sla_at`: critical 15m/4h, high 1h/24h, medium 8h/3d, low 24h/7d) computed automatically via `BEFORE INSERT` trigger and backfilled on existing rows.
+  - Added private RLS-enabled tables `soc.org_case_counters`, `soc.cases` (`CS-0001` codes), `soc.case_alerts`, and `soc.case_notes` (zero policies, all privileges revoked from `anon`/`authenticated`).
+  - Added `soc.auto_group_cases()` invoked every minute by `private.soc_tick()`: auto-groups active unlinked alerts sharing an entity within 2 h whenever count ≥ 2 or any alert is `critical`, and attaches subsequent alerts to an existing active case for the same entity.
+  - Added 8 gateway-attested org-scoped RPCs (`soc_alert_queue`, `soc_update_alert`, `soc_cases`, `soc_case_detail`, `soc_create_case`, `soc_update_case`, `soc_add_case_note`, `soc_link_case_alert`) registered in `private.gw_routes`, every transition and note appended to the v2 audit hash chain.
+- **Worker & Console:**
+  - Added 8 endpoints in `worker/crypto/routes/soc.js` (`/crypto/api/soc/alerts`, `/alerts/:id`, `/cases`, `/cases/:id`, `/cases/:id/notes`, `/cases/:id/alerts`) and client methods in `CryptoGateway.ts` / `CryptoGatewayClient.ts`.
+  - Built Quiet Signal components `AlertQueue.tsx` (live 15 s SLA countdown/breach pills, KPI strip, facet filters, assignee picker, triage/investigate/resolve/close/reopen, case jump/creation), `CaseView.tsx` (master-detail case list, inline creator, lifecycle/assignment controls, linked alert management, note composer), and `Timeline.tsx` (chronological incident spine), mounted inside `DetectionsSection.tsx` with `/crypto/queue` and `/crypto/cases` aliases.
+- **Checks:** PGlite `npm run test:db` **78/78** (`soc_queue_cases.test.sql` 25/25, `soc_foundation.test.sql` 35/35 auto-generated `pg_proc` cross-org isolation across all 28 `public.soc_*` RPCs); local Postgres **14/14** suites PASS (`0138` applied); `npm run typecheck` clean; `npm test` **81 files, 580/580** (`gw.test.js` `gw_routes` parity, `i18n.test.ts` 0 missing / 0 unused, `architecture.test.ts`); `npm run build` + `bundle-budget` **83 files, `299 kB` gzip**; live `wrangler dev` **41/41** `crypto-gateway-check.mjs` + live P5.1 Queue/Cases roundtrip (`CS-0014`, note, close, reopen, `chain_ok: true`); Playwright `soc-queue-cases` + `crypto-workspace` + `passkey-stepup` **10/10** PASS + `ui-audit.spec.ts` 390px/1280px **PASS** (0 Axe Light/Dark violations, ≥ 44px controls, ≥ 12px text, 0 horizontal overflow) + 6 Desktop/Mobile Light/Dark screenshots captured for visual review.
+
 ## 2026-12-07 21:58 +07: P5.0 — Legacy UI bug fixes, WAI-ARIA accessibility, localization, semantic tones & `--ops-*` alias removal
 
 **Frontend-only (no DB migrations).**

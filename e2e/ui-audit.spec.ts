@@ -89,6 +89,7 @@ const cryptoRoutes = [
   "/crypto",
   ...[
     "detections",
+    "detections?tab=cases",
     "detections?tab=guard",
     "detections?tab=rules",
     "review",
@@ -99,6 +100,7 @@ const cryptoRoutes = [
     "telemetry",
     "keys",
     "keys?tab=sessions",
+    "keys?tab=sources",
     "audit",
     "verify",
     "verify?tab=matrix",

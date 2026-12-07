@@ -136,8 +136,202 @@ export const cryptoData = {
 /** Answers every console request; the lab SIEM is "not running" (503), as on a machine without the lab. */
 export async function mockCryptoGateway(page: Page) {
   const answer = (route: Route, json: unknown, status = 200) => route.fulfill({ status, json, headers: { "x-request-id": "req-test" } });
+
+  const socMembers = [
+    { user_id: "11111111-1111-4111-8111-111111111111", role: "owner", display_name: "Vy Trần", username: "tk1ll3r" },
+    { user_id: "22222222-2222-4222-8222-222222222222", role: "analyst", display_name: "Kha Lê", username: "kha" },
+  ];
+
+  const socAlerts: {
+    id: number;
+    event_id: number | null;
+    rule_id: string;
+    rule_title: string;
+    title: string;
+    severity: "critical" | "high" | "medium" | "low";
+    confidence: number;
+    status: "open" | "triaged" | "investigating" | "resolved" | "closed";
+    disposition: "true_positive" | "false_positive" | "benign" | "duplicate" | null;
+    fingerprint: string;
+    evidence: Record<string, unknown>;
+    created_at: string;
+    updated_at: string;
+    acknowledged_at: string | null;
+    triaged_at: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
+    reopened_at: string | null;
+    reopen_count: number;
+    resolution: string | null;
+    ack_sla_at: string;
+    resolve_sla_at: string;
+    assignee_id: string | null;
+  }[] = [
+    {
+      id: 101,
+      event_id: 410,
+      rule_id: "H6",
+      rule_title: "Audit chain head anomaly",
+      title: "Chênh lệch đầu chuỗi Audit SHA-256 trên nút sao lưu",
+      severity: "critical",
+      confidence: 0.98,
+      status: "open",
+      disposition: null,
+      fingerprint: "H6|chain|head-mismatch|1795003200",
+      evidence: { count: 1, group: "chain:audit-head", technique: "T1565", owasp: "API8:2023", request_ids: ["req-audit-410"] },
+      created_at: iso(25),
+      updated_at: iso(25),
+      acknowledged_at: null,
+      triaged_at: null,
+      resolved_at: null,
+      closed_at: null,
+      reopened_at: null,
+      reopen_count: 0,
+      resolution: null,
+      ack_sla_at: iso(10), // 10 minutes overdue!
+      resolve_sla_at: new Date(Date.now() + 215 * 60_000).toISOString(),
+      assignee_id: null,
+    },
+    {
+      id: 102,
+      event_id: 411,
+      rule_id: "H1",
+      rule_title: "DPoP key mismatch",
+      title: "4 lần dùng token quản trị kèm khóa DPoP không khớp",
+      severity: "high",
+      confidence: 0.91,
+      status: "investigating",
+      disposition: null,
+      fingerprint: "H1|ip:91af0c22|1795003200",
+      evidence: { count: 4, group: "ip:91af0c22", guard_key: "api:91af0c22", technique: "T1528", owasp: "API2:2023", request_ids: ["req-dpop-102"] },
+      created_at: iso(18),
+      updated_at: iso(6),
+      acknowledged_at: iso(12),
+      triaged_at: iso(12),
+      resolved_at: null,
+      closed_at: null,
+      reopened_at: null,
+      reopen_count: 0,
+      resolution: null,
+      ack_sla_at: new Date(Date.now() + 42 * 60_000).toISOString(),
+      resolve_sla_at: new Date(Date.now() + 23 * 3_600_000).toISOString(),
+      assignee_id: "22222222-2222-4222-8222-222222222222",
+    },
+    {
+      id: 103,
+      event_id: 412,
+      rule_id: "H11",
+      rule_title: "DPoP proof replay",
+      title: "Phát lại cùng mã jti DPoP trên 2 tuyến API khác nhau",
+      severity: "medium",
+      confidence: 0.84,
+      status: "open",
+      disposition: null,
+      fingerprint: "H11|ip:91af0c22|1795003200",
+      evidence: { count: 3, group: "ip:91af0c22", technique: "T1550", owasp: "API2:2023", request_ids: ["req-replay-103"] },
+      created_at: iso(8),
+      updated_at: iso(8),
+      acknowledged_at: null,
+      triaged_at: null,
+      resolved_at: null,
+      closed_at: null,
+      reopened_at: null,
+      reopen_count: 0,
+      resolution: null,
+      ack_sla_at: new Date(Date.now() + 472 * 60_000).toISOString(),
+      resolve_sla_at: new Date(Date.now() + 71 * 3_600_000).toISOString(),
+      assignee_id: null,
+    },
+  ];
+
+  let nextCaseId = 2;
+  let nextNoteId = 10;
+  const socCases: {
+    id: number;
+    code: string;
+    title: string;
+    summary: string | null;
+    severity: "critical" | "high" | "medium" | "low";
+    status: "open" | "investigating" | "contained" | "resolved" | "closed";
+    disposition: "true_positive" | "false_positive" | "benign" | "duplicate" | null;
+    entity_key: string | null;
+    auto_grouped: boolean;
+    reopen_count: number;
+    reopened_at: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
+    created_at: string;
+    updated_at: string;
+    assignee_id: string | null;
+    alert_ids: number[];
+    notes: { id: number; kind: string; body: string; metadata: Record<string, unknown>; author_id: string | null; author_name: string | null; author_username: string | null; created_at: string }[];
+  }[] = [
+    {
+      id: 1,
+      code: "CS-0001",
+      title: "[Tự động] H1: Cụm lạm dụng token DPoP từ ip:91af0c22 (2 cảnh báo)",
+      summary: "Tự động gom nhóm H1 + H11 chia sẻ cùng nguồn băm ip:91af0c22 trong cửa sổ 2 giờ.",
+      severity: "high",
+      status: "investigating",
+      disposition: null,
+      entity_key: "ip:91af0c22",
+      auto_grouped: true,
+      reopen_count: 0,
+      reopened_at: null,
+      resolved_at: null,
+      closed_at: null,
+      created_at: iso(15),
+      updated_at: iso(5),
+      assignee_id: "22222222-2222-4222-8222-222222222222",
+      alert_ids: [102, 103],
+      notes: [
+        {
+          id: 1,
+          kind: "auto_grouped",
+          body: "Tự động gom 2 cảnh báo chia sẻ thực thể ip:91af0c22 (mức cao nhất: high).",
+          metadata: { entity_key: "ip:91af0c22", alert_ids: [102, 103] },
+          author_id: null,
+          author_name: "system",
+          author_username: null,
+          created_at: iso(15),
+        },
+        {
+          id: 2,
+          kind: "note",
+          body: "Đã đối chiếu dấu vân tay khóa công khai DPoP: khác thiết bị đăng ký gốc.",
+          metadata: {},
+          author_id: "22222222-2222-4222-8222-222222222222",
+          author_name: "Kha Lê",
+          author_username: "kha",
+          created_at: iso(5),
+        },
+      ],
+    },
+  ];
+
+  const memberById = (id: string | null) => socMembers.find(m => m.user_id === id) ?? null;
+  const enrichAlert = (a: (typeof socAlerts)[number]) => {
+    const nowMs = Date.now();
+    const m = memberById(a.assignee_id);
+    const linkedCase = socCases.find(c => c.alert_ids.includes(a.id)) ?? null;
+    const ackDone = a.triaged_at ?? a.acknowledged_at ?? a.resolved_at ?? a.closed_at;
+    const resDone = a.resolved_at ?? a.closed_at;
+    return {
+      ...a,
+      raw_status: a.status,
+      ack_sla_breached: (ackDone ? Date.parse(ackDone) : nowMs) > Date.parse(a.ack_sla_at),
+      resolve_sla_breached: (resDone ? Date.parse(resDone) : nowMs) > Date.parse(a.resolve_sla_at),
+      assignee_name: m?.display_name ?? null,
+      assignee_username: m?.username ?? null,
+      case_id: linkedCase?.id ?? null,
+      case_code: linkedCase?.code ?? null,
+      case_status: linkedCase?.status ?? null,
+    };
+  };
+
   await page.route("**/crypto/api/**", route => {
-    const path = new URL(route.request().url()).pathname.replace(/^\/crypto\/api/, "");
+    const reqUrl = new URL(route.request().url());
+    const path = reqUrl.pathname.replace(/^\/crypto\/api/, "");
     const method = route.request().method();
     if (path === "/token") return answer(route, { token: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCJ9.e30.sig", token_type: "DPoP", expires_in: 300, session_id: "session-1", scope: "crypto", roles: ["crypto_admin", "app_admin"] });
     if (path === "/sandbox/token") return answer(route, { token: "eyJhbGciOiJFUzI1NiIsInR5cCI6ImF0K2p3dCJ9.e30.sandbox", token_type: "DPoP", expires_in: 120 });
@@ -270,6 +464,279 @@ export async function mockCryptoGateway(page: Page) {
       state: "revoked",
       revoked_at: iso(0),
     });
+
+    // ---- P5.1 Alert Queue & Cases stateful mocks ----
+    if (path === "/soc/alerts" && method === "GET") {
+      const sp = reqUrl.searchParams;
+      const st = sp.get("status");
+      const sev = sp.get("severity");
+      const asg = sp.get("assignee");
+      const sla = sp.get("sla");
+      const all = socAlerts.map(enrichAlert);
+      const filtered = all.filter(a => {
+        if (st && st !== "all") {
+          if (st === "active" && !["open", "triaged", "investigating"].includes(a.status)) return false;
+          if (st !== "active" && a.status !== st) return false;
+        }
+        if (sev && sev !== "all" && a.severity !== sev) return false;
+        if (asg && asg !== "all") {
+          if (asg === "me" && a.assignee_id !== "11111111-1111-4111-8111-111111111111") return false;
+          else if (asg === "unassigned" && a.assignee_id !== null) return false;
+          else if (asg !== "me" && asg !== "unassigned" && a.assignee_id !== asg) return false;
+        }
+        if (sla === "breached" && !(a.ack_sla_breached || a.resolve_sla_breached)) return false;
+        if (sla === "ok" && (a.ack_sla_breached || a.resolve_sla_breached)) return false;
+        return true;
+      });
+      return answer(route, {
+        org: sp.get("org") ?? "9try",
+        generated_at: iso(0),
+        items: filtered,
+        counts: {
+          total: all.length,
+          open: all.filter(a => a.status === "open").length,
+          triaged: all.filter(a => a.status === "triaged").length,
+          investigating: all.filter(a => a.status === "investigating").length,
+          resolved: all.filter(a => a.status === "resolved").length,
+          closed: all.filter(a => a.status === "closed").length,
+          active: all.filter(a => ["open", "triaged", "investigating"].includes(a.status)).length,
+          critical_open: all.filter(a => a.severity === "critical" && ["open", "triaged", "investigating"].includes(a.status)).length,
+          unassigned: all.filter(a => a.assignee_id === null && ["open", "triaged", "investigating"].includes(a.status)).length,
+          ack_sla_breached: all.filter(a => a.status === "open" && a.ack_sla_breached).length,
+          resolve_sla_breached: all.filter(a => ["open", "triaged", "investigating"].includes(a.status) && a.resolve_sla_breached).length,
+        },
+        rules: cryptoData.detections.rules,
+        members: socMembers,
+      });
+    }
+    if (/^\/soc\/alerts\/\d+$/.test(path) && method === "POST") {
+      const id = Number(path.split("/")[3]);
+      const body = (route.request().postDataJSON() ?? {}) as {
+        status?: "open" | "triaged" | "investigating" | "resolved" | "closed";
+        disposition?: "true_positive" | "false_positive" | "benign" | "duplicate";
+        assignee_id?: string | null;
+        clear_assignee?: boolean;
+        note?: string;
+      };
+      const alert = socAlerts.find(a => a.id === id);
+      if (!alert) return answer(route, { error: "alert_not_found" }, 404);
+      const wasClosed = alert.status === "resolved" || alert.status === "closed";
+      if (body.status) alert.status = body.status;
+      if (body.disposition) alert.disposition = body.disposition;
+      if (body.clear_assignee) alert.assignee_id = null;
+      else if (body.assignee_id !== undefined) alert.assignee_id = body.assignee_id;
+      if (body.note) alert.resolution = body.note;
+      if (["triaged", "investigating", "resolved", "closed"].includes(alert.status) && !alert.triaged_at) {
+        alert.triaged_at = iso(0);
+        alert.acknowledged_at = iso(0);
+      }
+      if (wasClosed && ["open", "triaged", "investigating"].includes(alert.status)) {
+        alert.reopen_count += 1;
+        alert.reopened_at = iso(0);
+        alert.resolved_at = null;
+        alert.closed_at = null;
+      } else if (alert.status === "resolved") {
+        alert.resolved_at = iso(0);
+        alert.closed_at = null;
+      } else if (alert.status === "closed") {
+        alert.resolved_at = alert.resolved_at ?? iso(0);
+        alert.closed_at = iso(0);
+      }
+      alert.updated_at = iso(0);
+      return answer(route, { id: alert.id, status: alert.status, disposition: alert.disposition, assignee_id: alert.assignee_id, reopen_count: alert.reopen_count });
+    }
+    if (path === "/soc/cases" && method === "GET") {
+      const sp = reqUrl.searchParams;
+      const st = sp.get("status");
+      const all = socCases.map(c => {
+        const m = memberById(c.assignee_id);
+        const linked = c.alert_ids.map(id => socAlerts.find(a => a.id === id)).filter(Boolean).map(a => enrichAlert(a!));
+        return {
+          id: c.id,
+          code: c.code,
+          title: c.title,
+          summary: c.summary,
+          severity: c.severity,
+          status: c.status,
+          disposition: c.disposition,
+          entity_key: c.entity_key,
+          auto_grouped: c.auto_grouped,
+          reopen_count: c.reopen_count,
+          reopened_at: c.reopened_at,
+          resolved_at: c.resolved_at,
+          closed_at: c.closed_at,
+          created_at: c.created_at,
+          updated_at: c.updated_at,
+          assignee_id: c.assignee_id,
+          assignee_name: m?.display_name ?? null,
+          assignee_username: m?.username ?? null,
+          alert_count: linked.length,
+          note_count: c.notes.length,
+          sla_breached_count: linked.filter(a => a.ack_sla_breached || a.resolve_sla_breached).length,
+        };
+      });
+      const filtered = all.filter(c => {
+        if (!st || st === "all") return true;
+        if (st === "active") return ["open", "investigating", "contained"].includes(c.status);
+        return c.status === st;
+      });
+      return answer(route, {
+        org: sp.get("org") ?? "9try",
+        generated_at: iso(0),
+        items: filtered,
+        counts: {
+          total: all.length,
+          open: all.filter(c => c.status === "open").length,
+          investigating: all.filter(c => c.status === "investigating").length,
+          contained: all.filter(c => c.status === "contained").length,
+          resolved: all.filter(c => c.status === "resolved").length,
+          closed: all.filter(c => c.status === "closed").length,
+          active: all.filter(c => ["open", "investigating", "contained"].includes(c.status)).length,
+          critical_open: all.filter(c => c.severity === "critical" && ["open", "investigating", "contained"].includes(c.status)).length,
+        },
+        members: socMembers,
+      });
+    }
+    if (path === "/soc/cases" && method === "POST") {
+      const body = (route.request().postDataJSON() ?? {}) as {
+        title?: string;
+        severity?: "critical" | "high" | "medium" | "low";
+        summary?: string;
+        assignee_id?: string | null;
+        alert_ids?: number[];
+      };
+      const id = nextCaseId++;
+      const code = `CS-${String(id).padStart(4, "0")}`;
+      const created = {
+        id,
+        code,
+        title: body.title ?? "Hồ sơ sự cố mới",
+        summary: body.summary ?? null,
+        severity: body.severity ?? "high",
+        status: "open" as const,
+        disposition: null,
+        entity_key: null,
+        auto_grouped: false,
+        reopen_count: 0,
+        reopened_at: null,
+        resolved_at: null,
+        closed_at: null,
+        created_at: iso(0),
+        updated_at: iso(0),
+        assignee_id: body.assignee_id ?? null,
+        alert_ids: body.alert_ids ?? [],
+        notes: [
+          {
+            id: nextNoteId++,
+            kind: "status_change",
+            body: `Opened ${code} (${body.severity ?? "high"})`,
+            metadata: {},
+            author_id: "11111111-1111-4111-8111-111111111111",
+            author_name: "Vy Trần",
+            author_username: "tk1ll3r",
+            created_at: iso(0),
+          },
+        ],
+      };
+      socCases.unshift(created);
+      return answer(route, { id: created.id, code: created.code, title: created.title, severity: created.severity, status: created.status, alert_count: created.alert_ids.length });
+    }
+    if (/^\/soc\/cases\/\d+$/.test(path) && method === "GET") {
+      const id = Number(path.split("/")[3]);
+      const c = socCases.find(item => item.id === id);
+      if (!c) return answer(route, { error: "case_not_found" }, 404);
+      const m = memberById(c.assignee_id);
+      const linked = c.alert_ids.map(aid => socAlerts.find(a => a.id === aid)).filter(Boolean).map(a => ({ ...enrichAlert(a!), added_at: c.created_at }));
+      const timeline = [
+        { id: `case-created-${c.id}`, at: c.created_at, kind: c.auto_grouped ? "auto_grouped" : "case_created", title: `${c.code} · ${c.title}`, detail: c.summary ?? "", actor: "Vy Trần" },
+        ...linked.map(a => ({ id: `alert-${a.id}`, at: a.created_at, kind: "alert_raised", title: `${a.rule_id} · ${a.title}`, detail: a.fingerprint, severity: a.severity, alert_id: a.id })),
+        ...c.notes.map(n => ({ id: `note-${n.id}`, at: n.created_at, kind: n.kind, title: n.body, actor: n.author_name ?? "system", metadata: n.metadata })),
+      ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      return answer(route, {
+        org: reqUrl.searchParams.get("org") ?? "9try",
+        generated_at: iso(0),
+        case: { ...c, assignee_name: m?.display_name ?? null, assignee_username: m?.username ?? null },
+        alerts: linked,
+        notes: c.notes,
+        timeline,
+      });
+    }
+    if (/^\/soc\/cases\/\d+$/.test(path) && method === "POST") {
+      const id = Number(path.split("/")[3]);
+      const c = socCases.find(item => item.id === id);
+      if (!c) return answer(route, { error: "case_not_found" }, 404);
+      const body = (route.request().postDataJSON() ?? {}) as {
+        status?: "open" | "investigating" | "contained" | "resolved" | "closed";
+        disposition?: "true_positive" | "false_positive" | "benign" | "duplicate";
+        assignee_id?: string | null;
+        clear_assignee?: boolean;
+        note?: string;
+      };
+      const oldStatus = c.status;
+      if (body.status) c.status = body.status;
+      if (body.disposition) c.disposition = body.disposition;
+      if (body.clear_assignee) c.assignee_id = null;
+      else if (body.assignee_id !== undefined) c.assignee_id = body.assignee_id;
+      const reopened = (oldStatus === "resolved" || oldStatus === "closed") && ["open", "investigating", "contained"].includes(c.status);
+      if (reopened) {
+        c.reopen_count += 1;
+        c.reopened_at = iso(0);
+        c.resolved_at = null;
+        c.closed_at = null;
+      } else if (c.status === "closed") {
+        c.closed_at = iso(0);
+        c.resolved_at = c.resolved_at ?? iso(0);
+      } else if (c.status === "resolved") {
+        c.resolved_at = iso(0);
+      }
+      c.updated_at = iso(0);
+      if (oldStatus !== c.status || body.note) {
+        c.notes.push({
+          id: nextNoteId++,
+          kind: "status_change",
+          body: body.note ? `Status ${oldStatus} -> ${c.status}: ${body.note}` : `Status ${oldStatus} -> ${c.status}`,
+          metadata: { from_status: oldStatus, to_status: c.status, reopened },
+          author_id: "11111111-1111-4111-8111-111111111111",
+          author_name: "Vy Trần",
+          author_username: "tk1ll3r",
+          created_at: iso(0),
+        });
+      }
+      return answer(route, { id: c.id, code: c.code, status: c.status, disposition: c.disposition, reopen_count: c.reopen_count });
+    }
+    if (/^\/soc\/cases\/\d+\/notes$/.test(path) && method === "POST") {
+      const id = Number(path.split("/")[3]);
+      const c = socCases.find(item => item.id === id);
+      if (!c) return answer(route, { error: "case_not_found" }, 404);
+      const body = (route.request().postDataJSON() ?? {}) as { body?: string };
+      const note = {
+        id: nextNoteId++,
+        kind: "note",
+        body: body.body ?? "",
+        metadata: {},
+        author_id: "11111111-1111-4111-8111-111111111111",
+        author_name: "Vy Trần",
+        author_username: "tk1ll3r",
+        created_at: iso(0),
+      };
+      c.notes.push(note);
+      c.updated_at = iso(0);
+      return answer(route, note);
+    }
+    if (/^\/soc\/cases\/\d+\/alerts$/.test(path) && method === "POST") {
+      const id = Number(path.split("/")[3]);
+      const c = socCases.find(item => item.id === id);
+      if (!c) return answer(route, { error: "case_not_found" }, 404);
+      const body = (route.request().postDataJSON() ?? {}) as { alert_id?: number; unlink?: boolean };
+      const aid = Number(body.alert_id);
+      if (body.unlink) {
+        c.alert_ids = c.alert_ids.filter(x => x !== aid);
+      } else if (!c.alert_ids.includes(aid)) {
+        c.alert_ids.push(aid);
+      }
+      c.updated_at = iso(0);
+      return answer(route, { case_id: c.id, code: c.code, alert_id: aid, linked: !body.unlink });
+    }
     if (path === "/approvals/request" && method === "POST") {
       const body = route.request().postDataJSON() as { kind?: string; target?: string; reason?: string } | null;
       return answer(route, {

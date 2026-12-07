@@ -99,6 +99,8 @@ export const sections: SectionDef[] = [
 
 /** Legacy sub-paths redirected into the 8 workspaces while preserving extra query params. */
 const LEGACY_REDIRECTS: Record<string, { path: string; defaultTab?: string }> = {
+  queue: { path: "/crypto/detections" },
+  cases: { path: "/crypto/detections", defaultTab: "cases" },
   guard: { path: "/crypto/detections", defaultTab: "guard" },
   shield: { path: "/crypto/requests", defaultTab: "ddos" },
   access: { path: "/crypto/keys", defaultTab: "sessions" },
