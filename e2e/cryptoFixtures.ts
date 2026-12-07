@@ -164,6 +164,7 @@ export async function mockCryptoGateway(page: Page) {
         })),
       });
     }
+    if (path === "/passkeys" && method === "GET") return answer(route, { passkey_required: false, bootstrap_open: false, bootstrap_until: null, items: [] });
     if (path === "/app-admin/rpc/admin_my_approvals") return answer(route, { items: [] });
     if (path === "/review/admin-trail" && method === "GET") return answer(route, {
       items: [

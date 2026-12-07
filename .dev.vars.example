@@ -24,3 +24,5 @@ CRYPTO_GAN_API_KEY=topic09-local-gan-token
 # Keyed actor/IP pseudonyms (P1d, migration 0134): at least 32 characters; install the same value in
 # Postgres Vault via public.crypto_install_pseudonym_key('<same value>') as service role.
 # CRYPTO_PSEUDONYM_KEY=<same command>
+# Stateless WebAuthn step-up challenge HMAC secret (P1e, migration 0135): 32+ random characters.
+# CRYPTO_STEPUP_KEY=<same command>

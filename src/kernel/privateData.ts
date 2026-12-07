@@ -1,3 +1,5 @@
+import { clearDpopKeyPair } from "./dpopKeyStore";
+
 /**
  * What this device keeps of the signed-in person that the next person on it must not see: photos in the
  * service worker's caches, signed photo addresses, chat drafts, recent event names, the friends a photo was
@@ -46,4 +48,6 @@ export async function forgetPrivateData(
   catch { /* A blocked store holds nothing. */ }
   try { if (cacheStorage) for (const name of await cacheStorage.keys()) if (privateCaches.test(name)) await cacheStorage.delete(name); }
   catch { /* No caches on this browser. */ }
+  try { await clearDpopKeyPair(); }
+  catch { /* No IndexedDB on this runtime. */ }
 }

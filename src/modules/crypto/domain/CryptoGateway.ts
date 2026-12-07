@@ -348,6 +348,9 @@ export interface CryptoConsoleApi extends RequestPort {
   approvals(status?: "pending" | "approved" | "history" | "all"): Promise<ApprovalsList>;
   decideApproval(id: string, decision: "approve" | "reject", note: string): Promise<ApprovalItem>;
   cancelApproval(id: string): Promise<ApprovalItem>;
+  passkeys?(): Promise<PasskeysList>;
+  registerPasskey?(label: string): Promise<{ id: string; credential_id: string; alg: string; label: string; created_at: string }>;
+  revokePasskey?(id: string): Promise<{ id: string; revoked: boolean }>;
 }
 
 export type ApprovalKind = "role_grant" | "account_delete" | "key_retire";
@@ -801,6 +804,24 @@ export interface ChainVerification {
   verified_at: string;
 }
 
+export interface PasskeyItem {
+  id: string;
+  credential_id: string;
+  alg: string;
+  sign_count: number;
+  transports: string[];
+  label: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface PasskeysList {
+  passkey_required: boolean;
+  bootstrap_open: boolean;
+  bootstrap_until: string | null;
+  items: PasskeyItem[];
+}
+
 export interface Me {
   roles: AdminRole[];
   session_id: string;
@@ -809,6 +830,7 @@ export interface Me {
   jkt: string;
   kid?: string;
   alg?: string;
+  acr?: string;
   /** The guard's key for the address this console calls from. */
   guard_key?: string;
 }

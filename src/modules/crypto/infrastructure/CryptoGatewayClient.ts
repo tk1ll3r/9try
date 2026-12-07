@@ -18,6 +18,7 @@ import type {
   Lab,
   Me,
   Overview,
+  PasskeysList,
   SecurityEvent,
   SiemDetectionsPage,
   SiemEventsPage,
@@ -305,11 +306,67 @@ export class CryptoGatewayClient implements RequestPort {
     return this.request<ApprovalsList>(this.withQuery("/crypto/api/approvals", { status }));
   }
 
-  decideApproval(id: string, decision: "approve" | "reject", note: string) {
-    return this.request<ApprovalItem>(`/crypto/api/approvals/${encodeURIComponent(id)}/decide`, {
-      method: "POST",
-      body: JSON.stringify({ decision, note }),
+  async decideApproval(id: string, decision: "approve" | "reject", note: string) {
+    try {
+      return await this.request<ApprovalItem>(`/crypto/api/approvals/${encodeURIComponent(id)}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ decision, note }),
+      });
+    } catch (error) {
+      if (error instanceof CryptoApiError && error.code === "stepup_fresh_required") {
+        await this.reauthSession();
+        return this.request<ApprovalItem>(`/crypto/api/approvals/${encodeURIComponent(id)}/decide`, {
+          method: "POST",
+          body: JSON.stringify({ decision, note }),
+        });
+      }
+      throw error;
+    }
+  }
+
+  passkeys() {
+    return this.request<PasskeysList>("/crypto/api/passkeys");
+  }
+
+  async registerPasskey(label: string) {
+    const supabase = await this.supabaseSession();
+    const { createPasskeyCredential } = await import("../../../kernel/webauthn");
+    const challenge = await this.mintPost<import("../../../kernel/webauthn").StepupChallengeResponse>(supabase, "/crypto/api/session/challenge", { mode: "register" });
+    const registration = await createPasskeyCredential(challenge, {
+      id: supabase.user.id,
+      name: supabase.user.email ?? supabase.user.id,
+      displayName: supabase.user.email ?? "SOC Admin",
     });
+    return this.mintPost<{ id: string; credential_id: string; alg: string; label: string; created_at: string }>(supabase, "/crypto/api/passkeys/register", {
+      challenge: challenge.challenge,
+      ...registration,
+      label: label.trim() || "Passkey",
+      session_id: this.admin?.sessionId ?? null,
+    });
+  }
+
+  revokePasskey(id: string) {
+    return this.request<{ id: string; revoked: boolean }>(`/crypto/api/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  private async reauthSession(): Promise<void> {
+    const supabase = await this.supabaseSession();
+    const { getPasskeyAssertion } = await import("../../../kernel/webauthn");
+    const challenge = await this.mintPost<import("../../../kernel/webauthn").StepupChallengeResponse>(supabase, "/crypto/api/session/challenge", { mode: "authenticate" });
+    const assertion = await getPasskeyAssertion(challenge);
+    const body = await this.mintPost<{ token?: string; expires_in?: number; session_id?: string }>(supabase, "/crypto/api/session", {
+      challenge: challenge.challenge,
+      ...assertion,
+      session_id: this.admin?.sessionId ?? null,
+    });
+    if (body.token && body.expires_in && body.session_id) {
+      this.admin = {
+        token: body.token,
+        expiresAt: Date.now() + body.expires_in * 1000,
+        sessionId: body.session_id,
+        supabaseToken: supabase.access_token,
+      };
+    }
   }
 
   cancelApproval(id: string) {
@@ -484,22 +541,44 @@ export class CryptoGatewayClient implements RequestPort {
     return session;
   }
 
-  private async mint(supabase: Session): Promise<AdminSession> {
-    // The first proof carries the hash of the sign-in token it comes with (ath), and the server's
-    // newest nonce when it asks for one (RFC 9449 §8): one retry with the nonce it hands back.
+  private async mintPost<T>(supabase: Session, path: string, payload?: Record<string, unknown>): Promise<T> {
     let response!: Response;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const proof = await this.dpop.proof("POST", "/crypto/api/token", supabase.access_token, this.dpopNonce ? { nonce: this.dpopNonce } : {});
-      response = await fetch("/crypto/api/token", {
+      const proof = await this.dpop.proof("POST", path, supabase.access_token, this.dpopNonce ? { nonce: this.dpopNonce } : {});
+      response = await fetch(path, {
         method: "POST",
-        headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
+        headers: {
+          Authorization: `Bearer ${supabase.access_token}`,
+          DPoP: proof,
+          ...(payload ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
         cache: "no-store",
       });
       const nonce = response.headers.get("dpop-nonce");
       if (nonce) this.dpopNonce = nonce;
       if (!(response.status === 400 && nonce && attempt === 0)) break;
     }
-    const body = await this.read<{ token?: string; expires_in?: number; session_id?: string }>(response);
+    return this.read<T>(response);
+  }
+
+  private async mint(supabase: Session): Promise<AdminSession> {
+    let body: { token?: string; expires_in?: number; session_id?: string };
+    try {
+      body = await this.mintPost<{ token?: string; expires_in?: number; session_id?: string }>(supabase, "/crypto/api/token");
+    } catch (error) {
+      if (error instanceof CryptoApiError && error.code === "stepup_required") {
+        const { getPasskeyAssertion } = await import("../../../kernel/webauthn");
+        const challenge = await this.mintPost<import("../../../kernel/webauthn").StepupChallengeResponse>(supabase, "/crypto/api/session/challenge", { mode: "authenticate" });
+        const assertion = await getPasskeyAssertion(challenge);
+        body = await this.mintPost<{ token?: string; expires_in?: number; session_id?: string }>(supabase, "/crypto/api/session", {
+          challenge: challenge.challenge,
+          ...assertion,
+        });
+      } else {
+        throw error;
+      }
+    }
     if (!body.token || !body.expires_in || !body.session_id) {
       throw new CryptoApiError(502, "admin_token_invalid", "The CryptoTrust gateway returned an incomplete token.");
     }

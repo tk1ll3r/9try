@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "../../../../kernel/i18n";
 import { Button } from "../../../../kernel/ui/Button";
 import { useConfirm } from "../../../../kernel/ui/Confirm";
+import { webauthnSupported } from "../../../../kernel/webauthn";
 import type { AdminSession, CryptoConsoleApi } from "../../domain/CryptoGateway";
 import { SectionGlyph } from "../CryptoGlyphs";
 import { Badge, Cell, LabModule, Loading, Metric, Mono, QueryError, Row, Table, When, errorText, key, short, toneFor } from "../ui";
@@ -42,6 +44,21 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
   });
 
   const overview = useQuery({ queryKey: key("overview"), queryFn: () => api.overview() });
+  const passkeys = useQuery({ queryKey: key("passkeys"), queryFn: () => api.passkeys!(), enabled: Boolean(api.passkeys) });
+  const [passkeyLabel, setPasskeyLabel] = useState("");
+  const registerPasskey = useMutation({
+    mutationFn: (label: string) => api.registerPasskey!(label),
+    onSuccess: () => {
+      setPasskeyLabel("");
+      void client.invalidateQueries({ queryKey: key("passkeys") });
+    },
+  });
+  const revokePasskey = useMutation({
+    mutationFn: (id: string) => api.revokePasskey!(id),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: key("passkeys") });
+    },
+  });
   const others = useMutation({
     mutationFn: () => api.revokeOtherSessions(),
     onSuccess: () => {
@@ -144,6 +161,81 @@ export default function AccessSection({ api }: { api: CryptoConsoleApi }) {
         )}
         <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Mọi sự kiện trong chuỗi Audit đều gắn kèm request_id từ Gateway; quy tắc H10 tự động đối chiếu để bắt các lượt ghi thẳng DB né Gateway.")}</p>
       </LabModule>
+
+      {api.passkeys && (
+        <LabModule
+          code="AUTH · PASSKEY"
+          title={t("Khóa bảo mật Passkey (WebAuthn)")}
+          subtitle={t("Xác thực bước hai mở phiên SOC 8 giờ (rảnh 30 phút tự đóng) gắn với khóa DPoP của trình duyệt.")}
+          icon={<SectionGlyph id="keys" size={20} />}
+          badge={
+            <Badge tone={passkeys.data?.items.length ? "quiet" : passkeys.data?.passkey_required ? "critical" : "ink"}>
+              {passkeys.data?.items.length ? t("{0} khóa", passkeys.data.items.length) : t("chưa đăng ký")}
+            </Badge>
+          }
+          defaultOpen={true}
+        >
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-[var(--ops-muted)]">
+            <Badge tone={passkeys.data?.passkey_required ? "ink" : "quiet"}>
+              {passkeys.data?.passkey_required ? t("Bắt buộc Passkey") : t("Đang mở rộng")}
+            </Badge>
+            {passkeys.data?.bootstrap_open ? <Badge tone="ink">{t("Khung giờ đăng ký đang mở")}</Badge> : null}
+            {me.data?.acr ? <Mono>acr={me.data.acr}</Mono> : null}
+          </div>
+          {webauthnSupported() && api.registerPasskey ? (
+            <form
+              className="mb-4 flex flex-wrap items-center gap-2"
+              onSubmit={event => {
+                event.preventDefault();
+                registerPasskey.mutate(passkeyLabel);
+              }}
+            >
+              <input
+                type="text"
+                value={passkeyLabel}
+                onChange={event => setPasskeyLabel(event.target.value)}
+                placeholder={t("Tên thiết bị (ví dụ: YubiKey, Laptop)…")}
+                aria-label={t("Tên thiết bị Passkey")}
+                maxLength={80}
+                className="min-h-11 min-w-[220px] flex-1 rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-panel)] px-3 text-sm text-[var(--ops-ink)]"
+              />
+              <Button variant="primary" type="submit" disabled={registerPasskey.isPending}>
+                {registerPasskey.isPending ? t("Đang đăng ký…") : t("Đăng ký Passkey")}
+              </Button>
+            </form>
+          ) : (
+            <p className="mb-3 text-xs text-[var(--ops-muted)]">{t("Trình duyệt này không hỗ trợ WebAuthn.")}</p>
+          )}
+          {registerPasskey.error ? <p role="alert" className="mb-3 text-xs text-[var(--ops-danger)]">{errorText(registerPasskey.error)}</p> : null}
+          {revokePasskey.error ? <p role="alert" className="mb-3 text-xs text-[var(--ops-danger)]">{errorText(revokePasskey.error)}</p> : null}
+          <Table
+            columns={[t("Thiết bị"), t("Thuật toán"), t("Bộ đếm"), t("Dùng gần nhất"), ""]}
+            empty={!passkeys.data?.items.length}
+            emptyText={t("Chưa có Passkey nào. Mở khung giờ bootstrap trong SQL để đăng ký khóa đầu tiên.")}
+          >
+            {(passkeys.data?.items ?? []).map(item => (
+              <Row key={item.id}>
+                <Cell><b>{item.label}</b><div className="text-[var(--ops-muted)]"><Mono>{short(item.credential_id, 14)}</Mono></div></Cell>
+                <Cell><Mono>{item.alg}</Mono></Cell>
+                <Cell><Mono>{item.sign_count}</Mono></Cell>
+                <Cell>{item.last_used_at ? <When value={item.last_used_at} /> : <span className="text-[var(--ops-muted)]">—</span>}</Cell>
+                <Cell>
+                  {api.revokePasskey ? (
+                    <Button
+                      variant="ghost"
+                      className="min-h-11 px-2.5 py-1 text-xs"
+                      disabled={revokePasskey.isPending}
+                      onClick={() => revokePasskey.mutate(item.id)}
+                    >
+                      {t("Thu hồi")}
+                    </Button>
+                  ) : null}
+                </Cell>
+              </Row>
+            ))}
+          </Table>
+        </LabModule>
+      )}
 
       {ended.length > 0 && (
         <LabModule

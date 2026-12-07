@@ -130,19 +130,20 @@ export async function activeKid(env) {
   return (await keySet(env)).active?.kid ?? null;
 }
 
-export async function signToken(env, plane, { sub, sid, jkt, roles = [], scope }) {
+export async function signToken(env, plane, { sub, sid, jkt, roles = [], scope, acr = null }) {
+  const extra = acr ? { acr } : {};
   if (keystoreEnabled(env)) {
     const now = Math.floor(Date.now() / 1000);
     const signed = await keystore.sign(env, "token", {
       iss: ISSUER, aud: audienceOf(env, plane), sub, iat: now, exp: now + TTL[plane], jti: crypto.randomUUID(),
-      sid, scope, cnf: { jkt }, roles,
+      sid, scope, cnf: { jkt }, roles, ...extra,
     });
     // The store may have made its first key just now: read the key set again on the next check.
     if (!cache?.verify?.has(signed.kid)) cache = null;
     return signed.jws;
   }
   const { active } = await keySet(env);
-  return new SignJWT({ sid, scope, cnf: { jkt }, roles })
+  return new SignJWT({ sid, scope, cnf: { jkt }, roles, ...extra })
     .setProtectedHeader({ alg: active.alg, typ: "at+jwt", kid: active.kid })
     .setIssuer(ISSUER)
     .setAudience(audienceOf(env, plane))

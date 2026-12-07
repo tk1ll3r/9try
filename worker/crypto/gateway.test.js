@@ -4,7 +4,7 @@ import { SignJWT, calculateJwkThumbprint, decodeProtectedHeader, exportJWK, gene
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { execution, namespace } from "../testing/durable.js";
 import { CryptoGuard, CryptoKeyStore, CryptoTelemetry, handleCryptoRequest } from "./gateway.js";
-import { verifyTreeHead } from "./transparency.js";
+import { p1363ToDer, sha256, verifyTreeHead } from "./transparency.js";
 
 // The whole gateway, with the real guard and log classes over in-memory SQLite and a stand-in for
 // Supabase. Each test starts with empty counters and a fresh signing key.
@@ -157,6 +157,13 @@ beforeEach(async () => {
     crypto_public_sth: () => store.sths?.at(-1) ?? {},
     crypto_public_consistency: args => ({ consistency: store.publicConsistency?.(args) ?? [] }),
     crypto_public_inclusion: args => store.publicInclusion?.(args) ?? { leaf_index: 0, audit_path: [] },
+    crypto_find_soc_session: args => store.findSocSession?.(args) ?? { passkey_required: false, has_passkeys: false, bootstrap_open: false, session: null },
+    crypto_list_passkeys: () => store.listPasskeys?.() ?? { passkey_required: false, bootstrap_open: false, bootstrap_until: null, items: [] },
+    crypto_register_passkey: args => store.registerPasskey?.(args) ?? { id: crypto.randomUUID(), credential_id: args.p_credential_id, alg: args.p_alg, label: args.p_label, created_at: new Date().toISOString() },
+    crypto_use_passkey: args => store.usePasskey?.(args) ?? { id: "pk-1", credential_id: args.p_credential_id, sign_count: args.p_new_sign_count },
+    crypto_open_soc_session: args => store.openSocSession?.(args) ?? { session_id: args.p_session_id, acr: "aal2-passkey", stepup_at: new Date().toISOString(), expires_at: new Date(Date.now() + 8 * 3600_000).toISOString(), idle_expires_at: new Date(Date.now() + 1800_000).toISOString() },
+    crypto_reauth_soc_session: args => ({ session_id: args.p_session_id, acr: "aal2-passkey", stepup_at: new Date().toISOString() }),
+    crypto_revoke_passkey: args => ({ id: args.p_passkey_id, revoked: true }),
   };
 
   vi.stubGlobal("fetch", vi.fn(async (input, init = {}) => {
@@ -990,4 +997,101 @@ test("transparency: STH signing enforces consistency (raises H6 on fork), public
   const expectedActor = createHmac("sha256", env.CRYPTO_PSEUDONYM_KEY).update(`actor:${ADMIN.id}`).digest("hex");
   const adminEvent = recent.body.items.find(item => item.route === "/crypto/api/audit/sth");
   expect(adminEvent).toMatchObject({ ip_hash: expectedIp, actor_hash: expectedActor });
+});
+
+test("passkey step-up opens an 8h SOC session bound to jkt, blocks stolen-token jkt mismatch, and renews 5m tokens without re-prompting", async () => {
+  env.CRYPTO_STEPUP_KEY = "w".repeat(40);
+  const pkPair = await generateKeyPair("ES256", { extractable: true });
+  const pkJwk = await exportJWK(pkPair.publicKey);
+  const credId = "cred-gateway-passkey-test-0123456789";
+  const passkeyRow = { id: "44444444-4444-4444-8444-444444444444", credential_id: credId, public_jwk: pkJwk, alg: "ES256", sign_count: 1, transports: ["internal"], label: "Laptop" };
+  let activeSession = null;
+
+  store.listPasskeys = () => ({ passkey_required: true, bootstrap_open: true, bootstrap_until: new Date(Date.now() + 1800_000).toISOString(), items: [passkeyRow] });
+  store.findSocSession = ({ p_jkt }) => ({
+    passkey_required: true,
+    has_passkeys: true,
+    bootstrap_open: true,
+    session: activeSession && activeSession.jkt === p_jkt ? activeSession : null,
+  });
+  store.openSocSession = args => {
+    activeSession = { id: args.p_session_id, jkt: args.p_jkt, acr: "aal2-passkey", stepup_at: new Date().toISOString(), expires_at: new Date(Date.now() + 8 * 3600_000).toISOString(), idle_expires_at: new Date(Date.now() + 1800_000).toISOString() };
+    return activeSession;
+  };
+  store.usePasskey = ({ p_new_sign_count }) => { passkeyRow.sign_count = p_new_sign_count; return { id: passkeyRow.id, credential_id: credId, sign_count: p_new_sign_count }; };
+
+  const keyA = await newKey();
+  const keyB = await newKey();
+
+  // 1. Plain /token refuses with 403 stepup_required while no SOC session is open for keyA.
+  const blocked = await mint(keyA);
+  expect([blocked.status, blocked.body.error]).toEqual([403, "stepup_required"]);
+
+  // 2. Request a step-up challenge bound to keyA.
+  const chUrl = `${ORIGIN}/crypto/api/session/challenge`;
+  const chRes = await send("/crypto/api/session/challenge", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ADMIN.token}`, DPoP: await proofFor(keyA, "POST", chUrl, ADMIN.token), "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "authenticate" }),
+  });
+  expect([chRes.status, chRes.body.rpId]).toEqual([200, "gateway.test"]);
+
+  // Build real WebAuthn assertion for the challenge.
+  const encoder = new TextEncoder();
+  const rpHash = await sha256(encoder.encode("gateway.test"));
+  const authData = new Uint8Array(37);
+  authData.set(rpHash, 0);
+  authData[32] = 0x05; // UP + UV
+  new DataView(authData.buffer).setUint32(33, 2);
+  const clientDataRaw = encoder.encode(JSON.stringify({ type: "webauthn.get", challenge: chRes.body.challenge, origin: ORIGIN }));
+  const signedData = new Uint8Array(authData.length + 32);
+  signedData.set(authData, 0);
+  signedData.set(await sha256(clientDataRaw), authData.length);
+  const rawSig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pkPair.privateKey, signedData));
+  const derSig = p1363ToDer(rawSig);
+  const toB64u = bytes => Buffer.from(bytes).toString("base64url");
+  const assertionBody = JSON.stringify({
+    challenge: chRes.body.challenge,
+    credential_id: credId,
+    client_data_json: toB64u(clientDataRaw),
+    authenticator_data: toB64u(authData),
+    signature: toB64u(derSig),
+  });
+
+  // 3. Stolen bearer token with attacker's keyB cannot submit keyA's challenge.
+  const sessUrl = `${ORIGIN}/crypto/api/session`;
+  const wrongKey = await send("/crypto/api/session", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ADMIN.token}`, DPoP: await proofFor(keyB, "POST", sessUrl, ADMIN.token), "Content-Type": "application/json" },
+    body: assertionBody,
+  });
+  expect(wrongKey.status).toBe(401);
+
+  // 4. Legitimate keyA completes step-up -> opens 8h SOC session + mints aal2-passkey token.
+  const opened = await send("/crypto/api/session", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ADMIN.token}`, DPoP: await proofFor(keyA, "POST", sessUrl, ADMIN.token), "Content-Type": "application/json" },
+    body: assertionBody,
+  });
+  expect([opened.status, opened.body.acr, opened.body.session_id]).toEqual([200, "aal2-passkey", activeSession.id]);
+
+  // 5. Replaying the same challenge/assertion fails (one-time nonce consumed).
+  const replayed = await send("/crypto/api/session", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ADMIN.token}`, DPoP: await proofFor(keyA, "POST", sessUrl, ADMIN.token), "Content-Type": "application/json" },
+    body: assertionBody,
+  });
+  expect(replayed.status).toBe(401);
+
+  // 6. Renewing a 5-minute token on keyA reuses the 8h SOC session without another passkey prompt; keyB is still refused.
+  const renewed = await mint(keyA);
+  expect([renewed.status, renewed.body.acr, renewed.body.session_id]).toEqual([200, "aal2-passkey", activeSession.id]);
+  expect((await mint(keyB)).status).toBe(403);
+
+  // 7. Passkey management endpoints list (without public_jwk/private material) and revoke.
+  const listed = await asAdmin(keyA, renewed.body.token, "/crypto/api/passkeys");
+  expect([listed.status, listed.body.items.length]).toEqual([200, 1]);
+  expect(listed.body.items[0].public_jwk).toBeUndefined();
+  const revoked = await asAdmin(keyA, renewed.body.token, `/crypto/api/passkeys/${passkeyRow.id}`, { method: "DELETE" });
+  expect([revoked.status, revoked.body.revoked]).toEqual([200, true]);
 });

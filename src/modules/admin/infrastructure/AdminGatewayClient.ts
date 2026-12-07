@@ -1,5 +1,6 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import type { JWK, JWTPayload } from "jose";
+import { clearDpopKeyPair, loadOrCreateDpopKeyPair } from "../../../kernel/dpopKeyStore";
 
 function base64url(bytes: ArrayBuffer): string {
   let binary = "";
@@ -41,7 +42,6 @@ export class AdminGatewayClient {
   private session: GatewaySession | null = null;
   private minting: Promise<GatewaySession> | null = null;
   private refreshing: Promise<Session> | null = null;
-  private keys: Promise<CryptoKeyPair> | null = null;
   private dpopNonce: string | null = null;
   private readonly unsubAuth: (() => void) | null = null;
 
@@ -55,7 +55,7 @@ export class AdminGatewayClient {
   dispose(): void {
     this.session = null;
     this.minting = null;
-    this.keys = null;
+    void clearDpopKeyPair();
   }
 
   destroy(): void {
@@ -77,13 +77,8 @@ export class AdminGatewayClient {
     });
   }
 
-  private keyPair(): Promise<CryptoKeyPair> {
-    this.keys ??= crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]) as Promise<CryptoKeyPair>;
-    return this.keys;
-  }
-
   private async proof(method: string, path: string, accessToken?: string, nonce?: string | null): Promise<string> {
-    const [{ SignJWT, exportJWK }, keys] = await Promise.all([import("jose"), this.keyPair()]);
+    const [{ SignJWT, exportJWK }, keys] = await Promise.all([import("jose"), loadOrCreateDpopKeyPair()]);
     const payload: JWTPayload = {
       jti: crypto.randomUUID(),
       htm: method.toUpperCase(),
@@ -174,22 +169,44 @@ export class AdminGatewayClient {
     return session;
   }
 
-  private async mint(supabase: Session): Promise<GatewaySession> {
-    // The first proof carries the hash of the sign-in token it comes with (ath), and the server's
-    // newest nonce when it asks for one (RFC 9449 §8): one retry with the nonce it hands back.
+  private async mintPost<T>(supabase: Session, path: string, payload?: Record<string, unknown>): Promise<T> {
     let response!: Response;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const proof = await this.proof("POST", "/crypto/api/token", supabase.access_token, this.dpopNonce);
-      response = await fetch("/crypto/api/token", {
+      const proof = await this.proof("POST", path, supabase.access_token, this.dpopNonce);
+      response = await fetch(path, {
         method: "POST",
-        headers: { Authorization: `Bearer ${supabase.access_token}`, DPoP: proof },
+        headers: {
+          Authorization: `Bearer ${supabase.access_token}`,
+          DPoP: proof,
+          ...(payload ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
         cache: "no-store",
       });
       const nonce = response.headers.get("dpop-nonce");
       if (nonce) this.dpopNonce = nonce;
       if (!(response.status === 400 && nonce && attempt === 0)) break;
     }
-    const body = await this.read<{ token?: string; expires_in?: number; session_id?: string }>(response);
+    return this.read<T>(response);
+  }
+
+  private async mint(supabase: Session): Promise<GatewaySession> {
+    let body: { token?: string; expires_in?: number; session_id?: string };
+    try {
+      body = await this.mintPost<{ token?: string; expires_in?: number; session_id?: string }>(supabase, "/crypto/api/token");
+    } catch (error) {
+      if (error instanceof AdminGatewayError && error.code === "stepup_required") {
+        const { getPasskeyAssertion } = await import("../../../kernel/webauthn");
+        const challenge = await this.mintPost<import("../../../kernel/webauthn").StepupChallengeResponse>(supabase, "/crypto/api/session/challenge", { mode: "authenticate" });
+        const assertion = await getPasskeyAssertion(challenge);
+        body = await this.mintPost<{ token?: string; expires_in?: number; session_id?: string }>(supabase, "/crypto/api/session", {
+          challenge: challenge.challenge,
+          ...assertion,
+        });
+      } else {
+        throw error;
+      }
+    }
     if (!body.token || !body.expires_in || !body.session_id) {
       throw new AdminGatewayError(502, "admin_token_invalid", "The CryptoTrust gateway returned an incomplete token.");
     }

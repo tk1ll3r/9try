@@ -2,6 +2,24 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-07 15:05 +07: P1e — passkey WebAuthn step-up, 8-hour SOC sessions, IndexedDB DPoP keys, PKCE (0135)
+
+**Not released when written.** Optional Worker secret `CRYPTO_STEPUP_KEY` (32+ random characters; falls back to `CRYPTO_DPOP_NONCE_KEY`/`CRYPTO_KEK`). Expand-then-contract: `passkey_required` starts `false` until the owner opens a bootstrap window (`public.crypto_open_passkey_bootstrap(30)`), registers their passkey(s) in `/crypto/access`, and enables enforcement (`public.crypto_set_passkey_required(true)`).
+
+- **DB (`0135_passkey_stepup_soc_sessions.sql`):**
+  - `public.crypto_passkeys` (ES256/EdDSA/RS256 public JWK only, monotonic `sign_count`, label, revoke guard against removing the last key while `passkey_required = true`).
+  - Extended `public.crypto_admin_sessions` (`acr`, `stepup_at`, `idle_expires_at`, `ua_hash`, `asn`, `country`, `passkey_id`) and `private.crypto_settings` (`passkey_bootstrap_until`, `passkey_required`).
+  - `crypto_open_soc_session` opens an **8-hour** `aal2-passkey` session with **30-minute idle timeout** (`idle_expires_at`, enforced in `assert_gateway_admin`/`assert_crypto_admin` and extended by `crypto_touch_session`); `crypto_find_soc_session(p_jkt)` lets `POST /crypto/api/token` renew 5-minute tokens bound to the same `jkt` without re-prompting.
+  - `crypto_decide_approval` requires fresh passkey confirmation (`stepup_at >= now() - 5 minutes`, refreshed via `crypto_reauth_soc_session`) when passkeys are active or required; registration outside bootstrap requires an active `aal2-passkey` session.
+- **Worker (`worker/crypto/`):**
+  - Zero-dependency pure-WebCrypto WebAuthn verifier (`webauthnVerify.js` + `webauthn.js`): ES256/EdDSA/RS256, CBOR COSE + SPKI `getPublicKey()`, attestation `"none"` only, `UP` + `UV` required, `signCount` monotonicity, and Spec §E stateless HMAC challenge bound to `(purpose, sub, jkt)` with one-time nonce memory in `CryptoGuard` (blocks stolen Supabase bearer tokens from opening a session on an attacker's DPoP key).
+  - Routes (`routes/session.js`): `POST /crypto/api/session/challenge`, `POST /crypto/api/session`, `POST /crypto/api/passkeys/register`, `GET /crypto/api/passkeys`, `DELETE /crypto/api/passkeys/:id`; `POST /crypto/api/token` reuses active `aal2-passkey` sessions or refuses with `403 stepup_required`.
+- **Browser (`src/`):**
+  - `flowType: "pkce"` enabled in `src/kernel/supabase.ts` (SR-03).
+  - Shared non-extractable ECDSA P-256 DPoP key persisted in IndexedDB (`src/kernel/dpopKeyStore.ts`) across both `/crypto` (`DpopSession.ts`) and `/admin` (`AdminGatewayClient.ts`), wiped on sign-out (`forgetPrivateData`).
+  - Lazy WebAuthn helper (`src/kernel/webauthn.ts`), automatic `stepup_required` and `stepup_fresh_required` handling in both gateway clients, and Passkey enrollment/revocation UI in `AccessSection.tsx`.
+- **Checks:** typecheck clean; vitest 75 files **558/558** (`webauthn.test.js` ES256/EdDSA/RS256 + challenge binding/replay, `gateway.test.js` full step-up flow, `gw.test.js` `gw_routes` parity, `i18n.test.ts`, `architecture.test.ts`); `test:db` **74/74** on PGlite (`passkey_stepup_soc.test.sql` 24/24) + all 10 crypto/admin/passkey suites on local Postgres (`0135` applied); **gateway check 41/41** on `wrangler dev`; build + bundle budget 83 files, `298.8 kB` gzip; Playwright `crypto-workspace` + `admin` + `passkey-stepup` (Chromium CDP virtual authenticator verified against `webauthnVerify.js`) **14/14** passed.
+
 ## 2026-12-07 14:43 +07: P1d — audit log v2, append-only triggers, RFC 6962 transparency & offline verifier (0134)
 
 **Not released when written.** Needs Worker secret `CRYPTO_PSEUDONYM_KEY` (32+ random characters) and the same value installed in Postgres Vault via `select public.crypto_install_pseudonym_key('<same value>');` as `service_role`.

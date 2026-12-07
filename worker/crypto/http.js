@@ -204,6 +204,9 @@ export async function rpc(env, token, name, args, { requestId = null, sessionId 
     if (/approval_self/i.test(message)) throw new HttpError(403, "approval_self", message);
     if (/approval_wait/i.test(message)) throw new HttpError(409, "approval_wait", message);
     if (/approval_expired/i.test(message)) throw new HttpError(409, "approval_expired", message);
+    if (/stepup_fresh_required/i.test(message)) throw new HttpError(403, "stepup_fresh_required", message);
+    if (/passkey_bootstrap_closed/i.test(message)) throw new HttpError(403, "passkey_bootstrap_closed", message);
+    if (/passkey_sign_count_rollback/i.test(message)) throw new HttpError(401, "passkey_sign_count_rollback", message);
     if (response.status === 403 || /not authorized|not allowed|session expired|not authenticated|permission denied/i.test(message)) {
       throw new HttpError(403, "not_authorized", message, { reason: refusalReason(message) });
     }

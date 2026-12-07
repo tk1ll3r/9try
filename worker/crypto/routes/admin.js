@@ -70,22 +70,39 @@ async function mintAdminToken(call) {
   if (!scope) {
     throw new HttpError(403, "admin_role_required", "This account is not an authorized gateway admin.", { reason: "non_admin_token_request" });
   }
-  const sessionId = crypto.randomUUID();
-  await rpc(env, supabaseToken, "crypto_register_session", {
-    p_session_id: sessionId,
-    p_jkt: proof.jkt,
-    p_expires_at: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000).toISOString(),
-  }, { requestId, subject });
-  const token = await signToken(env, "admin", { sub: subject, sid: sessionId, jkt: proof.jkt, roles: names, scope });
+  const socState = await rpc(env, supabaseToken, "crypto_find_soc_session", { p_jkt: proof.jkt }, { requestId, subject });
+  let sessionId;
+  let acr = "aal1";
+  if (socState?.session?.id) {
+    // Reuse the active 8-hour passkey SOC session bound to this DPoP key without re-prompting.
+    sessionId = socState.session.id;
+    acr = socState.session.acr ?? "aal2-passkey";
+    await rpc(env, supabaseToken, "crypto_touch_session", { p_session_id: sessionId }, { requestId, sessionId, subject });
+  } else if (socState?.passkey_required || socState?.has_passkeys) {
+    throw new HttpError(
+      403,
+      socState.has_passkeys ? "stepup_required" : "passkey_registration_required",
+      socState.has_passkeys ? "Passkey verification is required to open a SOC session." : "Register a passkey before opening a SOC session.",
+      { bootstrap_open: Boolean(socState.bootstrap_open) },
+    );
+  } else {
+    sessionId = crypto.randomUUID();
+    await rpc(env, supabaseToken, "crypto_register_session", {
+      p_session_id: sessionId,
+      p_jkt: proof.jkt,
+      p_expires_at: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000).toISOString(),
+    }, { requestId, subject });
+  }
+  const token = await signToken(env, "admin", { sub: subject, sid: sessionId, jkt: proof.jkt, roles: names, scope, acr });
   event.session_id = sessionId;
   event.token_kid = await activeKid(env);
   exec.waitUntil(rpc(env, supabaseToken, "crypto_log_event", {
     p_session_id: sessionId,
     p_event_type: "token_issued",
-    p_metadata: { jkt: proof.jkt, roles: names, kid: event.token_kid },
+    p_metadata: { jkt: proof.jkt, roles: names, kid: event.token_kid, acr },
     p_scope: "read",
   }, { requestId, sessionId, subject }).catch(() => undefined));
-  return { token, token_type: "DPoP", expires_in: TOKEN_TTL_SECONDS, session_id: sessionId, scope, roles: names };
+  return { token, token_type: "DPoP", expires_in: TOKEN_TTL_SECONDS, session_id: sessionId, acr, scope, roles: names };
 }
 
 export const adminRoutes = [
@@ -119,6 +136,7 @@ export const adminRoutes = [
       jkt: call.proof.jkt,
       kid: call.claims.kid,
       alg: call.claims.alg,
+      acr: call.claims.acr ?? "aal1",
       // The guard's key for the address this console calls from (a hash), so it is never blocked from here.
       guard_key: call.guardKey,
     }),
