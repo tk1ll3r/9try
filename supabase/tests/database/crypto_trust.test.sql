@@ -1,7 +1,7 @@
 -- Disposable local database only; all fixtures roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(40);
 -- These calls stand for the gateway: dual mode inside this rolled-back transaction (0131 makes v3 the default;
 -- the signed door itself is tested in gateway_attestation_v3.test.sql).
 update private.crypto_settings set attestation_mode = 'dual' where singleton;
@@ -71,7 +71,14 @@ select ok(exists(select 1 from private.append_crypto_event('{"source":"edge","ev
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000006001',true);
 select is((select (public.crypto_verify_chain('00000000-0000-4000-8000-000000006101')->>'ok')::boolean),true,'the append-only chain still verifies after ingest');
 
+select throws_ok(
+  $$ update public.crypto_security_events set reason = 'tampered' where id = (select max(id) from public.crypto_security_events) $$,
+  '42501', 'the security log is append-only',
+  'the append-only trigger blocks direct edits to the security log'
+);
+alter table public.crypto_security_events disable trigger crypto_events_append_only;
 update public.crypto_security_events set reason = 'tampered' where id = (select max(id) from public.crypto_security_events);
+alter table public.crypto_security_events enable trigger crypto_events_append_only;
 select is((select (public.crypto_verify_chain('00000000-0000-4000-8000-000000006101')->>'ok')::boolean),false,'the chain verifier detects a changed event');
 
 select lives_ok($$ select public.crypto_revoke_session('00000000-0000-4000-8000-000000006102','00000000-0000-4000-8000-000000006101') $$,'the admin revokes a second session');

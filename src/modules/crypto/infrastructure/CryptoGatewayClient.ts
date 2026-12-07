@@ -244,6 +244,14 @@ export class CryptoGatewayClient implements RequestPort {
     return this.request<{ sealed: number; batches: { id: string; from_event_id: number; to_event_id: number; count: number; root_hash: string; kid: string }[] }>("/crypto/api/audit/seal", { method: "POST", body: "{}" });
   }
 
+  signTreeHead() {
+    return this.request<{ signed: boolean; unchanged?: boolean; sth: { tree_size: number; root_hash: string; timestamp_ms: number; kid: string; alg: string } | null }>("/crypto/api/audit/sth", { method: "POST", body: "{}" });
+  }
+
+  exportAudit(from = 0, limit = 1000) {
+    return this.request<Record<string, unknown>>(this.withQuery("/crypto/api/audit/export", { from: String(from), limit: String(limit) }));
+  }
+
   verifyBatch(id: string) {
     return this.request<BatchCheck>(`/crypto/api/audit/batches/${encodeURIComponent(id)}/verify`, { method: "POST", body: "{}" });
   }

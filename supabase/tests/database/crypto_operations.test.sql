@@ -88,7 +88,9 @@ select is((select public.crypto_overview('00000000-0000-4000-8000-000000009101')
 
 -- ---- a changed event raises H6 in the next sweep ----
 reset role;
+alter table public.crypto_security_events disable trigger crypto_events_append_only;
 update public.crypto_security_events set reason = 'tampered' where id = (select (p->>'from_event_id')::bigint from ops_pending);
+alter table public.crypto_security_events enable trigger crypto_events_append_only;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009001',true);
 select ok((select r->'rules' ? 'H6' and not (r->'chain'->>'ok')::boolean from (select public.crypto_record_detections('00000000-0000-4000-8000-000000009101','[]'::jsonb) as r) x),'the sweep finds the changed event and raises H6');

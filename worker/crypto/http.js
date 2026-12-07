@@ -1,6 +1,6 @@
 // Shared HTTP helpers of the CryptoTrust gateway: errors, JSON answers, CORS and hashing.
 
-import { gwEnabled, gwRequest } from "./gw.js";
+import { gwEnabled, gwKeys, gwRequest } from "./gw.js";
 
 // Production only; development origins come from CRYPTO_ALLOWED_ORIGINS in .dev.vars.
 export const DEFAULT_ORIGINS = ["https://9try.gnouht.space"];
@@ -91,9 +91,26 @@ export async function readBody(request, maxBytes = 64 * 1024) {
 
 const encoder = new TextEncoder();
 let macKey = null;
+let pseudonymKey = null;
 
 function hex(buffer) {
   return [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Keyed HMAC-SHA-256 pseudonym matching Postgres private.crypto_pseudonym(kind, value), so actor_ref
+ * and ip_hash cannot be brute-forced offline and match across the edge log and the database chain.
+ * Falls back to the legacy unkeyed hash only when CRYPTO_PSEUDONYM_KEY is not configured.
+ */
+export async function pseudonym(env, kind, value) {
+  const secret = env?.CRYPTO_PSEUDONYM_KEY;
+  if (typeof secret === "string" && secret.length >= 32) {
+    if (pseudonymKey?.secret !== secret) {
+      pseudonymKey = { secret, key: await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) };
+    }
+    return hex(await crypto.subtle.sign("HMAC", pseudonymKey.key, encoder.encode(`${kind}:${value}`)));
+  }
+  return sha256Hex(kind === "ip" ? `crypto-guard:${value}` : String(value));
 }
 
 /** The account a Supabase access token names. Read without checking: the database checks the token. */
@@ -206,4 +223,40 @@ export function callDb(call, name, args = {}) {
     sessionId: call.sessionId,
     subject: call.subject,
   });
+}
+
+/**
+ * A database call made by the gateway itself as a named service principal (e.g. svc:public, svc:cron),
+ * authenticated through public.gw(text) with the service HMAC key rather than a user JWT or service-role key.
+ */
+export async function serviceRpc(env, principal, name, args = {}, { requestId = null } = {}) {
+  const keys = gwKeys(env);
+  if (!keys?.service) throw new HttpError(503, "service_key_unconfigured");
+  const signed = await gwRequest(env, { fn: name, args, subject: principal, kind: "service", requestId });
+  const key = env.SUPABASE_PUBLISHABLE_KEY ?? "";
+  let response;
+  try {
+    response = await fetch(signed.url, {
+      method: "POST",
+      headers: { ...signed.headers, apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" },
+      body: signed.body,
+    });
+  } catch {
+    throw new HttpError(502, "database_unavailable");
+  }
+
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { message: text.slice(0, 300) }; }
+  if (!response.ok) {
+    const message = String(data?.message ?? data?.error_description ?? "database request failed");
+    const pgCode = String(data?.code ?? "");
+    if (pgCode === "P0002") throw new HttpError(404, "not_found", message);
+    if (pgCode === "22023") throw new HttpError(400, "invalid_request", message);
+    if (response.status === 403 || /not authorized|permission denied/i.test(message)) {
+      throw new HttpError(403, "not_authorized", message);
+    }
+    throw new HttpError(502, "database_error", "The database rejected the request.", { rpc: name, status: response.status, message });
+  }
+  return data;
 }

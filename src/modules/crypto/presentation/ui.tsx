@@ -440,10 +440,17 @@ export function ChainResult({ result, error, pending }: { result?: ChainVerifica
       }`}
     >
       <p className="font-mono text-sm font-bold">
-        {result.ok ? t("✓ Chuỗi toàn vẹn") : t("⚠ Chuỗi đứt tại sự kiện #{0}", result.first_bad_event_id ?? "?")}
+        {result.ok
+          ? t("✓ Chuỗi toàn vẹn")
+          : result.problem === "head_mismatch"
+            ? t("⚠ Chuỗi bị cắt đuôi (đầu chuỗi tính lại không khớp)")
+            : result.problem === "leaf_gap"
+              ? t("⚠ Lỗ hổng chỉ số lá tại sự kiện #{0}", result.first_bad_event_id ?? "?")
+              : t("⚠ Chuỗi đứt tại sự kiện #{0}", result.first_bad_event_id ?? "?")}
       </p>
       <p className="mt-1 font-mono text-xs text-[var(--ops-ink)] tabular-nums">
         {t("Đã kiểm tra {0} sự kiện · đầu chuỗi {1}", number(result.checked, 0), short(result.stored_head, 18))}
+        {result.redacted_metadata ? ` · ${t("{0} dòng ẩn danh metadata", number(result.redacted_metadata, 0))}` : ""}
       </p>
     </div>
   );

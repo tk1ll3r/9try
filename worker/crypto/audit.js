@@ -1,6 +1,6 @@
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
 import { AUDIT_TYP } from "./guard.js";
-import { auditKeys, auditSign } from "./keystore.js";
+import { auditKeys, auditSign, keystore, keystoreEnabled } from "./keystore.js";
 import { HttpError, callDb } from "./http.js";
 import { ISSUER } from "./tokens.js";
 
@@ -117,4 +117,70 @@ export async function verifyBatch(call, batchId) {
   const result = await checkBatch(batch, keys.items ?? []);
   const marked = await callDb(call, "crypto_mark_batch", { p_batch_id: batchId, p_ok: result.ok, p_detail: { ...result.checks, problem: result.problem } });
   return { batch_id: batchId, from_event_id: batch.from_event_id, to_event_id: batch.to_event_id, kid: batch.kid, ...result, detection_id: marked?.detection_id ?? null };
+}
+
+/**
+ * Signs and records an RFC 6962 §3.5 Signed Tree Head (STH) via CryptoKeyStore.
+ * The key store verifies a consistency proof against the last head it signed itself; if the database
+ * history shrank or diverged, signing is refused and an H6 critical detection is raised immediately.
+ */
+export async function signTreeHead(call) {
+  if (!keystoreEnabled(call.env)) throw new HttpError(503, "key_store_unconfigured");
+  const { sth: last } = await keystore.lastSth(call.env);
+  const head = await callDb(call, "crypto_merkle_head", { p_since: last?.tree_size ?? null });
+  const treeSize = Number(head?.tree_size ?? 0);
+  if (!treeSize || !head?.root_hash) return { signed: false, reason: "empty_log", sth: last ?? null };
+  if (last && last.tree_size === treeSize && last.root_hash === head.root_hash) {
+    return { signed: false, unchanged: true, sth: last };
+  }
+  let signed;
+  try {
+    signed = await keystore.signSth(call.env, {
+      tree_size: treeSize,
+      root_hash: head.root_hash,
+      timestamp_ms: Date.now(),
+      consistency: head.consistency ?? [],
+    });
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 409 && ["tree_shrunk", "root_conflict", "consistency_failed"].includes(error.code)) {
+      const fingerprint = `H6|sth|${error.code}|${last?.tree_size ?? 0}|${treeSize}`;
+      await callDb(call, "crypto_record_detections", {
+        p_items: [{
+          rule_id: "H6",
+          fingerprint,
+          title: `Transparency tree consistency failed (${error.code})`,
+          confidence: 1,
+          evidence: {
+            reason: error.code,
+            last_tree_size: last?.tree_size ?? null,
+            last_root_hash: last?.root_hash ?? null,
+            observed_tree_size: treeSize,
+            observed_root_hash: head.root_hash,
+          },
+        }],
+        p_scan: { source: "sth_signer" },
+      }).catch(() => undefined);
+    }
+    throw error;
+  }
+  const recorded = await callDb(call, "crypto_record_sth", {
+    p_tree_size: signed.tree_size,
+    p_root_hash: signed.sha256_root_hash,
+    p_timestamp_ms: signed.timestamp,
+    p_signature: signed.tree_head_signature,
+    p_kid: signed.kid,
+    p_alg: signed.alg,
+  });
+  return {
+    signed: true,
+    id: recorded?.id ?? null,
+    sth: {
+      tree_size: signed.tree_size,
+      timestamp: signed.timestamp,
+      sha256_root_hash: signed.sha256_root_hash,
+      tree_head_signature: signed.tree_head_signature,
+      kid: signed.kid,
+      alg: signed.alg,
+    },
+  };
 }

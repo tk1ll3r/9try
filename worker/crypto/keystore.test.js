@@ -4,6 +4,7 @@ import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
 import { expect, test } from "vitest";
 import { ALG_POLICY } from "./algorithms.js";
 import { CryptoKeyStore } from "./keystore.js";
+import { verifyTreeHead } from "./transparency.js";
 
 // The key store as the Worker uses it: a real class over in-memory SQLite. A "restart" is a new
 // instance over the same database, which must unwrap the stored keys with the same KEK.
@@ -114,4 +115,50 @@ test("the algorithm policy is the same in the Worker and in the database (0133)"
   const rows = [...seed.matchAll(/\('([a-z-]+)', '([A-Za-z0-9]+)', '(active|verify)'\)/g)].map(match => `${match[1]}:${match[2]}:${match[3]}`).sort();
   const policy = Object.entries(ALG_POLICY).flatMap(([purpose, algs]) => Object.entries(algs).map(([alg, state]) => `${purpose}:${alg}:${state}`)).sort();
   expect(rows).toEqual(policy);
+});
+
+test("STH signing checks consistency against the last signed head and refuses rewritten history", async () => {
+  const merkle = JSON.parse(readFileSync(new URL("./vectors/merkle-v1.json", import.meta.url), "utf8"));
+  const db = new DatabaseSync(":memory:");
+  const { ask } = storeOver(db);
+
+  expect((await ask("/last-sth")).body.sth).toBeNull();
+
+  // First STH at tree size 3 signs cleanly and verifies with its published audit key.
+  const first = await ask("/sign-sth", { tree_size: 3, root_hash: merkle.roots["3"], timestamp_ms: 1764900003000, consistency: [] });
+  expect(first.status).toBe(200);
+  expect(await verifyTreeHead({
+    timestamp: first.body.timestamp,
+    treeSize: first.body.tree_size,
+    rootHash: first.body.sha256_root_hash,
+    signature: first.body.tree_head_signature,
+  }, first.body.public_jwk)).toBe(true);
+  expect((await ask("/last-sth")).body.sth).toMatchObject({ tree_size: 3, root_hash: merkle.roots["3"] });
+
+  // Shrinking the tree or giving a conflicting root at the same size is refused.
+  expect((await ask("/sign-sth", { tree_size: 2, root_hash: merkle.roots["2"], timestamp_ms: 1764900004000, consistency: [] })).status).toBe(409);
+  expect((await ask("/sign-sth", { tree_size: 3, root_hash: "0".repeat(64), timestamp_ms: 1764900004000, consistency: [] })).body.error).toBe("root_conflict");
+
+  // Growing with a forged consistency proof is refused and does not advance sth_state.
+  const badGrow = await ask("/sign-sth", { tree_size: 7, root_hash: merkle.roots["7"], timestamp_ms: 1764900005000, consistency: ["f".repeat(64)] });
+  expect([badGrow.status, badGrow.body.error]).toEqual([409, "consistency_failed"]);
+  expect((await ask("/last-sth")).body.sth.tree_size).toBe(3);
+
+  // Growing with the real RFC 6962 consistency proof (3 -> 7) succeeds and advances sth_state.
+  const proof3to7 = merkle.consistency.find(item => item.first === 3 && item.second === 7).proof;
+  const grown = await ask("/sign-sth", { tree_size: 7, root_hash: merkle.roots["7"], timestamp_ms: 1764900006000, consistency: proof3to7 });
+  expect(grown.status).toBe(200);
+  expect(await verifyTreeHead({
+    timestamp: grown.body.timestamp,
+    treeSize: grown.body.tree_size,
+    rootHash: grown.body.sha256_root_hash,
+    signature: grown.body.tree_head_signature,
+  }, grown.body.public_jwk)).toBe(true);
+  expect((await ask("/last-sth")).body.sth).toMatchObject({ tree_size: 7, root_hash: merkle.roots["7"] });
+
+  // /all-keys exposes public keys with their purpose and never leaks private material.
+  const all = await ask("/all-keys");
+  expect(all.status).toBe(200);
+  expect(all.body.items.some(item => item.purpose === "audit" && item.kid === grown.body.kid)).toBe(true);
+  expect(all.text).not.toMatch(/"d"\s*:/);
 });

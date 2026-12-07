@@ -1,8 +1,10 @@
 import { createHash, createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { SignJWT, calculateJwkThumbprint, decodeProtectedHeader, exportJWK, generateKeyPair } from "jose";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { execution, namespace } from "../testing/durable.js";
 import { CryptoGuard, CryptoKeyStore, CryptoTelemetry, handleCryptoRequest } from "./gateway.js";
+import { verifyTreeHead } from "./transparency.js";
 
 // The whole gateway, with the real guard and log classes over in-memory SQLite and a stand-in for
 // Supabase. Each test starts with empty counters and a fresh signing key.
@@ -143,6 +145,18 @@ beforeEach(async () => {
     },
     crypto_mark_batch: args => { store.marks.push(args); return { ok: args.p_ok, detection_id: args.p_ok ? null : 99 }; },
     crypto_register_keys: args => { store.registered.push(args.p_keys); return { changed: [] }; },
+    crypto_merkle_head: args => store.merkleHead?.(args) ?? { tree_size: 0, root_hash: null, since: args.p_since ?? null, consistency: null },
+    crypto_record_sth: args => {
+      store.sths = store.sths ?? [];
+      const row = { id: store.sths.length + 1, tree_size: args.p_tree_size, timestamp: args.p_timestamp_ms, sha256_root_hash: args.p_root_hash, tree_head_signature: args.p_signature, kid: args.p_kid, alg: args.p_alg };
+      store.sths.push(row);
+      return { id: row.id, tree_size: row.tree_size, root_hash: row.sha256_root_hash };
+    },
+    crypto_redact_event: args => ({ event_id: args.p_event_id, redacted: true, reason: args.p_reason }),
+    crypto_audit_export: args => ({ schema: "crypto-audit-export/v2", head: { event_id: 1, hash: "a".repeat(64), leaf_index: 0 }, events: [], sths: store.sths ?? [], from: args.p_from, limit: args.p_limit }),
+    crypto_public_sth: () => store.sths?.at(-1) ?? {},
+    crypto_public_consistency: args => ({ consistency: store.publicConsistency?.(args) ?? [] }),
+    crypto_public_inclusion: args => store.publicInclusion?.(args) ?? { leaf_index: 0, audit_path: [] },
   };
 
   vi.stubGlobal("fetch", vi.fn(async (input, init = {}) => {
@@ -890,4 +904,90 @@ test("with nonces on, the token endpoint asks for one and takes the retry that c
     vi.useRealTimers();
     delete env.CRYPTO_DPOP_NONCE_KEY;
   }
+});
+
+test("transparency: STH signing enforces consistency (raises H6 on fork), public CT routes use svc:public, redact/export and HMAC pseudonyms work", async () => {
+  const merkle = JSON.parse(readFileSync(new URL("./vectors/merkle-v1.json", import.meta.url), "utf8"));
+  delete env.CRYPTO_ADMIN_PRIVATE_JWK;
+  env.CRYPTO_KEK = Buffer.alloc(32, 11).toString("base64url");
+  env.CRYPTO_KEYSTORE = namespace(CryptoKeyStore, env);
+  env.CRYPTO_GW_KEYS = JSON.stringify({
+    user: { keyid: "u-test", secret: "user-secret-0123456789abcdefghijklmnopqrstuvwxyz" },
+    service: { keyid: "s-test", secret: "svc-secret-0123456789abcdefghijklmnopqrstuvwxyz" },
+  });
+  env.CRYPTO_PSEUDONYM_KEY = "p".repeat(40);
+
+  let currentTree = 3;
+  let corruptConsistency = false;
+  store.merkleHead = ({ p_since }) => ({
+    tree_size: currentTree,
+    root_hash: merkle.roots[String(currentTree)],
+    since: p_since ?? null,
+    consistency: p_since
+      ? (corruptConsistency ? ["f".repeat(64)] : merkle.consistency.find(c => c.first === p_since && c.second === currentTree)?.proof ?? [])
+      : null,
+  });
+  store.publicConsistency = ({ p_first, p_second }) => merkle.consistency.find(c => c.first === p_first && c.second === p_second)?.proof ?? [];
+  store.publicInclusion = () => ({ leaf_index: 2, audit_path: merkle.inclusion.find(i => i.index === 2 && i.size === 7).path });
+
+  const key = await newKey();
+  const { token } = (await mint(key)).body;
+
+  // Sign first STH at size 3.
+  const sth1 = await asAdmin(key, token, "/crypto/api/audit/sth", { method: "POST", body: "{}" });
+  expect([sth1.status, sth1.body.signed, sth1.body.sth.tree_size]).toEqual([200, true, 3]);
+
+  // Public transparency endpoints work without user auth, signing DB calls as svc:public.
+  const pubSth = await send("/crypto/api/audit/ct/v1/get-sth");
+  expect([pubSth.status, pubSth.body.tree_size, pubSth.body.sha256_root_hash]).toEqual([200, 3, merkle.roots["3"]]);
+  expect(gwCalls.at(-1).headers.get("x-crypto-subject")).toBe("svc:public");
+  expect(gwCalls.at(-1)).toMatchObject({ fn: "crypto_public_sth", digestOk: true, macOk: true });
+
+  const socKeys = await send("/crypto/api/.well-known/soc-keys.json");
+  expect(socKeys.status).toBe(200);
+  const auditKey = socKeys.body.keys.find(item => item.kid === pubSth.body.kid);
+  expect(auditKey?.purpose).toBe("audit");
+  expect(await verifyTreeHead({
+    timestamp: pubSth.body.timestamp,
+    treeSize: pubSth.body.tree_size,
+    rootHash: pubSth.body.sha256_root_hash,
+    signature: pubSth.body.tree_head_signature,
+  }, auditKey)).toBe(true);
+
+  // A corrupted consistency proof on tree growth is refused (409) and raises H6.
+  currentTree = 7;
+  corruptConsistency = true;
+  const forked = await asAdmin(key, token, "/crypto/api/audit/sth", { method: "POST", body: "{}" });
+  expect([forked.status, forked.body.error]).toEqual([409, "consistency_failed"]);
+  expect([...store.detections.values()].some(d => d.rule_id === "H6" && d.evidence.reason === "consistency_failed")).toBe(true);
+
+  // With the real consistency proof, STH advances to size 7.
+  corruptConsistency = false;
+  const sth2 = await asAdmin(key, token, "/crypto/api/audit/sth", { method: "POST", body: "{}" });
+  expect([sth2.status, sth2.body.signed, sth2.body.sth.tree_size]).toEqual([200, true, 7]);
+
+  const cons = await send("/crypto/api/audit/ct/v1/get-sth-consistency?first=3&second=7");
+  expect(cons.status).toBe(200);
+  expect(cons.body.consistency).toEqual(merkle.consistency.find(c => c.first === 3 && c.second === 7).proof);
+  expect((await send("/crypto/api/audit/ct/v1/get-sth-consistency?first=7&second=3")).status).toBe(400);
+
+  const incl = await send(`/crypto/api/audit/ct/v1/get-proof-by-hash?hash=${merkle.event_hashes[2]}&tree_size=7`);
+  expect([incl.status, incl.body.leaf_index]).toEqual([200, 2]);
+  expect((await send("/crypto/api/audit/ct/v1/get-proof-by-hash?hash=bad&tree_size=7")).status).toBe(400);
+
+  // Redact + audit export routes.
+  const redactBad = await asAdmin(key, token, "/crypto/api/audit/events/42/redact", { method: "POST", body: JSON.stringify({ reason: "x" }) });
+  expect([redactBad.status, redactBad.body.error]).toEqual([400, "reason_required"]);
+  const redactOk = await asAdmin(key, token, "/crypto/api/audit/events/42/redact", { method: "POST", body: JSON.stringify({ reason: "GDPR user request" }) });
+  expect([redactOk.status, redactOk.body.redacted]).toEqual([200, true]);
+  const exported = await asAdmin(key, token, "/crypto/api/audit/export?from=0&limit=500");
+  expect([exported.status, exported.body.schema]).toEqual([200, "crypto-audit-export/v2"]);
+
+  // Keyed HMAC pseudonyms match HMAC-SHA256(CRYPTO_PSEUDONYM_KEY, "ip:..." / "actor:...").
+  await exec.settle();
+  const recent = await asAdmin(key, token, "/crypto/api/edge-events?limit=50");
+  const expectedIp = createHmac("sha256", env.CRYPTO_PSEUDONYM_KEY).update("ip:203.0.113.7").digest("hex").slice(0, 16);
+  const expectedActor = createHmac("sha256", env.CRYPTO_PSEUDONYM_KEY).update(`actor:${ADMIN.id}`).digest("hex");
+  const adminEvent = recent.body.items.find(item => item.route === "/crypto/api/audit/sth");
+  expect(adminEvent).toMatchObject({ ip_hash: expectedIp, actor_hash: expectedActor });
 });

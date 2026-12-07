@@ -39,6 +39,7 @@ const CHECKS = {
 const RULES = [
   { action: "admin.read", plane: "admin", capability: "soc:read" },
   { action: "admin.operate", plane: "admin", capability: "soc:operate" },
+  { action: "admin.audit", plane: "admin", capability: "soc:audit" },
   { action: "app_admin.read", plane: "app_admin", capability: "admin:app" },
   { action: "app_admin.write", plane: "app_admin", capability: "admin:app" },
   { action: "app_admin.delete_account", plane: "app_admin", capability: "admin:app" },

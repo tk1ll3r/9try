@@ -1,4 +1,4 @@
-import { HttpError, checkOrigin, cors, json, preflight, sha256Hex } from "./http.js";
+import { HttpError, checkOrigin, cors, json, preflight, pseudonym } from "./http.js";
 import { admit, limitsOf } from "./guard.js";
 import { afterRefusal, enforce, Trace } from "./pep.js";
 import { POLICY_VERSION } from "./policy.js";
@@ -26,10 +26,10 @@ function readablePath(url) {
   return path.length > 1 ? path.replace(/\/+$/, "") : path;
 }
 
-async function describe(request, url, found) {
+async function describe(request, env, url, found) {
   const cf = request.cf ?? {};
   const address = request.headers.get("cf-connecting-ip") ?? "local";
-  const ipHash = (await sha256Hex(`crypto-guard:${address}`)).slice(0, 16);
+  const ipHash = (await pseudonym(env, "ip", address)).slice(0, 16);
   const plane = found?.route.plane ?? "unknown";
   return {
     guardKey: `${plane === "sandbox" ? "sandbox" : "api"}:${ipHash}`,
@@ -64,7 +64,7 @@ export async function handleCryptoRequest(request, env, ctx) {
   const found = findRoute(request.method.toUpperCase(), path);
   const started = Date.now();
   const trace = new Trace();
-  const { guardKey, event } = await describe(request, url, found);
+  const { guardKey, event } = await describe(request, env, url, found);
   const call = { request, env, exec: ctx, url, trace, event, guardKey, headers: {}, route: found?.route, params: found?.params ?? [] };
   const respond = (body, status, { quiet = false } = {}) => json(body, status, {
     ...cors(request, env),

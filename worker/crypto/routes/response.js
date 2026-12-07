@@ -1,7 +1,7 @@
-import { seal, sealDue, verifyBatch } from "../audit.js";
+import { seal, sealDue, signTreeHead, verifyBatch } from "../audit.js";
 import { evaluate } from "../detect.js";
 import { signingAlgs } from "../algorithms.js";
-import { auditKeys, rotateAuditKey } from "../keystore.js";
+import { auditKeys, keystoreEnabled, rotateAuditKey } from "../keystore.js";
 import { HttpError, callDb, readBody, sha256Hex } from "../http.js";
 import { query } from "../telemetry.js";
 import { describeKeys, publicKeys, retire, revokeActive } from "../tokens.js";
@@ -13,6 +13,7 @@ import { route } from "./route.js";
 
 const read = { plane: "admin", action: "admin.read" };
 const operate = { plane: "admin", action: "admin.operate" };
+const audit = { plane: "admin", action: "admin.audit" };
 const SWEEP_WINDOW_SECONDS = 86_400;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -99,7 +100,41 @@ export const responseRoutes = [
     event: "audit_sealed",
     handler: async call => {
       const batches = await seal(call);
-      return { sealed: batches.length, batches };
+      const sth = keystoreEnabled(call.env) ? (await signTreeHead(call)).sth : null;
+      return { sealed: batches.length, batches, ...(sth ? { sth } : {}) };
+    },
+  }),
+
+  route("POST", "/crypto/api/audit/sth", {
+    ...operate,
+    event: "sth_signed",
+    handler: call => signTreeHead(call),
+  }),
+
+  route("POST", /^\/crypto\/api\/audit\/events\/(\d+)\/redact$/, {
+    ...audit,
+    event: "event_redacted",
+    handler: async call => {
+      const eventId = Number(call.params[0]);
+      if (!Number.isSafeInteger(eventId) || eventId < 1) throw new HttpError(400, "event_id_invalid");
+      const { reason } = await body(call);
+      const trimmed = typeof reason === "string" ? reason.trim() : "";
+      if (trimmed.length < 3 || trimmed.length > 300) throw new HttpError(400, "reason_required", "Write a reason of 3 to 300 characters.");
+      return callDb(call, "crypto_redact_event", { p_event_id: eventId, p_reason: trimmed });
+    },
+  }),
+
+  route("GET", "/crypto/api/audit/export", {
+    ...audit,
+    event: "audit_exported",
+    handler: call => {
+      const rawFrom = call.url.searchParams.get("from");
+      const rawLimit = call.url.searchParams.get("limit");
+      const from = rawFrom === null || rawFrom === "" ? 0 : Number(rawFrom);
+      const limit = rawLimit === null || rawLimit === "" ? 1000 : Number(rawLimit);
+      if (!Number.isSafeInteger(from) || from < 0) throw new HttpError(400, "from_invalid");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000) throw new HttpError(400, "limit_invalid");
+      return callDb(call, "crypto_audit_export", { p_from: from, p_limit: limit });
     },
   }),
 

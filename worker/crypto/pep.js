@@ -1,4 +1,4 @@
-import { HttpError, rpc, sha256Hex } from "./http.js";
+import { HttpError, pseudonym, rpc } from "./http.js";
 import { admit, limitsOf, quota, strike } from "./guard.js";
 import { issueNonce, noncesEnabled, verifyDpop } from "./dpop.js";
 import { decide } from "./policy.js";
@@ -97,7 +97,7 @@ async function gatewayToken(call, plane) {
     const user = await supabaseUser(env, call.supabaseToken);
     if (call.claims.sub !== user.sub) throw new HttpError(403, "token_subject_mismatch");
     call.subject = user.sub;
-    call.event.actor_hash = await sha256Hex(user.sub);
+    call.event.actor_hash = await pseudonym(env, "actor", user.sub);
   });
   await trace.step("proof", async () => {
     call.proof = await verifyDpop({ request, env, proof: request.headers.get("dpop"), token: call.token, expectedJkt: call.claims.cnf.jkt, requireAth: true });
@@ -121,7 +121,7 @@ const PLANES = {
       if (!call.supabaseToken) throw new HttpError(401, "supabase_token_required");
       const user = await supabaseUser(env, call.supabaseToken);
       call.subject = user.sub;
-      call.event.actor_hash = await sha256Hex(user.sub);
+      call.event.actor_hash = await pseudonym(env, "actor", user.sub);
     });
     await trace.step("proof", async () => {
       // The first proof covers the sign-in token it comes with (ath), so it cannot be moved to another.
@@ -182,7 +182,7 @@ const PLANES = {
       call.event.token_alg = call.claims.alg;
       call.event.token_kid = call.claims.kid;
       call.event.session_id = call.claims.sid;
-      call.event.actor_hash = await sha256Hex(call.claims.sub);
+      call.event.actor_hash = await pseudonym(env, "actor", call.claims.sub);
     });
     if (profile === "p0") {
       trace.skip("proof", "bearer_profile");

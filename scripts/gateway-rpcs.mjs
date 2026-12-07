@@ -28,6 +28,7 @@ export function workerRpcNames(texts = sources()) {
   const NAME = "([a-z][a-z0-9_]{2,80})";
   const patterns = [
     new RegExp(`\\brpc\\(\\s*[\\w.]+\\s*,\\s*[\\w.]+\\s*,\\s*"${NAME}"`, "g"),
+    new RegExp(`\\bserviceRpc\\(\\s*[\\w.]+\\s*,\\s*"[^"]+"\\s*,\\s*"${NAME}"`, "g"),
     new RegExp(`\\b(?:callDb|db)\\(\\s*\\w+\\s*,\\s*"${NAME}"`, "g"),
     new RegExp(`fn:\\s*"${NAME}"`, "g"),
   ];

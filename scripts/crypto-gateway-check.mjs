@@ -3,6 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { gwRequest } from "../worker/crypto/gw.js";
+import { leafHash, verifyInclusion, verifyTreeHead } from "../worker/crypto/transparency.js";
+import { verifyAuditExport } from "./verify-audit-log.mjs";
 
 const workerUrl = process.env.WORKER_URL ?? "http://127.0.0.1:8787";
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
@@ -105,6 +107,9 @@ if (process.env.CRYPTO_GW_KEYS) {
   const keys = JSON.parse(process.env.CRYPTO_GW_KEYS);
   await postgrest("rpc/crypto_install_gw_key", { body: { p_keyid: keys.user.keyid, p_kind: "user", p_secret: keys.user.secret } });
   if (keys.service) await postgrest("rpc/crypto_install_gw_key", { body: { p_keyid: keys.service.keyid, p_kind: "service", p_secret: keys.service.secret } });
+}
+if (process.env.CRYPTO_PSEUDONYM_KEY) {
+  await postgrest("rpc/crypto_install_pseudonym_key", { body: { p_secret: process.env.CRYPTO_PSEUDONYM_KEY } });
 }
 
 await ensureUser(adminEmail, adminPassword);
@@ -342,24 +347,56 @@ const sweep2 = await callAs(second, sweepUrl, "POST", { seal: false });
 const expectedRules = ["H1", "H3", "H4", "H5", "H11", "H12", "H13"];
 const matched = sweep1.body?.matched ?? [];
 
-// Seal, verify, then change one stored event hash (what a full rewrite of the chain leaves behind).
+// Seal, verify, check append-only trigger refuses direct edits, and test batch root mismatch detection.
 const seal = await callAs(second, `${workerUrl}/crypto/api/audit/seal`, "POST", {});
 const batch = seal.body?.batches?.at(-1);
 const verifyBatchUrl = id => `${workerUrl}/crypto/api/audit/batches/${id}/verify`;
 const batchOk = batch ? await callAs(second, verifyBatchUrl(batch.id), "POST", {}) : { status: 0, body: null };
+let appendOnlyRefused = { status: 0, body: null };
 let batchTampered = { status: 0, body: null };
 let batchRestored = { status: 0, body: null };
 if (batch) {
   const target = batch.from_event_id;
-  const [row] = await postgrest(`crypto_security_events?id=eq.${target}&select=id,event_hash`, { method: "GET" });
-  await postgrest(`crypto_security_events?id=eq.${target}`, { method: "PATCH", body: { event_hash: "f".repeat(64) }, headers: { Prefer: "return=minimal" } });
+  appendOnlyRefused = await call(`${supabaseUrl}/rest/v1/crypto_security_events?id=eq.${target}`, {
+    method: "PATCH",
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ event_hash: "f".repeat(64) }),
+  });
+  await postgrest(`crypto_audit_batches?id=eq.${batch.id}`, { method: "PATCH", body: { root_hash: "f".repeat(64) }, headers: { Prefer: "return=minimal" } });
   try {
     batchTampered = await callAs(second, verifyBatchUrl(batch.id), "POST", {});
   } finally {
-    await postgrest(`crypto_security_events?id=eq.${target}`, { method: "PATCH", body: { event_hash: row.event_hash }, headers: { Prefer: "return=minimal" } });
+    await postgrest(`crypto_audit_batches?id=eq.${batch.id}`, { method: "PATCH", body: { root_hash: batch.root_hash }, headers: { Prefer: "return=minimal" } });
   }
   batchRestored = await callAs(second, verifyBatchUrl(batch.id), "POST", {});
 }
+
+// Public transparency (P1d): sign STH, verify signature with /.well-known/soc-keys.json, check inclusion proof & offline verifier.
+const sthSigned = await callAs(second, `${workerUrl}/crypto/api/audit/sth`, "POST", {});
+const publicSth = await call(`${workerUrl}/crypto/api/audit/ct/v1/get-sth`);
+const socKeysDoc = await call(`${workerUrl}/crypto/api/.well-known/soc-keys.json`);
+const sthKey = (socKeysDoc.body?.keys ?? []).find(item => item.kid === publicSth.body?.kid);
+const sthSigOk = Boolean(sthKey && publicSth.status === 200) && await verifyTreeHead({
+  timestamp: publicSth.body.timestamp,
+  treeSize: publicSth.body.tree_size,
+  rootHash: publicSth.body.sha256_root_hash,
+  signature: publicSth.body.tree_head_signature,
+}, sthKey).catch(() => false);
+const auditExport = await callAs(second, `${workerUrl}/crypto/api/audit/export?from=0&limit=5000`);
+const offlineReport = auditExport.status === 200
+  ? await verifyAuditExport(auditExport.body, { keys: socKeysDoc.body?.keys ?? [] })
+  : { ok: false, errors: [{ kind: "export_failed" }] };
+const sampleEvent = (auditExport.body?.events ?? []).find(event => event.leaf_index < (publicSth.body?.tree_size ?? 0));
+const inclusionRes = sampleEvent && publicSth.body?.tree_size
+  ? await call(`${workerUrl}/crypto/api/audit/ct/v1/get-proof-by-hash?hash=${sampleEvent.event_hash}&tree_size=${publicSth.body.tree_size}`)
+  : { status: 0, body: null };
+const inclusionOk = Boolean(sampleEvent && inclusionRes.status === 200) && await verifyInclusion({
+  index: inclusionRes.body.leaf_index,
+  size: publicSth.body.tree_size,
+  leaf: await leafHash(sampleEvent.event_hash),
+  path: inclusionRes.body.audit_path ?? [],
+  root: publicSth.body.sha256_root_hash,
+}).catch(() => false);
 
 // The chained event of a gateway write carries the gateway's request id.
 const auditAfter = await callAs(second, `${workerUrl}/crypto/api/audit`);
@@ -425,7 +462,9 @@ const opsChecks = [
   { id: "detect.sweep_raises", requirement: "CR-07", scenario: "One sweep over the gateway log after this run's misuse", expected: `rules ${expectedRules.join(", ")} match`, observed: `${sweep1.status} matched=${matched.join(",")} inserted=${sweep1.body?.inserted} edge=${sweep1.body?.scanned?.edge_events}`, passed: sweep1.status === 200 && expectedRules.every(rule => matched.includes(rule)), evidence: { sweep: sweep1.body } },
   { id: "detect.recorded_once", requirement: "CR-07", scenario: "A second sweep right after the first", expected: "none of these rules recorded again", observed: `${sweep2.status} rules=${(sweep2.body?.rules ?? []).join(",") || "none"}`, passed: sweep2.status === 200 && !expectedRules.some(rule => (sweep2.body?.rules ?? []).includes(rule)), evidence: { sweep: sweep2.body } },
   { id: "audit.seal_verify", requirement: "CR-05", scenario: "Seal the pending events and verify the batch", expected: "sealed; signature, range, root and head pass", observed: `${seal.status} sealed=${seal.body?.sealed}; verify ok=${batchOk.body?.ok}`, passed: Boolean(batch) && batchOk.body?.ok === true, evidence: { batch, check: batchOk.body } },
-  { id: "audit.changed_hash_detected", requirement: "CR-05", scenario: "One stored event hash in the batch is replaced, then restored", expected: "verify fails on the Merkle root and raises H6; passes again once restored", observed: `tampered ok=${batchTampered.body?.ok} root=${batchTampered.body?.checks?.root} detection=${batchTampered.body?.detection_id}; restored ok=${batchRestored.body?.ok}`, passed: batchTampered.body?.ok === false && batchTampered.body?.checks?.root === false && Boolean(batchTampered.body?.detection_id) && batchRestored.body?.ok === true, evidence: { tampered: batchTampered.body, restored: batchRestored.body } },
+  { id: "audit.append_only", requirement: "CR-02", scenario: "A direct service-role PATCH on crypto_security_events is blocked by the append-only trigger", expected: "403 / 42501 append-only", observed: `${appendOnlyRefused.status} ${appendOnlyRefused.body?.message ?? ""}`, passed: appendOnlyRefused.status === 403 && /append-only/i.test(appendOnlyRefused.body?.message ?? ""), evidence: appendOnlyRefused.body },
+  { id: "audit.changed_hash_detected", requirement: "CR-05", scenario: "A batch root is altered, then restored", expected: "verify fails on the Merkle root and raises H6; passes again once restored", observed: `tampered ok=${batchTampered.body?.ok} root=${batchTampered.body?.checks?.root} detection=${batchTampered.body?.detection_id}; restored ok=${batchRestored.body?.ok}`, passed: batchTampered.body?.ok === false && batchTampered.body?.checks?.root === false && Boolean(batchTampered.body?.detection_id) && batchRestored.body?.ok === true, evidence: { tampered: batchTampered.body, restored: batchRestored.body } },
+  { id: "audit.sth_public_transparency", requirement: "SR-09", scenario: "Sign an RFC 6962 STH, verify its public signature, inclusion proof and full offline export", expected: "STH signature, inclusion proof and offline verifyAuditExport all pass", observed: `sth=${publicSth.status} size=${publicSth.body?.tree_size} sig=${sthSigOk} inclusion=${inclusionOk} offline=${offlineReport.ok} events=${offlineReport.checked_events ?? 0}`, passed: sthSigned.status === 200 && publicSth.status === 200 && sthSigOk && inclusionOk && offlineReport.ok === true, evidence: { sth: publicSth.body, inclusion: inclusionRes.body, offline: { ok: offlineReport.ok, checked_events: offlineReport.checked_events, redacted_metadata: offlineReport.redacted_metadata, errors: offlineReport.errors } } },
   { id: "correlation.request_id", requirement: "CR-06", scenario: "The chained event written by the seal carries the gateway's request id", expected: "audit_batch_sealed.request_id = X-Request-Id of the seal", observed: `header=${seal.headers["x-request-id"]} chained=${sealedEvent?.request_id ?? "none"}`, passed: Boolean(sealedEvent) && sealedEvent.request_id === seal.headers["x-request-id"], evidence: { event_id: sealedEvent?.id ?? null } },
   { id: "evidence.recorded", requirement: "CR-05", scenario: "A report's SHA-256 is recorded through the gateway; a malformed digest is refused", expected: "200 with a chained event id; 400 evidence_checksum_invalid", observed: `${recorded.status} event=${recorded.body?.event_id}; ${answer(badChecksum)}`, passed: recorded.status === 200 && Number.isInteger(recorded.body?.event_id) && badChecksum.body?.error === "evidence_checksum_invalid", evidence: { recorded: recorded.body, sha256: reportSha } },
   { id: "keys.retire_now", requirement: "SR-08", scenario: "The previous key is retired before its overlap ends; the signing key cannot be", expected: "200; a token of the retired key 401 unknown_kid; retiring the signing key 409", observed: `${answer(retired)}; old token ${answer(retiredToken)}; signing key ${answer(retireActive)}`, passed: retired.status === 200 && retiredToken.body?.reason === "unknown_kid" && retireActive.status === 409, evidence: { retired: retired.body } },

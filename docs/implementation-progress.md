@@ -2,6 +2,24 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-07 14:43 +07: P1d — audit log v2, append-only triggers, RFC 6962 transparency & offline verifier (0134)
+
+**Not released when written.** Needs Worker secret `CRYPTO_PSEUDONYM_KEY` (32+ random characters) and the same value installed in Postgres Vault via `select public.crypto_install_pseudonym_key('<same value>');` as `service_role`.
+
+- **Audit log v2 (`0134_audit_log_v2_transparency.sql`):**
+  - Dense `leaf_index`, `hash_version = 2` canonical flat JSON payload (`private.crypto_event_payload_v2`), keyed HMAC `actor_ref` (`private.crypto_pseudonym` + Vault key) mapped in `private.actor_refs (actor_ref, user_id)` with `ON DELETE CASCADE`, and `metadata_salt`/`metadata_digest` so PII metadata can be redacted (`public.crypto_redact_event`, requires `audit` capability) without breaking a hash.
+  - Dropped the FK on `actor_id` and removed the 0127 A-06 hard-delete block on accounts with audit history: deleting a user cascades `private.actor_refs` while keeping the v2 hash chain valid.
+  - Append-only triggers (`BEFORE UPDATE OR DELETE`, `BEFORE TRUNCATE`) block all direct edits to `public.crypto_security_events` except recorded v2 redactions (`crypto.redacting = 'on'`).
+  - `private.crypto_chain_status()` compares `computed_head` against `stored_head` (catches tail truncation as `head_mismatch`) and checks `leaf_gap`; `public.crypto_record_detections` raises H6 cleanly even when `first_bad_event_id` is null.
+  - Incremental RFC 6962 Merkle tree in `private.crypto_merkle_nodes` (backfilled on existing rows), `public.crypto_sths`, `crypto_merkle_head`, `crypto_record_sth`, `crypto_audit_export`, and `svc:public` routes `crypto_public_sth` / `crypto_public_consistency` / `crypto_public_inclusion` through `public.gw(text)`. `crypto_audit` and `crypto_overview` expose the latest STH.
+- **Worker (`worker/crypto/`):**
+  - `transparency.js` (RFC 6962 inclusion/consistency, `TreeHeadSignature`, DER↔P1363, `eventPayloadV2`) with shared JS↔SQL vector `worker/crypto/vectors/merkle-v1.json`.
+  - `CryptoKeyStore` (`keystore.js`) persists its own `sth_state` and verifies RFC 6962 consistency before signing a new head (`/sign-sth`, `/last-sth`, `/all-keys`); `signTreeHead` (`audit.js`) raises **H6** and refuses signing on `tree_shrunk`, `root_conflict`, or `consistency_failed`.
+  - Public routes (`routes/transparency.js`): `/crypto/api/audit/ct/v1/{get-sth, get-sth-consistency, get-proof-by-hash}` via `serviceRpc(..., "svc:public", ...)` and `/.well-known/soc-keys.json`. Admin routes (`routes/response.js`): `POST /crypto/api/audit/sth`, `POST /crypto/api/audit/events/:id/redact`, `GET /crypto/api/audit/export` (`admin.audit` / `soc:audit`); `POST /crypto/api/audit/seal` also updates the STH when `CryptoKeyStore` is enabled.
+  - Keyed HMAC pseudonymization (`pseudonym` in `http.js`, used in `gateway.js` for `ip_hash` and `pep.js` for `actor_hash`).
+- **Offline tools & Console:** zero-dependency `scripts/verify-audit-log.mjs` and `scripts/audit-witness.mjs` (`docs/evidence/sth-witness.jsonl`); `ChainResult` (`ui.tsx`) shows `head_mismatch`/`leaf_gap`/`redacted_metadata` and `AuditSection.tsx` displays the latest STH and exports `crypto-audit-export/v2`.
+- **Checks:** typecheck clean; vitest 74 files **555/555** (new `transparency.test.js` 4, expanded `keystore.test.js` 8, `gateway.test.js`, `gw.test.js` `gw_routes` parity); `test:db` **73/73** on PGlite (`audit_log_v2.test.sql` 35/35, updated `crypto_trust` 40/40, `crypto_operations` 43/43, `admin_gateway_protection` 50/50); all 9 crypto/admin/gateway suites pass on real local Postgres (`0134` applied); **gateway check 41/41** on `wrangler dev` (`audit.append_only`, `audit.sth_public_transparency` with 591 mixed v1+v2 events verified offline) + `audit-witness.mjs` verified; build + bundle budget 82 files, `298 kB` gzip; Playwright `crypto-workspace` + `admin` **13/13** passed.
+
 ## 2026-12-05 22:56 +07: P1c — the key store signs, one algorithm policy, DPoP server nonces (0133, wrangler v4)
 
 **Not released when written.** Needs the Worker secrets `CRYPTO_KEK` (32 random bytes, base64url) and `CRYPTO_DPOP_NONCE_KEY` before the deploy; the new Durable Object comes with wrangler migration `v4`.

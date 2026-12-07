@@ -21,3 +21,6 @@ CRYPTO_GAN_API_KEY=topic09-local-gan-token
 # CRYPTO_KEK=<node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))">
 # DPoP server nonces on the token endpoint (RFC 9449 §8): at least 32 characters.
 # CRYPTO_DPOP_NONCE_KEY=<same command>
+# Keyed actor/IP pseudonyms (P1d, migration 0134): at least 32 characters; install the same value in
+# Postgres Vault via public.crypto_install_pseudonym_key('<same value>') as service role.
+# CRYPTO_PSEUDONYM_KEY=<same command>

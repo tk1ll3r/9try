@@ -312,15 +312,17 @@ select ok(
   'A-04: account.sign_out immediately revokes active crypto_admin_sessions'
 );
 
--- Super admin 3 tries to hard-delete former admin user 5 (now non-admin, but referenced in crypto_security_events.actor_id)
+-- Super admin 3 tries to hard-delete former admin user 5 (now non-admin, referenced in audit history):
+-- With 0134 (v2 chain hashes actor_ref, actor_id FK dropped), accounts with audit history can be
+-- deleted again once approved (so without approval it fails with approval_required, not audit history).
 select set_config('request.path', '/rpc/admin_prepare_account_deletion', true);
 select set_config('request.headers', pg_temp.v2_header('app-admin-test-gateway-secret-0123456789abcdef', pg_temp.u('3'), 'admin_prepare_account_deletion', pg_temp.s('3')), true);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', pg_temp.u('3')::text, true);
 select throws_ok(
   $$ select public.admin_prepare_account_deletion(pg_temp.u('5'), 'app_two_gw', 'try delete former admin') $$,
-  'P0001', 'cannot delete account with audit history',
-  'A-06: hard deletion of former admin referenced in crypto_security_events is refused'
+  '42501', 'approval_required',
+  '0134: hard deletion of former admin requires two-person approval instead of refusing on audit history'
 );
 
 -- ---- 8. Migration 0128: Seal all remaining side channels outside /admin (R-01 .. R-04) ----

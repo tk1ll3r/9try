@@ -89,6 +89,10 @@ export default function AuditSection({ api }: SectionProps) {
   const audit = useQuery({ queryKey: key("audit"), queryFn: () => api.audit() });
   const refresh = () => { void client.invalidateQueries({ queryKey: key("audit") }); void client.invalidateQueries({ queryKey: key("overview") }); };
   const seal = useMutation({ mutationFn: () => api.sealAudit(), onSettled: refresh });
+  const exportLog = useMutation({
+    mutationFn: () => api.exportAudit ? api.exportAudit(0, 5000) : Promise.reject(new Error("export_unavailable")),
+    onSuccess: payload => download(`crypto-audit-export-v2-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), "application/json"),
+  });
   const verify = useMutation({
     mutationFn: (id: string) => api.verifyBatch(id),
     onSuccess: result => { if (result.ok) markDemo("seal"); void client.invalidateQueries({ queryKey: key("detections") }); },
@@ -134,6 +138,22 @@ export default function AuditSection({ api }: SectionProps) {
             </p>
             {seal.error ? <p role="alert" className="mt-3 text-sm text-[var(--ops-danger)]">{errorText(seal.error)}</p> : null}
             {seal.data && <p role="status" className="mt-3 text-xs font-semibold text-[var(--ops-ok)]">{seal.data.sealed ? seal.data.batches.map(batch => t("Đã niêm phong #{0}–#{1} ({2} sự kiện)", batch.from_event_id, batch.to_event_id, batch.count)).join(" · ") : t("Không có sự kiện nào đang chờ.")}</p>}
+            {data.sth ? (
+              <div className="mt-3 rounded-[7px] border border-[var(--ops-line)] bg-[var(--ops-soft)] p-2.5 text-xs">
+                <span className="font-semibold text-[var(--ops-muted)]">{t("Đầu cây STH mới nhất")}</span>{" "}
+                <b className="font-mono tabular-nums">{t("{0} lá", number(data.sth.tree_size, 0))}</b>{" · "}
+                <Mono>{short(data.sth.root_hash, 16)}</Mono>{" · "}
+                <Mono>{data.sth.kid}</Mono>
+              </div>
+            ) : null}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {api.exportAudit ? (
+                <Button variant="secondary" className="min-h-11 px-3 text-xs" disabled={exportLog.isPending} onClick={() => exportLog.mutate()}>
+                  <Download size={14} aria-hidden="true" /> {exportLog.isPending ? t("Đang xuất nhật ký…") : t("Xuất gói kiểm chứng (.json)")}
+                </Button>
+              ) : null}
+              {exportLog.error ? <p role="alert" className="text-xs text-[var(--ops-danger)]">{errorText(exportLog.error)}</p> : null}
+            </div>
             <p className="mt-3 text-xs text-[var(--ops-muted)]">{t("Hệ thống cũng tự động niêm phong khi tích lũy đủ 200 sự kiện hoặc quá 1 giờ.")}</p>
           </Card>
           <ChainPanel chain={data.chain} api={api} />

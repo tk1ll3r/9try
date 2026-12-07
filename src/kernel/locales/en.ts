@@ -5339,4 +5339,11 @@ export const en: Record<string, string> = {
   "Xác nhận đã xử lý": "Confirm resolved",
   "Tải thêm thao tác cũ hơn": "Load older actions",
   "Thành viên tạm khóa": "Suspended members",
+  "⚠ Chuỗi bị cắt đuôi (đầu chuỗi tính lại không khớp)": "⚠ Chain tail truncated (recomputed head mismatch)",
+  "⚠ Lỗ hổng chỉ số lá tại sự kiện #{0}": "⚠ Leaf index gap at event #{0}",
+  "{0} dòng ẩn danh metadata": "{0} redacted metadata rows",
+  "Đầu cây STH mới nhất": "Latest Signed Tree Head",
+  "{0} lá": "{0} leaves",
+  "Đang xuất nhật ký…": "Exporting audit log…",
+  "Xuất gói kiểm chứng (.json)": "Export offline bundle (.json)",
 };

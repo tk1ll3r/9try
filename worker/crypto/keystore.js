@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { signingAlgs, webCryptoOf } from "./algorithms.js";
 import { auditKeys as legacyAuditKeys, auditSign as legacyAuditSign, rotateAuditKey as legacyRotateAuditKey } from "./guard.js";
 import { base64url, HttpError, json } from "./http.js";
+import { digitallySigned, treeHeadInput, verifyConsistency } from "./transparency.js";
 
 // The gateway's key store, a signing service (P1c of the 2026-12-04 plan; fixes 4.8 and 4.9 of the review).
 //
@@ -47,7 +48,7 @@ async function call(env, path, body) {
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 409 || response.status === 404 || response.status === 400) throw new HttpError(response.status, data.error ?? "key_store_refused");
+    if (response.status === 409 || response.status === 404 || response.status === 400) throw new HttpError(response.status, data.error ?? "key_store_refused", data.error ?? "key_store_refused", data);
     throw new HttpError(503, data.error ?? "key_store_unavailable");
   }
   return data;
@@ -57,7 +58,10 @@ async function call(env, path, body) {
 export const keystore = {
   sign: (env, purpose, claims) => call(env, "/sign", { purpose, claims }),
   signRaw: (env, purpose, bytes) => call(env, "/sign-raw", { purpose, bytes: base64(bytes) }),
+  lastSth: env => call(env, "/last-sth", {}),
+  signSth: (env, { tree_size, root_hash, timestamp_ms, consistency }) => call(env, "/sign-sth", { tree_size, root_hash, timestamp_ms, consistency }),
   keys: (env, purpose) => call(env, "/keys", { purpose }),
+  allKeys: env => call(env, "/all-keys", {}),
   rotate: (env, purpose, alg, overlapSeconds = 0) => call(env, "/rotate", { purpose, alg, overlapSeconds }),
   retire: (env, kid) => call(env, "/retire", { kid }),
   revokeActive: (env, purpose, alg) => call(env, "/revoke-active", { purpose, alg }),
@@ -94,6 +98,31 @@ export async function rotateAuditKey(env, alg) {
   return { ok: true, kid: rotated.kid, alg: rotated.alg };
 }
 
+/** Public keys across every SOC purpose (token, audit, receipt, action, edge-batch) plus retired legacy audit keys. */
+export async function socKeys(env) {
+  const seen = new Set();
+  const items = [];
+  const push = (key, fallbackPurpose) => {
+    if (!key?.kid || seen.has(key.kid)) return;
+    seen.add(key.kid);
+    items.push({
+      ...key.public_jwk,
+      kid: key.kid,
+      alg: key.alg,
+      use: "sig",
+      purpose: key.purpose ?? fallbackPurpose,
+      status: key.status,
+    });
+  };
+  if (keystoreEnabled(env)) {
+    const current = await keystore.allKeys(env);
+    for (const key of current.items ?? []) push(key, "audit");
+  }
+  const legacy = await legacyAuditKeys(env).catch(() => ({ items: [] }));
+  for (const key of legacy.items ?? []) push(key, "audit");
+  return { keys: items };
+}
+
 // ---- The store ------------------------------------------------------------------------------------------
 
 function base64(bytes) {
@@ -128,6 +157,9 @@ export class CryptoKeyStore extends DurableObject {
       kid TEXT PRIMARY KEY, purpose TEXT NOT NULL, alg TEXT NOT NULL, status TEXT NOT NULL,
       wrapped TEXT, iv TEXT, public_jwk TEXT NOT NULL, created INTEGER NOT NULL,
       verify_until INTEGER, ended INTEGER, sign_count INTEGER NOT NULL DEFAULT 0)`);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS sth_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1), tree_size INTEGER NOT NULL, root_hash TEXT NOT NULL,
+      timestamp_ms INTEGER NOT NULL, kid TEXT NOT NULL, alg TEXT NOT NULL)`);
   }
 
   async kekKey() {
@@ -236,6 +268,61 @@ export class CryptoKeyStore extends DurableObject {
         const items = sql.exec("SELECT kid, alg, status, public_jwk, created, verify_until, ended FROM store_keys WHERE purpose = ? ORDER BY created DESC", purpose).toArray()
           .map(row => ({ ...row, public_jwk: JSON.parse(row.public_jwk) }));
         return json({ items });
+      }
+
+      if (url.pathname === "/all-keys") {
+        const items = sql.exec("SELECT kid, purpose, alg, status, public_jwk, created, verify_until, ended FROM store_keys ORDER BY purpose, created DESC").toArray()
+          .map(row => ({ ...row, public_jwk: JSON.parse(row.public_jwk) }));
+        return json({ items });
+      }
+
+      if (url.pathname === "/last-sth") {
+        const row = sql.exec("SELECT tree_size, root_hash, timestamp_ms, kid, alg FROM sth_state WHERE id = 1").toArray()[0] ?? null;
+        return json({ sth: row });
+      }
+
+      if (url.pathname === "/sign-sth") {
+        // Signs an RFC 6962 §3.5 TreeHeadSignature only after checking consistency with the last head
+        // this store itself signed, so even a rewritten database cannot obtain a conflicting head.
+        const treeSize = Number(body.tree_size);
+        const rootHash = String(body.root_hash ?? "");
+        const timestampMs = Number.isInteger(body.timestamp_ms) ? body.timestamp_ms : Date.now();
+        const consistency = Array.isArray(body.consistency) ? body.consistency : [];
+        if (!Number.isInteger(treeSize) || treeSize < 1 || !/^[0-9a-f]{64}$/.test(rootHash)) {
+          return json({ error: "tree_head_invalid" }, 400);
+        }
+        const prev = sql.exec("SELECT tree_size, root_hash, timestamp_ms, kid, alg FROM sth_state WHERE id = 1").toArray()[0] ?? null;
+        if (prev) {
+          if (treeSize < prev.tree_size) {
+            return json({ error: "tree_shrunk", last_tree_size: prev.tree_size, last_root_hash: prev.root_hash }, 409);
+          }
+          if (treeSize === prev.tree_size) {
+            if (rootHash !== prev.root_hash) {
+              return json({ error: "root_conflict", last_tree_size: prev.tree_size, last_root_hash: prev.root_hash }, 409);
+            }
+          } else {
+            const consistent = await verifyConsistency({
+              first: prev.tree_size,
+              second: treeSize,
+              firstRoot: prev.root_hash,
+              secondRoot: rootHash,
+              proof: consistency,
+            }).catch(() => false);
+            if (!consistent) {
+              return json({ error: "consistency_failed", last_tree_size: prev.tree_size, last_root_hash: prev.root_hash }, 409);
+            }
+          }
+        }
+        const row = await this.active("audit", now);
+        const input = treeHeadInput({ timestamp: timestampMs, treeSize, rootHash });
+        const rawSig = await crypto.subtle.sign(webCryptoOf(row.alg).sign, await this.handle(row), input);
+        const signature = base64(digitallySigned(row.alg, rawSig));
+        sql.exec("UPDATE store_keys SET sign_count = sign_count + 1 WHERE kid = ?", row.kid);
+        sql.exec(
+          "INSERT INTO sth_state (id, tree_size, root_hash, timestamp_ms, kid, alg) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET tree_size = excluded.tree_size, root_hash = excluded.root_hash, timestamp_ms = excluded.timestamp_ms, kid = excluded.kid, alg = excluded.alg",
+          treeSize, rootHash, timestampMs, row.kid, row.alg,
+        );
+        return json({ tree_size: treeSize, timestamp: timestampMs, sha256_root_hash: rootHash, tree_head_signature: signature, kid: row.kid, alg: row.alg, public_jwk: JSON.parse(row.public_jwk) });
       }
 
       if (url.pathname === "/rotate") {

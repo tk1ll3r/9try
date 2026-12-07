@@ -57,7 +57,17 @@ export interface SecurityEvent {
 export interface ChainState {
   head_event_id: number;
   head_hash: string;
+  leaf_index?: number | null;
   updated_at: string;
+}
+
+export interface SignedTreeHead {
+  tree_size: number;
+  root_hash: string;
+  timestamp_ms: number;
+  kid: string;
+  alg: string;
+  created_at?: string;
 }
 
 export interface Requirement {
@@ -322,7 +332,9 @@ export interface CryptoConsoleApi extends RequestPort {
   closeDetections(ids: number[], resolution: string): Promise<{ closed: number; ids: number[] }>;
   setRule(id: string, enabled: boolean): Promise<{ rule_id: string; enabled: boolean }>;
   auditPending(): Promise<AuditPending>;
-  sealAudit(): Promise<{ sealed: number; batches: { id: string; from_event_id: number; to_event_id: number; count: number; root_hash: string; kid: string }[] }>;
+  sealAudit(): Promise<{ sealed: number; batches: { id: string; from_event_id: number; to_event_id: number; count: number; root_hash: string; kid: string }[]; sth?: SignedTreeHead | null }>;
+  signTreeHead?(): Promise<{ signed: boolean; unchanged?: boolean; sth: SignedTreeHead | null }>;
+  exportAudit?(from?: number, limit?: number): Promise<Record<string, unknown>>;
   verifyBatch(id: string): Promise<BatchCheck>;
   auditKeys(): Promise<{ keys: AuditKey[] }>;
   rotateAuditKey(alg: string): Promise<{ ok: boolean; kid: string; alg: string }>;
@@ -762,7 +774,8 @@ export interface Traceability {
 export interface Audit {
   generated_at: string;
   chain: ChainState | null;
-  counts: { events: number; batches: number; keys: number };
+  sth?: SignedTreeHead | null;
+  counts: { events: number; batches: number; sths?: number; keys: number };
   pending?: { sealed_until: number; events: number; oldest_at: string | null };
   events: SecurityEvent[];
   batches: AuditBatch[];
@@ -777,11 +790,14 @@ export interface Evidence {
 
 export interface ChainVerification {
   ok: boolean;
+  problem?: "link" | "leaf_gap" | "head_mismatch" | null;
   checked: number;
   first_bad_event_id: number | null;
   computed_head: string;
   stored_head: string | null;
   head_event_id: number | null;
+  tree_size?: number;
+  redacted_metadata?: number;
   verified_at: string;
 }
 
