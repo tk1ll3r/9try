@@ -1,0 +1,98 @@
+static_resources:
+  # Zone B Envoy sidecar:
+  #   - Obtains server X.509-SVID (`spiffe://zone-b.topic09.local/ns/research/sa/service-b`) via SDS from spire-agent-b.
+  #   - Validates Zone A peers (`spiffe://zone-a.topic09.local/...`) using the federated trust bundle from spire-agent-b.
+  #   - Forwards verified peer identity in XFCC (`URI=...;Hash=...`) to local service-b fixture.
+  listeners:
+    - name: zone_b_mtls_inbound
+      address:
+        socket_address:
+          address: 0.0.0.0
+          port_value: 8443
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              require_client_certificate: true
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                tls_certificate_sds_secret_configs:
+                  - name: "spiffe://zone-b.topic09.local/ns/research/sa/service-b"
+                    sds_config:
+                      resource_api_version: V3
+                      api_config_source:
+                        api_type: GRPC
+                        transport_api_version: V3
+                        grpc_services:
+                          - envoy_grpc: { cluster_name: spire_agent_b }
+                combined_validation_context:
+                  default_validation_context:
+                    match_typed_subject_alt_names:
+                      - san_type: URI
+                        matcher:
+                          exact: "spiffe://zone-a.topic09.local/ns/research/sa/envoy-gateway"
+                  validation_context_sds_secret_config:
+                    name: "spiffe://zone-a.topic09.local"
+                    sds_config:
+                      resource_api_version: V3
+                      api_config_source:
+                        api_type: GRPC
+                        transport_api_version: V3
+                        grpc_services:
+                          - envoy_grpc: { cluster_name: spire_agent_b }
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: zone_b_sidecar
+                codec_type: AUTO
+                forward_client_cert_details: SANITIZE_SET
+                set_current_client_cert_details:
+                  uri: true
+                  subject: true
+                route_config:
+                  name: zone_b_local
+                  virtual_hosts:
+                    - name: service_b_local
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: service_b_app, timeout: 5s }
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+    - name: spire_agent_b
+      type: STATIC
+      connect_timeout: 1s
+      http2_protocol_options: {}
+      load_assignment:
+        cluster_name: spire_agent_b
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    pipe:
+                      path: /run/spire/agent-b/public/api.sock
+    - name: service_b_app
+      type: STRICT_DNS
+      connect_timeout: 1s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: service_b_app
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: service-b, port_value: 8084 }
+
+admin:
+  access_log_path: /dev/null
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: 9902

@@ -25,9 +25,11 @@ export function loopback(value, name) {
 export const endpoints = {
   keycloak: loopback(process.env.TOPIC09_KEYCLOAK_URL ?? "http://127.0.0.1:8081", "TOPIC09_KEYCLOAK_URL").origin,
   gateway: loopback(process.env.TOPIC09_GATEWAY_URL ?? "http://127.0.0.1:10000", "TOPIC09_GATEWAY_URL").origin,
+  gatewayTls: loopback(process.env.TOPIC09_GATEWAY_TLS_URL ?? "https://127.0.0.1:10443", "TOPIC09_GATEWAY_TLS_URL").origin,
   opa: loopback(process.env.TOPIC09_OPA_URL ?? "http://127.0.0.1:8181", "TOPIC09_OPA_URL").origin,
   vault: loopback(process.env.TOPIC09_VAULT_URL ?? "http://127.0.0.1:8200", "TOPIC09_VAULT_URL").origin,
   opensearch: loopback(process.env.TOPIC09_OPENSEARCH_URL ?? "http://127.0.0.1:9200", "TOPIC09_OPENSEARCH_URL").origin,
+  forwarder: loopback(process.env.TOPIC09_FORWARDER_URL ?? "http://127.0.0.1:9100", "TOPIC09_FORWARDER_URL").origin,
   service: loopback(process.env.TOPIC09_DIRECT_URL ?? "https://127.0.0.1:18443", "TOPIC09_DIRECT_URL").origin,
   supabase: loopback(process.env.SUPABASE_URL ?? "http://127.0.0.1:54321", "SUPABASE_URL").origin,
 };
@@ -219,9 +221,13 @@ export async function record(run, { store = true } = {}) {
 }
 
 // ---- the lab's identity provider ----------------------------------------------------------------
+// NOTE: `labToken` uses Resource Owner Password Credentials (`topic09-lab`) STRICTLY as a baseline
+// comparison profile for unattended latency sweeps. Interactive and sender-constrained flows use
+// `labTokenPkce`, `labTokenDpop` (RFC 9449), and `labTokenM2m` (`private_key_jwt`).
 
 export const PERSONAS = { alice: "topic09-alice-local", bob: "topic09-bob-local", "lab-admin": "topic09-admin-local", mallory: "topic09-mallory-local" };
 
+/** BASELINE ONLY (password grant): kept solely as a control benchmark against PKCE / DPoP / M2M. */
 export async function labToken(username = "alice") {
   const response = await fetch(`${endpoints.keycloak}/realms/topic09/protocol/openid-connect/token`, {
     method: "POST",
@@ -231,6 +237,50 @@ export async function labToken(username = "alice") {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || typeof body.access_token !== "string") throw new Error(`The lab identity provider refused ${username} (${response.status}).`);
+  return body.access_token;
+}
+
+/** Interactive Authorization Code + PKCE S256 token via headless Chromium (surfaces all errors). */
+export function labTokenPkce(username = "alice", { dpop = false } = {}) {
+  const args = [resolve(labDir, "scripts/request-sample-pkce.mjs"), `--user=${username}`, "--token-only"];
+  if (dpop) args.push("--dpop");
+  const out = execFileSync(process.execPath, args, { encoding: "utf8", timeout: 90_000 });
+  return JSON.parse(out.slice(out.indexOf("{")));
+}
+
+/** DPoP-bound token (RFC 9449): runs PKCE S256 on `topic09-dpop` with a fresh ES256 proof key. */
+export function labTokenDpop(username = "alice") {
+  return labTokenPkce(username, { dpop: true });
+}
+
+/** M2M client_credentials token using RFC 7523 `private_key_jwt` (ES256 client assertion). */
+export async function labTokenM2m({ clientId = "topic09-m2m", privateKey, kid = "m2m-es256-1" }) {
+  if (!privateKey) throw new Error("labTokenM2m requires an ES256 privateKey for private_key_jwt assertion.");
+  const tokenEndpoint = `${endpoints.keycloak}/realms/topic09/protocol/openid-connect/token`;
+  const assertion = await new SignJWT({ jti: `${Date.now()}-${Math.random().toString(36).slice(2)}` })
+    .setProtectedHeader({ alg: "ES256", typ: "JWT", kid })
+    .setIssuer(clientId)
+    .setSubject(clientId)
+    .setAudience(tokenEndpoint)
+    .setIssuedAt()
+    .setExpirationTime("2m")
+    .sign(privateKey);
+  const response = await fetch(tokenEndpoint, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: clientId,
+      client_assertion_type: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+      client_assertion: assertion,
+      scope: "topic09-api-audience",
+    }),
+    signal: AbortSignal.timeout(5000),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || typeof body.access_token !== "string") {
+    throw new Error(`M2M private_key_jwt failed (${response.status}): ${body.error_description ?? body.error ?? "unknown"}`);
+  }
   return body.access_token;
 }
 

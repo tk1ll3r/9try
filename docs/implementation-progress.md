@@ -2,6 +2,25 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-07 16:27 +07: P4 — Topic 09 Lab upgraded as Org 2 (signed forwarder, OPA ES256 bundles + formal model, TLS 1.3 + DPoP/XFCC, SOAR §D, BOLA/BFLA + Vault Transit, two-zone SPIRE)
+
+**Local lab only (`labs/topic09/`).** Only `forwarder` (Compose profile `forwarder`) is permitted egress to a non-loopback production URL; all other containers remain on internal/loopback networks.
+
+- **Signed Log Forwarder (`labs/topic09/forwarder/`):**
+  - `signer.mjs`, `state.mjs`, `server.mjs`, `Dockerfile`: receives NDJSON/JSON from Vector (`POST /ingest`), generates **one independent Ed25519 keypair per source** (`0600` PEM in `.lab-data/soc/<keyid>/`), signs RFC 9421 + RFC 9530 batches (`tag="soc-ingest-v1"`), verifies returned `soc-receipt+jwt` against `/.well-known/soc-keys.json`, persists `seq`/`prev_batch_digest`/receipts/spool on disk, retries 5xx/429 with exponential backoff, auto-resyncs on `409 seq_mismatch`, scrubs secrets/forbidden labels, and samples benign `allow` events (default `0.2`, 2-minute interval) while retaining 100% of `deny` and KMS/SOAR events.
+- **OPA Signed Bundles, Coverage & Formal Model Checker (`labs/topic09/opa/`):**
+  - `policy/authz.rego` + `policy/authz_test.rego` + `v2-misconfig/authz.rego` (intentional misconfigured bundle for S6 escalation drill with rollback via `build-bundle.sh --activate v1|v2`), `config.yaml` (decision logs with `request_id` & `metrics` pushed to Vector), `build-bundle.sh` (`opa build --signing-key --signing-alg ES256`, `opa run --verification-key`).
+  - `model/reference.mjs`: exhaustive Cartesian product checker across **3,456 states** (`users × role_sets × zones × resources × actions`) verifying **100.00% equivalence (3,456/3,456)** against `openpolicyagent/opa:1.21.3` and 0 violations across all 4 formal invariants (default-deny, reader never writes, zone isolation, admin path), plus **100% Rego coverage** (`opa test --coverage`).
+- **Envoy TLS 1.3, Keycloak ES256/DPoP/M2M, Authz Bridge & Spec §D SOAR (`envoy/`, `keycloak/`, `authz/`):**
+  - `scripts/init-certs.sh` + `envoy/envoy.yaml`: TLS 1.3-only ingress listener (`10443`, `SANITIZE_SET` XFCC forwarding) alongside HTTP baseline (`10000`).
+  - `keycloak/topic09-realm.json`: ES256 default realm signature, `topic09-dpop` (PKCE S256 + `dpop.bound.access.tokens=true`), `topic09-m2m` (`private_key_jwt`), audit event logging enabled; `experiments/lib.mjs` adds `labTokenPkce`/`labTokenDpop`/`labTokenM2m` (labeling `labToken` as password-grant baseline only) and `experiments/pkce.mjs` surfaces all errors.
+  - `authz/dpop.mjs`, `authz/soar.mjs`, `authz/server.mjs`: verifies ES256/RS256 JWTs, RFC 9449 DPoP (`htu`, `ath`, `jti` replay, `cnf.jkt`), RFC 8705 cert-bound tokens (`cnf.x5t#S256` vs Envoy XFCC hash), and Spec §D `soc-action+jwt` SOAR commands (pinned key thumbprint, `typ`, `alg`, `aud`, `exp`/`nbf` ≤ 1h, monotonic `seq`, `jti` replay, action allow-list) enforced **before** OPA.
+- **Independent Backend Authz (BOLA/BFLA/ABAC) + Vault Transit In-Path (`fixtures/`):**
+  - `fixtures/backendAuthz.mjs` + `fixtures/server.mjs`: independently blocks BOLA, BFLA, and ABAC cross-zone requests (catching S6 misconfigured OPA v2 bundles), parses XFCC peer SPIFFE URIs in sidecar mode, and executes Vault Transit encrypt/decrypt in-path on `service-b` (`kms_calls = 2`) with Vault file audit logs (`/vault/logs/audit.log`) ingested by Vector.
+- **Two-Zone SPIRE Federation & Telemetry (`compose.zones.yaml`, `spire/zones/`, `vector/vector.yaml`):**
+  - `zone-a.topic09.local` ↔ `zone-b.topic09.local` federated via `https_spiffe`, Zone A Envoy gateway + Zone B Envoy sidecar (SDS server SVID + federated bundle validation + XFCC forwarding to `service-b`), bootstrap script `scripts/start-zones-profile.mjs`, and unified Vector routing for `/events`, `/opa-decisions`, `/idp-events`, `/spire-events`, and Vault audit logs (noting in `labs/topic09/README.md` that IdP & KMS events lack HTTP `request_id` and correlate by `principal_hash`/session + timestamp).
+- **Checks:** `node labs/topic09/scripts/smoke.mjs` **7/7 PASS** (PKI 5 certs, signed ES256 OPA bundles v1 & v2 + rollback, 3,456/3,456 formal model match + 100% OPA coverage, 3 Compose overlays valid, Vector 0.60.0 VRL validation valid, 3 Envoy 1.40.0 configs valid, 4 P4 Vitest files); `npm run typecheck` clean; `npm test` **81 files, 580/580**.
+
 ## 2026-12-07 16:10 +07: P3 — signed external log ingestion (Spec §B, RFC 9421 + RFC 9530, 0137)
 
 **Not released when written.** Ingest endpoint (`POST /crypto/api/ingest/v1/events`) defaults to off until `CRYPTO_INGEST=on` is set (instant rollback by setting `CRYPTO_INGEST=off`). Uses service principal `svc:ingest` through `public.gw(text)` (zero `service_role` keys).

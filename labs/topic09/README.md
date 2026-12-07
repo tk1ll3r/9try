@@ -4,14 +4,17 @@ This lab is a local research fixture for the Cloud Gateway, SIEM, and cryptograp
 
 ## What is in the stack
 
-- Keycloak imports a disposable `topic09` realm with four synthetic personas and short-lived RS256 access tokens.
-- Envoy routes two mock services and calls a fail-closed external authorization bridge.
-- The bridge verifies issuer, audience, authorized party, lifetime, signature, and key id against Keycloak JWKS, then asks OPA for a decision. It records no access token, user email, request body, or raw object identifier.
-- OPA combines role checks with owner, zone, and relationship data for the resource decision.
-- Envoy presents an X.509 client certificate with a lab SPIFFE URI to both HTTPS fixtures. Each fixture validates the client chain and exact SPIFFE URI before returning data.
-- Vector accepts loopback lab events and indexes them in OpenSearch. The browser console reads four fixed lab indexes through DPoP-protected CryptoTrust Worker endpoints.
-- A CPU-only CTGAN service trains on a deterministic, parameterized event simulator, generates attack-conditioned rows, checks scenario invariants, writes a local CSV/manifest, sends events through Vector, and runs the ten observable-field hunts. Its API is intended for the internal lab network; the browser reaches it only through the DPoP-protected Worker.
-- Vault runs in development mode and exposes a disposable Transit key for the key-management exercise.
+- Keycloak imports a disposable `topic09` realm with ES256 default signatures, PKCE (`topic09-pkce`), DPoP (`topic09-dpop`), M2M `private_key_jwt` (`topic09-m2m`), and a password-grant baseline (`topic09-lab`, comparison only).
+- Envoy exposes a TLS 1.3-only ingress listener (`10443`) forwarding XFCC client certificate hashes/URIs alongside a loopback HTTP baseline (`10000`), and calls the fail-closed `authz` bridge.
+- The `authz` bridge verifies ES256/RS256 JWTs, RFC 9449 DPoP (`htu`, `ath`, `jti` replay, `cnf.jkt`), RFC 8705 cert-bound tokens (`cnf.x5t#S256` vs XFCC hash), and Spec §D signed SOAR actions (`soc-action+jwt`) **before** consulting OPA.
+- OPA runs signed ES256 bundles (`opa/build-bundle.sh`), achieves 100% policy test coverage (`opa test --coverage`), is exhaustively verified across all 3,456 states by `opa/model/reference.mjs`, ships an intentional misconfigured `v2-misconfig` bundle for S6 escalation/rollback drills, and emits decision logs to Vector.
+- Downstream fixtures (`service-a`, `service-b`) enforce independent BOLA/BFLA/ABAC authorization (`backendAuthz.mjs`) so misconfigured gateway bundles are still caught; `service-b` calls Vault Transit in-path (`kms_calls`), and Vault file audit logs stream into Vector.
+- Optional two-zone SPIRE federation (`compose.zones.yaml` + `scripts/start-zones-profile.mjs`) federates `zone-a.topic09.local` ↔ `zone-b.topic09.local` over `https_spiffe`, with Zone B Envoy sidecar validating Zone A peers via SDS federated bundles and forwarding peer SPIFFE URIs via XFCC.
+- Optional signed log forwarder (`forwarder/`, profile `forwarder`) is the **only** container permitted egress to a non-loopback production SOC URL: one Ed25519 key per source, RFC 9421 + RFC 9530 signed batches (`tag="soc-ingest-v1"`), allow-sampling with 100% deny retention, receipt verification, persistent `seq`/digest state in `.lab-data/soc/`, and retry backoff.
+
+> **Correlation limitation (IdP & KMS events):** Identity provider (Keycloak) and KMS (Vault Transit audit) logs do not receive the HTTP gateway's `request_id`. In the SIEM / SOC timeline, these events are correlated with gateway and workload traces via `principal_hash` (or session id) plus timestamp window.
+
+Run all P4 offline/container checks with `node labs/topic09/scripts/smoke.mjs`.
 
 The Vector intake uses a disposable bearer token over the internal Docker HTTP network. It does not demonstrate authenticated TLS/mTLS or cryptographic event origin; those controls are a graduate extension in the research plan.
 

@@ -1,0 +1,15 @@
+services:
+  vector_decisions:
+    url: http://vector:9000
+    credentials:
+      bearer:
+        token: topic09-local-ingest-token
+
+decision_logs:
+  console: true
+  service: vector_decisions
+  resource: /opa-decisions
+  reporting:
+    min_delay_seconds: 2
+    max_delay_seconds: 5
+    upload_size_limit_bytes: 32768

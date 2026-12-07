@@ -1,11 +1,12 @@
 data_dir: /var/lib/vector
 
 sources:
-  research_ingest:
+  lab_http_ingest:
     type: http_server
     address: 0.0.0.0:9000
-    path: /events
-    strict_path: true
+    path: /
+    strict_path: false
+    path_key: path
     method: POST
     response_code: 202
     auth:
@@ -16,12 +17,87 @@ sources:
     framing:
       method: bytes
 
+  vault_audit:
+    type: file
+    include: ["/vault-logs/audit.log"]
+    read_from: beginning
+
 transforms:
+  route_http:
+    type: route
+    inputs: [lab_http_ingest]
+    route:
+      opa: '.path == "/opa-decisions"'
+      idp: '.path == "/idp-events"'
+      spire: '.path == "/spire-events"'
+      events: '.path == "/events"'
+
   add_ingest_time:
     type: remap
-    inputs: [research_ingest]
+    inputs: [route_http.events]
     source: |
       .document_id = .event_id
+      .ingested_at = now()
+      del(.path)
+      del(.source_type)
+
+  normalize_opa:
+    type: remap
+    inputs: [route_http.opa]
+    source: |
+      .document_id = .decision_id
+      .event_id = .decision_id
+      .event_time = .timestamp
+      .source = "opa"
+      .event_type = "opa_decision"
+      .request_id = .req_id
+      .policy_id = "topic09-rbac-abac-rebac"
+      if is_object(.result) {
+        .decision = if .result.allow == true { "allow" } else { "deny" }
+        .decision_reason = string(.result.reason) ?? "opa_eval"
+        .policy_version = string(.result.policy_version) ?? "v1"
+      } else {
+        .decision = if .result == true { "allow" } else { "deny" }
+        .decision_reason = "opa_eval"
+      }
+      if exists(.metrics.timer_rego_query_eval_ns) {
+        .policy_eval_us = round(to_float!(.metrics.timer_rego_query_eval_ns) / 1000.0, 2)
+      }
+      .ingested_at = now()
+      del(.path)
+      del(.source_type)
+      del(.input)
+
+  normalize_vault_audit:
+    type: remap
+    inputs: [vault_audit]
+    source: |
+      parsed, err = parse_json(.message)
+      if err == null && is_object(parsed) {
+        .event_id = uuid_v4()
+        .document_id = .event_id
+        .event_time = string(parsed.time) ?? format_timestamp!(now(), "%+")
+        .source = "vault"
+        .event_type = "vault_audit"
+        .route_template = string(parsed.request.path) ?? "vault"
+        .method = string(parsed.request.operation) ?? "op"
+        .decision = if parsed.error != null && parsed.error != "" { "deny" } else { "allow" }
+        .decision_reason = string(parsed.type) ?? "audit"
+        .kms_calls = 1
+        .ingested_at = now()
+      }
+      del(.message)
+      del(.file)
+      del(.host)
+      del(.source_type)
+
+  normalize_idp_spire:
+    type: remap
+    inputs: [route_http.idp, route_http.spire]
+    source: |
+      .document_id = string(.event_id) ?? uuid_v4()
+      .event_id = .document_id
+      .event_time = string(.event_time) ?? format_timestamp!(now(), "%+")
       .ingested_at = now()
       del(.path)
       del(.source_type)
@@ -29,7 +105,7 @@ transforms:
 sinks:
   opensearch_events:
     type: elasticsearch
-    inputs: [add_ingest_time]
+    inputs: [add_ingest_time, normalize_opa, normalize_vault_audit, normalize_idp_spire]
     endpoints: [http://opensearch:9200]
     opensearch_service_type: managed
     api_version: v8
@@ -38,4 +114,23 @@ sinks:
     bulk:
       index: crypto-lab-events-v1
     request_retry_partial: true
-    healthcheck: true
+    healthcheck:
+      enabled: true
+
+  soc_forwarder:
+    type: http
+    inputs: [add_ingest_time, normalize_opa, normalize_vault_audit, normalize_idp_spire]
+    uri: http://forwarder:9100/ingest
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: bearer
+      token: topic09-local-forwarder-token
+    batch:
+      max_events: 100
+      timeout_secs: 5
+    healthcheck:
+      enabled: false

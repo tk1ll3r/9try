@@ -1,0 +1,106 @@
+# Two-Zone SPIRE Federation overlay (zone-a.topic09.local <-> zone-b.topic09.local via https_spiffe).
+# Usage:
+#   node labs/topic09/scripts/start-zones-profile.mjs
+#   (runs docker compose -f compose.yaml -f compose.zones.yaml --profile zones ...)
+
+services:
+  authz:
+    environment:
+      RUN_PROFILE: P3-two-zone-spire-federation
+
+  service-b:
+    environment:
+      RUN_PROFILE: P3-two-zone-spire-federation
+      PORT: "8084"
+      SIDECAR_XFCC_MODE: "true"
+      ALLOWED_PEER_SPIFFE_IDS: spiffe://zone-a.topic09.local/ns/research/sa/envoy-gateway
+
+  spire-server-a:
+    image: ghcr.io/spiffe/spire-server:1.15.5
+    command: ["-config", "/etc/spire/server/server.conf"]
+    profiles: [zones]
+    restart: unless-stopped
+    volumes:
+      - ./spire/zones/server-a.conf:/etc/spire/server/server.conf:ro
+      - spire-zone-a-data:/var/lib/spire/server
+      - spire-zone-a-sock:/run/spire/server/private
+    networks: [control]
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-server", "healthcheck", "-socketPath", "/run/spire/server/private/api.sock"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  spire-server-b:
+    image: ghcr.io/spiffe/spire-server:1.15.5
+    command: ["-config", "/etc/spire/server/server.conf"]
+    profiles: [zones]
+    restart: unless-stopped
+    volumes:
+      - ./spire/zones/server-b.conf:/etc/spire/server/server.conf:ro
+      - spire-zone-b-data:/var/lib/spire/server
+      - spire-zone-b-sock:/run/spire/server/private
+    networks: [control]
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-server", "healthcheck", "-socketPath", "/run/spire/server/private/api.sock"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  spire-agent-a:
+    image: ghcr.io/spiffe/spire-agent:1.15.5
+    command: ["-config", "/etc/spire/agent/agent.conf", "-joinToken", "${TOPIC09_SPIRE_A_JOIN_TOKEN:-placeholder}"]
+    profiles: [zones]
+    pid: host
+    cap_add: [SYS_PTRACE]
+    restart: unless-stopped
+    depends_on:
+      spire-server-a:
+        condition: service_healthy
+    volumes:
+      - ./spire/zones/agent-a.conf:/etc/spire/agent/agent.conf:ro
+      - ./.lab-data/spire/zones/agent-a-data:/var/lib/spire/agent
+      - ./.lab-data/spire/zones/agent-a-public:/run/spire/agent/public
+    networks: [control]
+
+  spire-agent-b:
+    image: ghcr.io/spiffe/spire-agent:1.15.5
+    command: ["-config", "/etc/spire/agent/agent.conf", "-joinToken", "${TOPIC09_SPIRE_B_JOIN_TOKEN:-placeholder}"]
+    profiles: [zones]
+    pid: host
+    cap_add: [SYS_PTRACE]
+    restart: unless-stopped
+    depends_on:
+      spire-server-b:
+        condition: service_healthy
+    volumes:
+      - ./spire/zones/agent-b.conf:/etc/spire/agent/agent.conf:ro
+      - ./.lab-data/spire/zones/agent-b-data:/var/lib/spire/agent
+      - ./.lab-data/spire/zones/agent-b-public:/run/spire/agent/public
+    networks: [control]
+
+  envoy:
+    command: ["-c", "/etc/envoy/envoy.yaml", "--service-cluster", "zone-a-gateway", "--service-node", "zone-a-envoy"]
+    volumes:
+      - ./spire/zones/envoy-zone-a-gateway.yaml:/etc/envoy/envoy.yaml:ro
+      - ./.lab-data/certs:/certs:ro
+      - ./.lab-data/spire/zones/agent-a-public:/run/spire/agent-a/public:ro
+
+  envoy-zone-b:
+    image: envoyproxy/envoy:v1.40.0
+    user: "${TOPIC09_UID:-1000}:${TOPIC09_GID:-1000}"
+    profiles: [zones]
+    command: ["-c", "/etc/envoy/envoy.yaml", "--service-cluster", "zone-b-sidecar", "--service-node", "zone-b-envoy"]
+    volumes:
+      - ./spire/zones/envoy-zone-b-sidecar.yaml:/etc/envoy/envoy.yaml:ro
+      - ./.lab-data/spire/zones/agent-b-public:/run/spire/agent-b/public:ro
+    depends_on:
+      - spire-agent-b
+      - service-b
+    networks: [workloads, control]
+
+volumes:
+  spire-zone-a-data:
+  spire-zone-a-sock:
+  spire-zone-b-data:
+  spire-zone-b-sock:

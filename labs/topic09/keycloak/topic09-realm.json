@@ -7,6 +7,11 @@
   "resetPasswordAllowed": false,
   "editUsernameAllowed": false,
   "accessTokenLifespan": 300,
+  "defaultSignatureAlgorithm": "ES256",
+  "eventsEnabled": true,
+  "eventsListeners": ["jboss-logging"],
+  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "CODE_TO_TOKEN", "CODE_TO_TOKEN_ERROR", "CLIENT_LOGIN", "CLIENT_LOGIN_ERROR", "TOKEN_EXCHANGE", "LOGOUT"],
+  "adminEventsEnabled": true,
   "roles": {
     "realm": [
       { "name": "reader", "description": "Read resources owned by this principal" },
@@ -91,7 +96,7 @@
   "clients": [
     {
       "clientId": "topic09-lab",
-      "name": "Topic 09 disposable lab client",
+      "name": "Topic 09 baseline password-grant client (comparison only)",
       "enabled": true,
       "publicClient": true,
       "directAccessGrantsEnabled": true,
@@ -101,11 +106,12 @@
       "fullScopeAllowed": true,
       "redirectUris": ["http://localhost:5173/*", "http://127.0.0.1:5173/*"],
       "webOrigins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+      "attributes": { "access.token.signed.response.alg": "ES256" },
       "defaultClientScopes": ["topic09-api-audience"]
     },
     {
       "clientId": "topic09-pkce",
-      "name": "Topic 09 Authorization Code with PKCE client",
+      "name": "Topic 09 Authorization Code with PKCE S256 client",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
@@ -116,7 +122,49 @@
       "fullScopeAllowed": true,
       "redirectUris": ["http://127.0.0.1:8765/callback"],
       "webOrigins": ["http://127.0.0.1:8765"],
-      "attributes": { "pkce.code.challenge.method": "S256" },
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "access.token.signed.response.alg": "ES256"
+      },
+      "defaultClientScopes": ["topic09-api-audience"]
+    },
+    {
+      "clientId": "topic09-dpop",
+      "name": "Topic 09 DPoP-bound PKCE client (RFC 9449)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": ["http://127.0.0.1:8765/callback"],
+      "webOrigins": ["http://127.0.0.1:8765"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "dpop.bound.access.tokens": "true",
+        "access.token.signed.response.alg": "ES256"
+      },
+      "defaultClientScopes": ["topic09-api-audience"]
+    },
+    {
+      "clientId": "topic09-m2m",
+      "name": "Topic 09 M2M service client (private_key_jwt)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "clientAuthenticatorType": "client-jwt",
+      "fullScopeAllowed": true,
+      "attributes": {
+        "token.endpoint.auth.signing.alg": "ES256",
+        "access.token.signed.response.alg": "ES256",
+        "use.jwks.url": "false"
+      },
       "defaultClientScopes": ["topic09-api-audience"]
     }
   ],
@@ -168,6 +216,13 @@
       "attributes": { "zone": ["zone-a"] },
       "credentials": [{ "type": "password", "value": "topic09-mallory-local", "temporary": false }],
       "realmRoles": ["reader"]
+    },
+    {
+      "username": "service-account-topic09-m2m",
+      "enabled": true,
+      "serviceAccountClientId": "topic09-m2m",
+      "attributes": { "zone": ["zone-b"] },
+      "realmRoles": ["operator"]
     }
   ]
 }

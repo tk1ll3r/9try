@@ -29,6 +29,7 @@ services:
     command: ["--config", "/etc/vector/vector.yaml", "--require-healthy=true"]
     volumes:
       - ./vector/vector.yaml:/etc/vector/vector.yaml:ro
+      - vault-logs:/vault-logs:ro
     ports:
       - 127.0.0.1:9000:9000
     depends_on:
@@ -36,10 +37,33 @@ services:
         condition: service_healthy
     networks: [siem]
 
+  # Signed log forwarder (Org 2 -> CryptoTrust SOC, Spec §B).
+  # The ONLY container in this lab permitted egress to a non-loopback production URL.
+  forwarder:
+    build:
+      context: ./forwarder
+    user: "${TOPIC09_UID:-1000}:${TOPIC09_GID:-1000}"
+    profiles: [forwarder]
+    environment:
+      PORT: "9100"
+      SOC_STATE_DIR: /lab-data/soc
+      SOC_INGEST_URL: "${TOPIC09_SOC_INGEST_URL:-}"
+      SOC_KEYS_URL: "${TOPIC09_SOC_KEYS_URL:-}"
+      SOC_KEYID_PREFIX: "${TOPIC09_SOC_KEYID_PREFIX:-lab}"
+      FORWARDER_TOKEN: topic09-local-forwarder-token
+      ALLOW_SAMPLE_RATE: "${TOPIC09_ALLOW_SAMPLE_RATE:-0.2}"
+      FLUSH_INTERVAL_SECONDS: "${TOPIC09_FLUSH_INTERVAL_SECONDS:-120}"
+    volumes:
+      - ./.lab-data/soc:/lab-data/soc
+    ports:
+      - 127.0.0.1:9100:9100
+    networks: [siem, egress]
+
   gan:
     build:
       context: ./gan
     user: "${TOPIC09_UID:-1000}:${TOPIC09_GID:-1000}"
+    profiles: [gan]
     environment:
       PORT: "8090"
       GAN_API_TOKEN: topic09-local-gan-token
@@ -84,12 +108,20 @@ services:
 
   opa:
     image: openpolicyagent/opa:1.21.3
-    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policy/topic09.rego", "/policy/data.json"]
+    command:
+      - "run"
+      - "--server"
+      - "--addr=0.0.0.0:8181"
+      - "--config-file=/etc/opa/config.yaml"
+      - "--bundle=/bundles/bundle.tar.gz"
+      - "--verification-key=/bundles/signing/bundle-verify-pub.pem"
+      - "--signing-alg=ES256"
     volumes:
-      - ./opa:/policy:ro
+      - ./opa/config.yaml:/etc/opa/config.yaml:ro
+      - ./.lab-data/opa:/bundles:ro
     ports:
       - 127.0.0.1:8181:8181
-    networks: [control]
+    networks: [control, siem]
 
   authz:
     build:
@@ -99,13 +131,17 @@ services:
       KEYCLOAK_ISSUER: http://localhost:8081/realms/topic09
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/topic09/protocol/openid-connect/certs
       TOKEN_AUDIENCE: topic09-api
-      TOKEN_CLIENT_IDS: topic09-lab,topic09-pkce
-      OPA_URL: http://opa:8181/v1/data/topic09/authz/allow
+      TOKEN_CLIENT_IDS: topic09-lab,topic09-pkce,topic09-dpop,topic09-m2m
+      TOKEN_ALLOWED_ALGS: ES256,RS256
+      OPA_URL: http://opa:8181/v1/data/topic09/authz/decision
       VECTOR_URL: http://vector:9000/events
       VECTOR_TOKEN: topic09-local-ingest-token
       RUN_PROFILE: P1-local-integration
+      SOAR_BRIDGE_KEYID: "${TOPIC09_SOAR_BRIDGE_KEYID:-lab-authz-1}"
+      SOAR_ACTION_KEY_THUMBPRINT: "${TOPIC09_SOAR_ACTION_KEY_THUMBPRINT:-}"
+      SOAR_ACTION_PUBLIC_JWK: "${TOPIC09_SOAR_ACTION_PUBLIC_JWK:-}"
     volumes:
-      - ./opa/data.json:/app/data.json:ro
+      - ./opa/policy/data.json:/app/data.json:ro
     depends_on:
       - keycloak
       - opa
@@ -119,11 +155,13 @@ services:
       SERVICE_NAME: service-a
       PORT: "8443"
       CERT_DIR: /certs
+      DATA_FILE: /app/data.json
       VECTOR_URL: http://vector:9000/events
       VECTOR_TOKEN: topic09-local-ingest-token
       RUN_PROFILE: P1-local-integration
     volumes:
       - ./.lab-data/certs:/certs:ro
+      - ./opa/policy/data.json:/app/data.json:ro
     ports:
       - 127.0.0.1:18443:8443
     depends_on: [vector]
@@ -136,13 +174,19 @@ services:
       SERVICE_NAME: service-b
       PORT: "8443"
       CERT_DIR: /certs
+      DATA_FILE: /app/data.json
       VECTOR_URL: http://vector:9000/events
       VECTOR_TOKEN: topic09-local-ingest-token
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: topic09-local-root
+      VAULT_TRANSIT_KEY: topic09-demo
+      VAULT_REQUIRED: "false"
       RUN_PROFILE: P1-local-integration
     volumes:
       - ./.lab-data/certs:/certs:ro
-    depends_on: [vector]
-    networks: [workloads, siem]
+      - ./opa/policy/data.json:/app/data.json:ro
+    depends_on: [vector, vault]
+    networks: [workloads, siem, control]
 
   envoy:
     image: envoyproxy/envoy:v1.40.0
@@ -152,6 +196,7 @@ services:
       - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./.lab-data/certs:/certs:ro
     ports:
+      - 127.0.0.1:10443:10443
       - 127.0.0.1:10000:10000
     depends_on:
       - authz
@@ -163,6 +208,8 @@ services:
     image: hashicorp/vault:1.21.4
     cap_add: [IPC_LOCK]
     command: ["server", "-dev", "-dev-root-token-id=topic09-local-root", "-dev-listen-address=0.0.0.0:8200"]
+    volumes:
+      - vault-logs:/vault/logs
     ports:
       - 127.0.0.1:8200:8200
     networks: [control]
@@ -176,13 +223,17 @@ services:
         vault secrets enable -path=transit transit 2>/dev/null || true;
         vault write -f transit/keys/topic09-demo type=aes256-gcm96;
         vault write transit/keys/topic09-demo/config min_decryption_version=1;
-        echo 'Local Transit key is ready.'
+        vault audit enable file file_path=/vault/logs/audit.log 2>/dev/null || true;
+        echo 'Local Transit key and file audit device are ready.'
     environment:
       VAULT_ADDR: http://vault:8200
       VAULT_TOKEN: topic09-local-root
     depends_on: [vault]
     profiles: [bootstrap]
     networks: [control]
+
+volumes:
+  vault-logs:
 
 networks:
   control:
@@ -191,3 +242,5 @@ networks:
     internal: true
   siem:
     internal: true
+  egress:
+    driver: bridge

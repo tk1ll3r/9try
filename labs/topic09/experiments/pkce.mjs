@@ -11,9 +11,14 @@ const script = name => resolve(labDir, "scripts", name);
 function runScript(name, args = []) {
   try {
     const output = execFileSync(process.execPath, [script(name), ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 90000 });
-    return { ok: true, result: JSON.parse(output.slice(output.indexOf("{"))) };
+    const start = output.indexOf("{");
+    if (start < 0) throw new Error(`Script ${name} produced non-JSON output: ${output.slice(0, 300)}`);
+    return { ok: true, result: JSON.parse(output.slice(start)) };
   } catch (error) {
-    return { ok: false, error: String(error.stderr ?? error.message).split("\n").filter(Boolean).slice(-1)[0] ?? "failed" };
+    // Surface full diagnostic error (never swallow failures silently).
+    const detail = [error.stderr, error.stdout, error.message].filter(Boolean).join("\n").trim();
+    process.stderr.write(`[pkce] ${name} ${args.join(" ")} failed:\n${detail}\n`);
+    return { ok: false, error: detail.split("\n").filter(Boolean).slice(-3).join(" | ") || "failed" };
   }
 }
 
