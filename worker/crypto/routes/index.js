@@ -6,6 +6,7 @@ import { reviewRoutes } from "./review.js";
 import { route } from "./route.js";
 import { sandboxRoutes } from "./sandbox.js";
 import { sessionRoutes } from "./session.js";
+import { socRoutes } from "./soc.js";
 import { transparencyRoutes } from "./transparency.js";
 
 const publicRoutes = [
@@ -17,7 +18,7 @@ const publicRoutes = [
 ];
 
 /** Every endpoint of the gateway. A new group of endpoints is one file and one line here. */
-export const routes = [...publicRoutes, ...adminRoutes, ...sessionRoutes, ...appAdminRoutes, ...responseRoutes, ...reviewRoutes, ...sandboxRoutes];
+export const routes = [...publicRoutes, ...adminRoutes, ...sessionRoutes, ...appAdminRoutes, ...responseRoutes, ...reviewRoutes, ...socRoutes, ...sandboxRoutes];
 
 export function findRoute(method, path) {
   for (const candidate of routes) {

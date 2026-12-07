@@ -17,12 +17,21 @@ import { DEMO_STEPS, loadProgress, resetDemo, subscribeDemo } from "../applicati
 import { cryptoModule } from "../crypto.module";
 import { CryptoCommandPalette } from "./CryptoCommandPalette";
 import { SectionGlyph } from "./CryptoGlyphs";
-import { refreshAfterSweep, useNow, useSweep } from "./live";
+import { refreshAfterSweep, SocOrgContext, useNow } from "./live";
 import { aliasOf, groups, pathOf, sectionAt, sections } from "./sections";
 import { key, Loading, relative } from "./ui";
 import "./ops.css";
 
 const SIDEBAR_STORAGE_KEY = "crypto.soc.sidebar.collapsed";
+const ORG_STORAGE_KEY = "crypto.soc.org";
+
+function readString(storageKey: string, fallback: string): string {
+  try {
+    return window.localStorage.getItem(storageKey) || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 function readFlag(storageKey: string, fallback = false): boolean {
   try {
@@ -137,6 +146,7 @@ export function CryptoConsole() {
   const now = useNow(5000);
 
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY, false));
+  const [selectedOrg, setSelectedOrg] = useState(() => readString(ORG_STORAGE_KEY, "9try"));
   const [mobileNav, setMobileNav] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
@@ -145,6 +155,23 @@ export function CryptoConsole() {
   const moved = aliasOf(pathname, search);
   const current = sectionAt(pathname);
   const isCommandCenter = current.id === "overview";
+
+  const socOrgs = useQuery({
+    queryKey: key("soc-orgs"),
+    queryFn: () => api.socOrgs!(),
+    enabled: admin && Boolean(api.socOrgs),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const orgList = socOrgs.data?.items ?? [];
+  const activeOrg = orgList.length === 0 || orgList.some(item => item.slug === selectedOrg)
+    ? selectedOrg
+    : orgList[0].slug;
+  const setOrg = (slug: string) => {
+    setSelectedOrg(slug);
+    try { window.localStorage.setItem(ORG_STORAGE_KEY, slug); } catch { /* ignore */ }
+    void client.invalidateQueries({ queryKey: key("soc-jobs") });
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -167,7 +194,6 @@ export function CryptoConsole() {
     });
   };
 
-  useSweep(api, admin);
   const overview = useQuery({
     queryKey: key("overview"),
     queryFn: () => api.overview(),
@@ -177,7 +203,7 @@ export function CryptoConsole() {
     staleTime: 25_000,
   });
   const sweepNow = useMutation({
-    mutationFn: () => api.sweepDetections(),
+    mutationFn: () => (api.runSocHunts ? api.runSocHunts(activeOrg) : api.sweepDetections()),
     onSuccess: result => {
       client.setQueryData(key("sweep"), result);
       refreshAfterSweep(client, result);
@@ -242,6 +268,7 @@ export function CryptoConsole() {
 
   return (
     <SurfaceProvider value="ops">
+      <SocOrgContext.Provider value={{ org: activeOrg, orgs: orgList, setOrg }}>
       <div
         data-surface="ops"
         data-command-center={isCommandCenter ? "true" : undefined}
@@ -337,6 +364,21 @@ export function CryptoConsole() {
             </div>
 
             <div className="ops-tools">
+              {orgList.length > 0 && (
+                <select
+                  aria-label={t("Tổ chức SOC")}
+                  value={activeOrg}
+                  onChange={event => setOrg(event.target.value)}
+                  className="min-h-11 max-w-[10rem] cursor-pointer rounded-[8px] border border-[var(--q-line)] bg-[var(--q-panel)] px-2.5 text-xs font-semibold text-[var(--q-ink)] transition-colors hover:border-[var(--q-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)]"
+                >
+                  {orgList.map(item => (
+                    <option key={item.slug} value={item.slug}>
+                      {item.name}{item.enabled ? "" : ` (${t("tạm dừng")})`}
+                    </option>
+                  ))}
+                </select>
+              )}
+
               <button
                 type="button"
                 onClick={refreshAll}
@@ -410,6 +452,7 @@ export function CryptoConsole() {
           onOpenDemo={() => setDemoOpen(true)}
         />
       </div>
+      </SocOrgContext.Provider>
     </SurfaceProvider>
   );
 }

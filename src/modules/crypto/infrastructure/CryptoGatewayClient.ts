@@ -26,6 +26,9 @@ import type {
   SiemDatasetJob,
   SiemDatasetsPage,
   SiemSummary,
+  SocJobsResponse,
+  SocMembersResponse,
+  SocOrgsResponse,
   SweepResult,
   Telemetry,
   Traceability,
@@ -347,6 +350,39 @@ export class CryptoGatewayClient implements RequestPort {
 
   revokePasskey(id: string) {
     return this.request<{ id: string; revoked: boolean }>(`/crypto/api/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  socOrgs() {
+    return this.request<SocOrgsResponse>("/crypto/api/soc/orgs");
+  }
+
+  socOrgMembers(org: string) {
+    return this.request<SocMembersResponse>(`/crypto/api/soc/orgs/${encodeURIComponent(org)}/members`);
+  }
+
+  async socSetMember(org: string, input: { user_id: string; role: string; revoke?: boolean }) {
+    const path = `/crypto/api/soc/orgs/${encodeURIComponent(org)}/members`;
+    const body = JSON.stringify(input);
+    try {
+      return await this.request<{ org: string; user_id: string; role: string; revoked_at: string | null }>(path, { method: "POST", body });
+    } catch (error) {
+      if (error instanceof CryptoApiError && error.code === "stepup_fresh_required") {
+        await this.reauthSession();
+        return this.request<{ org: string; user_id: string; role: string; revoked_at: string | null }>(path, { method: "POST", body });
+      }
+      throw error;
+    }
+  }
+
+  socJobs(org = "9try") {
+    return this.request<SocJobsResponse>(this.withQuery("/crypto/api/soc/jobs", { org }));
+  }
+
+  runSocHunts(org = "9try", windowSeconds?: number) {
+    return this.request<SweepResult & { org?: string }>("/crypto/api/soc/hunts/run", {
+      method: "POST",
+      body: JSON.stringify({ org, ...(windowSeconds === undefined ? {} : { window_seconds: windowSeconds }) }),
+    });
   }
 
   private async reauthSession(): Promise<void> {

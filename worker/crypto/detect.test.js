@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { CHAINED_WRITES, SETTLE_MS, evaluate } from "./detect.js";
 
@@ -124,4 +125,20 @@ test("H10 correlates /admin writes and sensitive member views with the database 
   const found = evaluate({ edge: [okWrite, missingWrite], chain, coveredFrom: 0, since: 0, now: NOW });
   expect(found).toHaveLength(1);
   expect(found[0]).toMatchObject({ rule_id: "H10", evidence: { kind: "missing", request_ids: ["req-adm-miss"] } });
+});
+
+test("shared vector hunts-v1.json matches detect.js exactly (same vector tested in SQL soc_hunts.test.sql)", () => {
+  const vector = JSON.parse(readFileSync(new URL("./vectors/hunts-v1.json", import.meta.url), "utf8"));
+  const found = evaluate({
+    edge: vector.edge,
+    coveredFrom: vector.covered_from_ms,
+    chain: vector.chain,
+    since: vector.since_ms,
+    now: vector.now_ms,
+  });
+  const got = found
+    .map(item => ({ rule_id: item.rule_id, fingerprint: item.fingerprint, count: item.evidence.count, confidence: item.confidence }))
+    .sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
+  const want = [...vector.expected].sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
+  expect(got).toEqual(want);
 });

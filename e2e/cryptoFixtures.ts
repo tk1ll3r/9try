@@ -165,6 +165,29 @@ export async function mockCryptoGateway(page: Page) {
       });
     }
     if (path === "/passkeys" && method === "GET") return answer(route, { passkey_required: false, bootstrap_open: false, bootstrap_until: null, items: [] });
+    if (path === "/soc/orgs" && method === "GET") return answer(route, {
+      generated_at: iso(0),
+      items: [
+        { id: "org-9try", slug: "9try", name: "9try Platform", kind: "platform", enabled: true, retention_days: 30, daily_event_quota: 50000, role: "owner" },
+      ],
+    });
+    if (/^\/soc\/orgs\/[^/]+\/members$/.test(path) && method === "GET") return answer(route, {
+      generated_at: iso(0),
+      org: { id: "org-9try", slug: "9try", name: "9try Platform", kind: "platform", enabled: true, retention_days: 30, daily_event_quota: 50000 },
+      my_role: "owner",
+      items: [{ user_id: "11111111-1111-4111-8111-111111111111", role: "owner", username: "vy", display_name: "Vy", granted_by: null, granted_at: iso(40_000), revoked_at: null }],
+    });
+    if (path === "/soc/jobs" && method === "GET") return answer(route, {
+      generated_at: iso(0),
+      org: "9try",
+      items: [
+        { name: "soc-tick", kind: "pg_cron", expected_interval_seconds: 120, watermark_id: 0, watermark_time: null, last_started_at: iso(1), last_ok_at: iso(1), last_error_at: null, last_error: null, last_duration_ms: 14, run_count: 120, stalled: false, metadata: {} },
+        { name: "hunts:9try", kind: "hunt", expected_interval_seconds: 120, watermark_id: 412, watermark_time: iso(1), last_started_at: iso(1), last_ok_at: iso(1), last_error_at: null, last_error: null, last_duration_ms: 9, run_count: 120, stalled: false, metadata: {} },
+        { name: "worker-cron", kind: "worker_cron", expected_interval_seconds: 180, watermark_id: 0, watermark_time: null, last_started_at: iso(1), last_ok_at: iso(1), last_error_at: null, last_error: null, last_duration_ms: 35, run_count: 120, stalled: false, metadata: {} },
+      ],
+      edge_streams: [{ source_id: "cf-edge", last_seq: 412, last_hash: "c".repeat(64), gap_count: 0, updated_at: iso(1) }],
+    });
+    if (path === "/soc/hunts/run" && method === "POST") return answer(route, { ...cryptoData.sweep, org: "9try" });
     if (path === "/app-admin/rpc/admin_my_approvals") return answer(route, { items: [] });
     if (path === "/review/admin-trail" && method === "GET") return answer(route, {
       items: [

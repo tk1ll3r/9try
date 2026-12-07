@@ -26,3 +26,5 @@ CRYPTO_GAN_API_KEY=topic09-local-gan-token
 # CRYPTO_PSEUDONYM_KEY=<same command>
 # Stateless WebAuthn step-up challenge HMAC secret (P1e, migration 0135): 32+ random characters.
 # CRYPTO_STEPUP_KEY=<same command>
+# Continuous SOC minute cron (P2, migration 0136): defaults to off; set to "on" to enable edge flush, STH & heartbeat.
+# CRYPTO_SOC_CRON=off

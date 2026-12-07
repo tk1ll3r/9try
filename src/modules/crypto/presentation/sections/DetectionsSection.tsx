@@ -7,7 +7,7 @@ import { markDemo } from "../../application/demoProgress";
 import type { Detection, DetectionEvidence, DetectionRule } from "../../domain/CryptoGateway";
 import { SectionGlyph } from "../CryptoGlyphs";
 import { GuardPanel } from "../GuardPanel";
-import { refreshAfterSweep, useSweep } from "../live";
+import { refreshAfterSweep, useSocOrg } from "../live";
 import { inputClass, Reason } from "../parts";
 import { Badge, Button, Card, Cell, Json, LabModule, Loading, Mono, QueryError, Row, Table, Tabs, When, errorText, key, number, severityTone, short, toneFor } from "../ui";
 import type { SectionProps } from ".";
@@ -212,17 +212,27 @@ export default function DetectionsSection({ api }: SectionProps) {
     }, { replace: true });
   };
 
+  const { org } = useSocOrg();
   const detections = useQuery({ queryKey: key("detections", filter), queryFn: () => api.detections(filter === "all" ? undefined : filter) });
   const guard = useQuery({ queryKey: key("guard"), queryFn: () => api.guard() });
   const me = useQuery({ queryKey: key("me"), queryFn: () => api.me() });
-  const sweep = useSweep(api);
+  const socJobs = useQuery({
+    queryKey: key("soc-jobs", org),
+    queryFn: () => api.socJobs!(org),
+    enabled: Boolean(api.socJobs),
+    staleTime: 30_000,
+    retry: false,
+  });
   const hunts = useQuery({ queryKey: key("siem", "detections", "24h"), queryFn: () => api.siemDetections({ limit: 50 }), retry: false });
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: key("detections") });
     void client.invalidateQueries({ queryKey: key("overview") });
   };
-  const runNow = useMutation({ mutationFn: () => api.sweepDetections(), onSuccess: result => { client.setQueryData(key("sweep"), result); refreshAfterSweep(client, result); } });
+  const runNow = useMutation({
+    mutationFn: () => (api.runSocHunts ? api.runSocHunts(org) : api.sweepDetections()),
+    onSuccess: result => { client.setQueryData(key("sweep"), result); refreshAfterSweep(client, result); },
+  });
   const ack = useMutation({ mutationFn: (id: number) => api.ackDetection(id), onSuccess: () => { markDemo("detect"); refresh(); } });
   const close = useMutation({
     mutationFn: ({ ids, resolution }: { ids: number[]; resolution: string }) => api.closeDetections(ids, resolution),
@@ -328,7 +338,8 @@ export default function DetectionsSection({ api }: SectionProps) {
         const blockedKeys = new Set((guard.data?.items ?? []).map(item => item.key));
         const busy = ack.isPending || close.isPending || block.isPending;
         const failure = ack.error ?? close.error ?? block.error ?? rule.error ?? runNow.error;
-        const last = runNow.data ?? sweep.data;
+        const last = runNow.data;
+        const tickJob = socJobs.data?.items.find(j => j.name === `hunts:${org}`) ?? socJobs.data?.items.find(j => j.name === "soc-tick");
         const activeLaneRules = lane === "all" ? null : new Set(THREAT_LANES.find(l => l.id === lane)?.rules ?? []);
         const shownItems = activeLaneRules ? data.items.filter(item => activeLaneRules.has(item.rule_id)) : data.items;
         const toggle = (id: number, on: boolean) => setSelected(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
@@ -341,12 +352,14 @@ export default function DetectionsSection({ api }: SectionProps) {
                   <p className="text-sm font-semibold text-[var(--q-ink)]">
                     {last
                       ? <>{t("Quét gần nhất")} <When value={last.swept_at} />: {t("{0} mới", last.inserted)}{last.updated ? ` · ${t("{0} cập nhật", last.updated)}` : ""}</>
-                      : sweep.isError ? t("Chưa chạy được phiên quét tự động") : t("Đang quét H1–H14…")}
+                      : tickJob?.last_ok_at
+                        ? <>{t("Quét liên tục ở máy chủ")} · <When value={tickJob.last_ok_at} /></>
+                        : t("Quét liên tục ở máy chủ")}
                   </p>
                   <p className="text-[var(--q-muted)]">
                     {last
                       ? t("{0} sự kiện Edge và {1} sự kiện chuỗi Audit trong 24h qua · Chuỗi băm: {2}", number(last.scanned.edge_events, 0), last.scanned.chain_events, last.chain.ok ? t("toàn vẹn") : `#${last.chain.first_bad_event_id}`)
-                      : t("Bộ quy tắc H1–H14 tự động quét nhật ký Gateway mỗi phút khi mở bảng điều khiển.")}
+                      : t("Bộ quy tắc H1–H14 chạy định kỳ mỗi phút ở Postgres (soc-tick) và hỗ trợ quét thủ công ngay khi cần.")}
                   </p>
                 </div>
                 <Button variant="primary" disabled={runNow.isPending} onClick={() => runNow.mutate()}>
@@ -354,7 +367,6 @@ export default function DetectionsSection({ api }: SectionProps) {
                   {runNow.isPending ? t("Đang quét…") : t("Quét H1–H14 ngay")}
                 </Button>
               </div>
-              {sweep.error && !last ? <p role="alert" className="mt-2 text-xs text-[var(--q-sig-ink)]">{errorText(sweep.error)}</p> : null}
             </Card>
 
             {/* Threat Category Filter Chips (5 lanes including "Khác" for H7, H9, H14) */}

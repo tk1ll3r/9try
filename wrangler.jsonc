@@ -18,9 +18,9 @@
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "gnouht-media" }
   ],
-  // Hourly sweep of unreferenced R2 media objects reported by public.orphan_r2_media_files().
+  // Hourly sweep of unreferenced R2 media objects + minute SOC continuous cron (guarded by CRYPTO_SOC_CRON=on).
   "triggers": {
-    "crons": ["15 * * * *"]
+    "crons": ["15 * * * *", "* * * * *"]
   },
   "durable_objects": {
     "bindings": [

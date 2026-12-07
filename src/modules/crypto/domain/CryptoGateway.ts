@@ -351,6 +351,11 @@ export interface CryptoConsoleApi extends RequestPort {
   passkeys?(): Promise<PasskeysList>;
   registerPasskey?(label: string): Promise<{ id: string; credential_id: string; alg: string; label: string; created_at: string }>;
   revokePasskey?(id: string): Promise<{ id: string; revoked: boolean }>;
+  socOrgs?(): Promise<SocOrgsResponse>;
+  socOrgMembers?(org: string): Promise<SocMembersResponse>;
+  socSetMember?(org: string, input: { user_id: string; role: string; revoke?: boolean }): Promise<{ org: string; user_id: string; role: string; revoked_at: string | null }>;
+  socJobs?(org?: string): Promise<SocJobsResponse>;
+  runSocHunts?(org?: string, windowSeconds?: number): Promise<SweepResult & { org?: string }>;
 }
 
 export type ApprovalKind = "role_grant" | "account_delete" | "key_retire";
@@ -820,6 +825,63 @@ export interface PasskeysList {
   bootstrap_open: boolean;
   bootstrap_until: string | null;
   items: PasskeyItem[];
+}
+
+export interface SocOrg {
+  id: string;
+  slug: string;
+  name: string;
+  kind: "platform" | "lab" | "customer";
+  enabled: boolean;
+  retention_days: number;
+  daily_event_quota: number;
+  role: "owner" | "admin" | "analyst" | "viewer" | "auditor";
+  granted_at?: string;
+}
+
+export interface SocOrgsResponse {
+  generated_at: string;
+  items: SocOrg[];
+}
+
+export interface SocMember {
+  user_id: string;
+  role: string;
+  username: string | null;
+  display_name: string | null;
+  granted_by: string | null;
+  granted_at: string;
+  revoked_at: string | null;
+}
+
+export interface SocMembersResponse {
+  generated_at: string;
+  org: Omit<SocOrg, "role" | "granted_at">;
+  my_role: string;
+  items: SocMember[];
+}
+
+export interface SocJob {
+  name: string;
+  kind: "pg_cron" | "worker_cron" | "hunt";
+  expected_interval_seconds: number;
+  watermark_id: number;
+  watermark_time: string | null;
+  last_started_at: string | null;
+  last_ok_at: string | null;
+  last_error_at: string | null;
+  last_error: string | null;
+  last_duration_ms: number | null;
+  run_count: number;
+  stalled: boolean;
+  metadata: Record<string, unknown>;
+}
+
+export interface SocJobsResponse {
+  generated_at: string;
+  org: string;
+  items: SocJob[];
+  edge_streams: { source_id: string; last_seq: number; last_hash: string; gap_count: number; updated_at: string }[];
 }
 
 export interface Me {

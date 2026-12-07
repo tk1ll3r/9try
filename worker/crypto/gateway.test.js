@@ -164,6 +164,11 @@ beforeEach(async () => {
     crypto_open_soc_session: args => store.openSocSession?.(args) ?? { session_id: args.p_session_id, acr: "aal2-passkey", stepup_at: new Date().toISOString(), expires_at: new Date(Date.now() + 8 * 3600_000).toISOString(), idle_expires_at: new Date(Date.now() + 1800_000).toISOString() },
     crypto_reauth_soc_session: args => ({ session_id: args.p_session_id, acr: "aal2-passkey", stepup_at: new Date().toISOString() }),
     crypto_revoke_passkey: args => ({ id: args.p_passkey_id, revoked: true }),
+    soc_my_orgs: () => ({ items: [{ id: "org-1", slug: "9try", name: "9try Platform", kind: "platform", enabled: true, role: "owner" }] }),
+    soc_org_members: args => ({ org: { slug: args.p_org }, my_role: "owner", items: [{ user_id: ADMIN.id, role: "owner" }] }),
+    soc_set_member: args => ({ org: args.p_org, user_id: args.p_user_id, role: args.p_role, revoked_at: args.p_revoke ? new Date().toISOString() : null }),
+    soc_jobs: args => ({ org: args.p_org, items: [{ name: "soc-tick", kind: "pg_cron", stalled: false }], edge_streams: [] }),
+    soc_run_hunts_now: args => ({ org: args.p_org, swept_at: new Date().toISOString(), inserted: 0, updated: 0, skipped: 0, rules: [], ids: [], matched: [], scanned: { edge_events: 0, chain_events: 0, window_seconds: args.p_window_seconds }, chain: { ok: true, checked: 0, first_bad_event_id: null }, sealed: 0 }),
   };
 
   vi.stubGlobal("fetch", vi.fn(async (input, init = {}) => {
@@ -1094,4 +1099,42 @@ test("passkey step-up opens an 8h SOC session bound to jkt, blocks stolen-token 
   expect(listed.body.items[0].public_jwk).toBeUndefined();
   const revoked = await asAdmin(keyA, renewed.body.token, `/crypto/api/passkeys/${passkeyRow.id}`, { method: "DELETE" });
   expect([revoked.status, revoked.body.revoked]).toEqual([200, true]);
+});
+
+test("multi-org SOC routes validate inputs and forward org, members, jobs, and manual hunts to DB RPCs", async () => {
+  const key = await newKey();
+  const { token } = (await mint(key)).body;
+
+  const orgs = await asAdmin(key, token, "/crypto/api/soc/orgs");
+  expect([orgs.status, orgs.body.items[0].slug]).toEqual([200, "9try"]);
+
+  const members = await asAdmin(key, token, "/crypto/api/soc/orgs/9try/members");
+  expect([members.status, members.body.org.slug]).toEqual([200, "9try"]);
+
+  const badMember = await asAdmin(key, token, "/crypto/api/soc/orgs/9try/members", {
+    method: "POST",
+    body: JSON.stringify({ user_id: "not-a-uuid", role: "analyst" }),
+  });
+  expect([badMember.status, badMember.body.error]).toEqual([400, "user_id_invalid"]);
+
+  const badRole = await asAdmin(key, token, "/crypto/api/soc/orgs/9try/members", {
+    method: "POST",
+    body: JSON.stringify({ user_id: NORMAL.id, role: "superroot" }),
+  });
+  expect([badRole.status, badRole.body.error]).toEqual([400, "role_invalid"]);
+
+  const granted = await asAdmin(key, token, "/crypto/api/soc/orgs/9try/members", {
+    method: "POST",
+    body: JSON.stringify({ user_id: NORMAL.id, role: "analyst" }),
+  });
+  expect([granted.status, granted.body.role]).toEqual([200, "analyst"]);
+
+  const jobs = await asAdmin(key, token, "/crypto/api/soc/jobs?org=9try");
+  expect([jobs.status, jobs.body.org, jobs.body.items[0].name]).toEqual([200, "9try", "soc-tick"]);
+
+  const run = await asAdmin(key, token, "/crypto/api/soc/hunts/run", {
+    method: "POST",
+    body: JSON.stringify({ org: "9try", window_seconds: 3600 }),
+  });
+  expect([run.status, run.body.org, run.body.chain.ok]).toEqual([200, "9try", true]);
 });

@@ -1,4 +1,5 @@
 import { CryptoGuard, CryptoKeyStore, CryptoTelemetry, handleCryptoRequest } from "./crypto/gateway.js";
+import { runSocCronTick } from "./crypto/jobs.js";
 import { handleMedia, handleMediaApi, sweepOrphanR2Media } from "./media.js";
 import { handleMusic } from "./music.js";
 import { handleCspReport } from "./reports.js";
@@ -39,7 +40,11 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    if (controller?.cron === "* * * * *") {
+      ctx.waitUntil(runSocCronTick(env).catch(() => undefined));
+      return;
+    }
     ctx.waitUntil(sweepOrphanR2Media(env).catch(() => undefined));
   }
 };
