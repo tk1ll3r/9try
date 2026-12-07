@@ -2,6 +2,21 @@
 
 Newest first. The times of day in the titles of 2026-10-08 follow the commit times (`git log --date=iso`), +07.
 
+## 2026-12-07 23:50 +07: P5.1 UI/UX Redesign — "Refined Quiet SOC" (soft slate surfaces, semantic SOC signals, Alert Triage Split-View, lifecycle steppers & 100% Vietnamese copy)
+
+**Frontend-only (no DB migrations).** Implemented the user-approved `soc_ux_redesign_plan.md` after the P5.1 screenshot review gate.
+
+- **Design Tokens & Surfaces (`console.css`, `ops.css`, `ui.tsx`, `charts.tsx`, `crypto-console.md`):**
+  - Replaced rigid monochrome boxes with **Refined Quiet SOC** soft slate surfaces (Light `#F6F8FB` / `#FFFFFF`, Dark `#0B0F17` / `#121826`), multi-layer soft elevation, `14px` cards/tiles/KPIs, `10px` buttons/inputs, `999px` pill badges, soft elevated active tabs on a recessed `--q-soft` track, rounded chart bars (`rx="4"`/`3.5`), and a gentle emerald breathing indicator (`@keyframes soc-pulse`, `.soc-live-dot`) on the live stream badge.
+  - Introduced 4 WCAG-AA-verified semantic SOC signal token groups (`--q-ok` Emerald, `--q-info` Sky, `--q-warn` Amber, `--q-sig` Rose/Red) and expanded `Tone` (`critical | alert | warn | info | ok | ink | quiet`), adding `severityTone()`, `severityLabel()`, and accessible inline `<FeedbackBanner />`.
+- **Command Center & Localization (`OverviewSection.tsx`, `CryptoConsole.tsx`, `DetectionsSection.tsx`, `reasons.ts`, `en.ts`):**
+  - Preserved the 1-screen Command Center height (`<= innerHeight` at `1440×900` & `1280×800`) while adding semantic status tiles, semantic decision badges (`Cho qua` emerald / `Giới hạn` amber / `Từ chối` rose), and semantic `Cần xử lý` tiers.
+  - Localized all 55 Gateway rejection reasons (`REASONS`) and all H1–H14/H23 rule summaries (`ruleSummary`) into concise Vietnamese via `t(...)` (synced 1:1 with `src/kernel/locales/en.ts`, zero truncated English or `Fires on …` text).
+- **SOC Triage Split-View & Case Workflow (`AlertQueue.tsx`, `CaseView.tsx`, `Timeline.tsx`):**
+  - Rebuilt `AlertQueue.tsx` into a 2-column desktop Split-View (collapsible to 2 top chrome tiers: live sweep bar + 5 clickable semantic KPI cards + unified filter toolbar; scannable left queue with severity rail & 1-click `Tiếp nhận`; sticky right **Alert Inspector** with 4-step interactive lifecycle stepper `1. Mở → 2. Sàng lọc → 3. Điều tra → 4. Kết thúc`, dual Ack/Resolve SLA progress bar cards, 1-tap disposition chips, structured evidence grid, and collapsible `Chi tiết kỹ thuật (Fingerprint & JSON)` with copy button).
+  - Upgraded `CaseView.tsx` with clickable KPI strip, 5-step interactive case lifecycle stepper (`1. Mở → 2. Điều tra → 3. Cô lập → 4. Đã xử lý → 5. Đóng`), 1-tap disposition chips, `<FeedbackBanner />`, clean stripped auto-group headings, and `Timeline.tsx` deduplicating synthetic auto-group wrappers and formatting system DB notes cleanly in Vietnamese.
+- **Checks:** `npm run typecheck` clean; `npm test` **81 files, 580/580** (`i18n.test.ts` 6/6 with 0 missing / 0 unused / 0 Vietnamese outside `t()`, `architecture.test.ts` 2/2); `npm run build` + `bundle-budget` **83 files, `298.9 kB` gzip** (`<= 310 kB`); Playwright `soc-queue-cases` + `crypto-workspace` + `admin` + `passkey-stepup` **19/19 PASS** (0 Axe WCAG AA violations Light & Dark, 0 academic terms, 0 raw English `Fires on`); `e2e/ui-audit.spec.ts` **PASS** across all 21 CryptoTrust routes on `390×844` phone and `1280×900` desktop (≥ 44px touch targets, ≥ 12px text, 0 horizontal overflow); visually verified all refreshed `p51-shots-v2` screenshots.
+
 ## 2026-12-07 22:38 +07: P5.1 — Alert Queue lifecycle, 2-tier SLA clocks, Case Management & auto-grouping (0138)
 
 **Not released when written.** P5.1 extends `soc.alerts` and adds private `soc` case-management tables while keeping legacy `crypto_detections` / `crypto_ack_detection` / `crypto_close_detections` backwards-compatible and preserving 8 sidebar links until P5.4.

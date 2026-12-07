@@ -288,7 +288,7 @@ export async function mockCryptoGateway(page: Page) {
         {
           id: 1,
           kind: "auto_grouped",
-          body: "Tự động gom 2 cảnh báo chia sẻ thực thể ip:91af0c22 (mức cao nhất: high).",
+          body: "Auto-grouped 2 alert(s) for entity ip:91af0c22 (max severity: high).",
           metadata: { entity_key: "ip:91af0c22", alert_ids: [102, 103] },
           author_id: null,
           author_name: "system",

@@ -276,20 +276,17 @@ export default function OverviewSection({ api }: SectionProps) {
       <div
         role="region"
         aria-label={t("Tóm tắt tình hình SOC")}
-        className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] px-3 py-1.5 shadow-[var(--q-shadow)]"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--q-line)] bg-[var(--q-panel)] px-3.5 py-1.5 shadow-[var(--q-shadow)]"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
           {overview.isError ? (
             <Badge tone="critical">{t("Mất kết nối Gateway")}</Badge>
           ) : urgentCount > 0 ? (
-            <Badge tone={criticalCount > 0 ? "critical" : "alert"}>
+            <Badge tone={criticalCount > 0 ? "critical" : "warn"}>
               {t("{0} việc cần xử lý", queue.length)}
             </Badge>
           ) : (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--q-ink)]">
-              <span aria-hidden="true">✓</span>
-              <span>{t("Ổn định · Không có bất thường")}</span>
-            </span>
+            <Badge tone="ok" mark>{t("Ổn định · Không có bất thường")}</Badge>
           )}
           {queue[0] && (
             <span className="hidden truncate text-[var(--q-muted)] sm:inline">
@@ -298,7 +295,7 @@ export default function OverviewSection({ api }: SectionProps) {
           )}
         </div>
 
-        <div className="inline-flex items-center rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-0.5" role="group" aria-label={t("Khung thời gian biểu đồ")}>
+        <div className="inline-flex items-center rounded-[10px] border border-[var(--q-line)] bg-[var(--q-soft)] p-0.5" role="group" aria-label={t("Khung thời gian biểu đồ")}>
           {(["24h", "7d"] as const).map(opt => {
             const active = range === opt;
             return (
@@ -307,9 +304,9 @@ export default function OverviewSection({ api }: SectionProps) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRange(opt)}
-                className={`min-h-11 cursor-pointer rounded-[6px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
+                className={`min-h-11 cursor-pointer rounded-[8px] px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-info)] ${
                   active
-                    ? "bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                    ? "bg-[var(--q-panel)] text-[var(--q-ink)] shadow-xs"
                     : "text-[var(--q-muted)] hover:text-[var(--q-ink)]"
                 }`}
               >
@@ -325,24 +322,44 @@ export default function OverviewSection({ api }: SectionProps) {
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {tiles.map(tile => {
             const stale = tile.readAt > 0 && now - tile.readAt > tile.every * 2;
+            const isCriticalTile = (tile.id === "gateway" && overview.isError) || (tile.id === "detections" && Boolean(detections?.critical_open));
+            const tileTone = isCriticalTile ? "critical" : tile.alert ? "warn" : tile.id === "gateway" && data ? "ok" : undefined;
             return (
               <li key={tile.id} className="min-w-0">
                 <Link
                   to={tile.to}
-                  data-alert={tile.alert ? "true" : undefined}
+                  data-alert={isCriticalTile ? "true" : undefined}
+                  data-tone={tileTone}
                   aria-label={`${tile.label}: ${tile.value}, ${tile.sub}`}
                   className="ops-status-tile"
                 >
                   <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--q-muted)]">
+                    {!tile.alert && data ? (
+                      <span className="size-1.5 shrink-0 rounded-full bg-[var(--q-ok)]" aria-hidden="true" />
+                    ) : null}
                     <span className="min-w-0 truncate">{tile.label}</span>
-                    {tile.alert && <span className="shrink-0 text-[var(--q-sig-ink)]" aria-hidden="true">▲</span>}
+                    {isCriticalTile ? (
+                      <span className="shrink-0 text-[var(--q-sig-ink)]" aria-hidden="true">■</span>
+                    ) : tile.alert ? (
+                      <span className="shrink-0 text-[var(--q-warn-ink)]" aria-hidden="true">▲</span>
+                    ) : null}
                     {stale && (
-                      <span className="ml-auto shrink-0 rounded bg-[var(--q-sig-soft)] px-1 text-xs font-semibold text-[var(--q-sig-ink)]">
+                      <span className="ml-auto shrink-0 rounded-full bg-[var(--q-warn-soft)] px-1.5 text-xs font-semibold text-[var(--q-warn-ink)]">
                         {t("cũ")}
                       </span>
                     )}
                   </span>
-                  <span className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${tile.id === "keys" ? "font-mono" : ""} ${tile.alert ? "text-[var(--q-sig-ink)]" : "text-[var(--q-ink)]"}`}>
+                  <span
+                    className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${tile.id === "keys" ? "font-mono" : ""} ${
+                      isCriticalTile
+                        ? "text-[var(--q-sig-ink)]"
+                        : tile.alert
+                          ? "text-[var(--q-warn-ink)]"
+                          : tile.id === "gateway" && data
+                            ? "text-[var(--q-ok-ink)]"
+                            : "text-[var(--q-ink)]"
+                    }`}
+                  >
                     {tile.value}
                   </span>
                   <span className="truncate text-xs text-[var(--q-muted)]">{tile.sub}</span>
@@ -445,15 +462,22 @@ export default function OverviewSection({ api }: SectionProps) {
                       );
                     const explained = explain(ev.reason);
                     const reasonLabel = ev.decision === "deny" ? (explained?.text ?? ev.reason ?? "—") : "—";
+                    const decisionTone = ev.status === 429
+                      ? "warn"
+                      : ev.decision === "deny"
+                        ? (correlated ? "alert" : "warn")
+                        : ev.decision === "allow"
+                          ? "ok"
+                          : "quiet";
                     return (
                       <li
                         key={`${ev.id}-${ev.request_id ?? ev.event_time}`}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-[var(--q-hover)]/60"
+                        className="flex items-center gap-2.5 px-3 py-2 text-xs transition-colors hover:bg-[var(--q-hover)]/60"
                       >
-                        <Badge tone={correlated ? "alert" : "quiet"} mark={correlated ? "▲" : undefined}>
+                        <Badge tone={decisionTone} mark={ev.decision === "deny" ? "▲" : ev.decision === "allow" ? "✓" : undefined}>
                           {decisionText(ev.decision, ev.status)}
                         </Badge>
-                        <span className="min-w-0 flex-1 truncate">
+                        <span className="min-w-0 flex-1 truncate" title={ev.decision === "deny" ? reasonLabel : `${ev.method ?? "GET"} ${ev.route ?? ""}`}>
                           <Mono>{ev.method ?? "GET"} {ev.route ?? "—"}</Mono>
                           {ev.decision === "deny" && (
                             <span className="ml-2 text-[var(--q-muted)]">{reasonLabel}</span>
@@ -495,16 +519,25 @@ export default function OverviewSection({ api }: SectionProps) {
             ) : (
               <ul className="divide-y divide-[var(--q-line)]">
                 {queue.map(item => {
-                  const isRed = item.tone === "critical" || item.tone === "attention";
+                  const titleColor =
+                    item.tone === "critical"
+                      ? "text-[var(--q-sig-ink)]"
+                      : item.tone === "attention"
+                        ? "text-[var(--q-warn-ink)]"
+                        : "text-[var(--q-info-ink)]";
                   return (
                     <li
                       key={item.id}
-                      className={`flex items-start justify-between gap-2.5 px-3 py-2.5 ${
-                        item.tone === "critical" ? "border-l-[3px] border-l-[var(--q-sig)] bg-[color-mix(in_srgb,var(--q-sig-soft)_45%,var(--q-panel))]" : ""
+                      className={`flex items-start justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[var(--q-hover)]/50 ${
+                        item.tone === "critical"
+                          ? "border-l-[3px] border-l-[var(--q-sig)] bg-[color-mix(in_srgb,var(--q-sig-soft)_48%,var(--q-panel))]"
+                          : item.tone === "attention"
+                            ? "border-l-[3px] border-l-[var(--q-warn)]"
+                            : ""
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <p className={`flex items-baseline gap-1.5 text-xs font-semibold ${isRed ? "text-[var(--q-sig-ink)]" : "text-[var(--q-ink)]"}`}>
+                        <p className={`flex items-baseline gap-1.5 text-xs font-semibold ${titleColor}`}>
                           <span className="shrink-0 font-mono" aria-hidden="true">{ATTENTION_MARK[item.tone]}</span>
                           <span className="min-w-0">{item.title}</span>
                         </p>

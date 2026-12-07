@@ -793,7 +793,7 @@ export function HourlyAnomalyChart({
                   y={padT + innerH - totalH}
                   width={barW}
                   height={Math.max(day.total ? 2 : 0, totalH)}
-                  rx="2.5"
+                  rx="4"
                   fill="var(--q-series)"
                   opacity={hovered ? 1 : 0.72}
                 />
@@ -803,7 +803,7 @@ export function HourlyAnomalyChart({
                     y={padT + innerH - denyH}
                     width={barW}
                     height={Math.max(2, denyH)}
-                    rx="2.5"
+                    rx="4"
                     fill={highDeny ? "var(--q-sig)" : "var(--q-ink)"}
                   />
                 )}
@@ -970,7 +970,7 @@ export function HourlyAnomalyChart({
                 y={topY}
                 width={barW}
                 height={Math.max(point.total ? 2 : 0, totalH)}
-                rx="2"
+                rx="3.5"
                 fill={isAnomaly ? "var(--q-sig-soft)" : "var(--q-series)"}
                 stroke={isAnomaly ? "var(--q-sig)" : "none"}
                 strokeWidth={isAnomaly ? 1.5 : 0}
@@ -982,7 +982,7 @@ export function HourlyAnomalyChart({
                   y={padT + innerH - denyH}
                   width={barW}
                   height={Math.max(2, denyH)}
-                  rx="2"
+                  rx="3.5"
                   fill={isAnomaly ? "var(--q-sig)" : "var(--q-ink)"}
                 />
               )}

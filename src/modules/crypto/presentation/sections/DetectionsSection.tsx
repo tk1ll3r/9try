@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { t } from "../../../../kernel/i18n";
+import { ruleSummary } from "../../domain/reasons";
 import { AlertQueue } from "../AlertQueue";
 import { CaseView } from "../CaseView";
 import { SectionGlyph } from "../CryptoGlyphs";
 import { GuardPanel } from "../GuardPanel";
 import { useSocOrg } from "../live";
-import { Badge, Button, Card, Cell, LabModule, Loading, Mono, QueryError, Row, Table, Tabs, When, errorText, key, severityTone } from "../ui";
+import { Badge, Button, Card, Cell, LabModule, Loading, Mono, QueryError, Row, Table, Tabs, When, errorText, key, severityLabel, severityTone } from "../ui";
 import type { SectionProps } from ".";
 
 export { THREAT_LANES, type ThreatLaneId } from "../AlertQueue";
@@ -156,11 +157,11 @@ export default function DetectionsSection({ api }: SectionProps) {
                   return (
                     <Row key={item.id}>
                       <Cell><Mono>{item.id}</Mono></Cell>
-                      <Cell className="max-w-[20rem]"><b>{item.title}</b><div className="text-[var(--q-muted)]">{item.description}</div></Cell>
+                      <Cell className="max-w-[20rem]"><b>{item.title}</b><div className="text-[var(--q-muted)]">{ruleSummary(item.id, item.description)}</div></Cell>
                       <Cell><Mono>{config.signal ?? "—"}</Mono></Cell>
                       <Cell>{config.threshold ? `${config.threshold}${config.window_seconds ? ` / ${Math.round(config.window_seconds / 60)}p` : ""}` : "—"}</Cell>
-                      <Cell><Badge tone={severityTone(item.severity)} mark>{item.severity}</Badge></Cell>
-                      <Cell><Badge tone={item.enabled ? "quiet" : "ink"}>{item.enabled ? t("đang bật") : t("đã tắt")}</Badge></Cell>
+                      <Cell><Badge tone={severityTone(item.severity)} mark>{severityLabel(item.severity)}</Badge></Cell>
+                      <Cell><Badge tone={item.enabled ? "ok" : "quiet"}>{item.enabled ? t("đang bật") : t("đã tắt")}</Badge></Cell>
                       <Cell>
                         <Button
                           variant="ghost"

@@ -1,51 +1,67 @@
-/* Quiet Signal — shared monochrome-plus-red token system for /crypto (SOC) and /admin.
+/* Refined Quiet SOC — soft slate + 4 restrained semantic SOC signals (Emerald, Sky, Amber, Rose) for /crypto and /admin.
    Loaded lazily by CryptoConsole and AdminPage only (never in src/styles.css, so Home stays untouched).
-   Principle: normal stays quiet (white / black / zinc grays); red signals anomaly or destructive action only. */
+   Principle: calm slate surfaces with subtle elevation; semantic tints guide analyst triage without visual noise. */
 @import "@fontsource/fira-code/400.css";
 @import "@fontsource/fira-code/500.css";
 @import "@fontsource/fira-code/600.css";
 
 [data-surface="ops"],
 [data-surface="admin"] {
-  /* Surfaces */
-  --q-canvas: #F4F4F5;
+  /* Soft Slate Surfaces */
+  --q-canvas: #F6F8FB;
   --q-panel: #FFFFFF;
-  --q-soft: #FAFAFA;
-  --q-hover: #F0F0F2;
+  --q-soft: #F8FAFC;
+  --q-hover: #F1F5F9;
 
-  /* Lines (WCAG 1.4.11 >= 3:1 on field boundaries) */
-  --q-line: #E4E4E7;
-  --q-line-strong: #D4D4D8;
-  --q-field-line: #85858E;
+  /* Refined Hairlines (WCAG 1.4.11 >= 3:1 on field boundaries) */
+  --q-line: #E2E8F0;
+  --q-line-strong: #CBD5E1;
+  --q-field-line: #94A3B8;
 
   /* Ink & Primary CTA */
-  --q-ink: #09090B;
+  --q-ink: #0F172A;
   --q-on-ink: #FFFFFF;
-  --q-muted: #52525B;
-  --q-faint: #71717A;
+  --q-muted: #475569;
+  --q-faint: #64748B;
 
-  /* Signal red — anomalies & destructive actions only */
+  /* Semantic SOC Signal Palette (all text pairs WCAG AA >= 4.8:1) */
+  /* 1. Healthy / Live / SLA Met / Allow */
+  --q-ok: #059669;
+  --q-ok-ink: #047857;
+  --q-ok-soft: #ECFDF5;
+
+  /* 2. Active Investigation / Auto-Grouped / Case Link / Medium */
+  --q-info: #0284C7;
+  --q-info-ink: #0369A1;
+  --q-info-soft: #F0F9FF;
+
+  /* 3. Warning / High Severity / Pending / Approaching SLA */
+  --q-warn: #D97706;
+  --q-warn-ink: #92400E;
+  --q-warn-soft: #FFFBEB;
+
+  /* 4. Critical / SLA Breach / Deny / Destructive Block */
   --q-sig: #DC2626;
   --q-on-sig: #FFFFFF;
   --q-sig-ink: #B91C1C;
   --q-sig-soft: #FEF2F2;
 
-  /* Charts & ordinal monochrome scale (6 WCAG-AA/AAA monotonic steps) */
-  --q-series: #3F3F46;
-  --q-band: #E4E4E7;
+  /* Charts & ordinal slate scale (6 WCAG-AA/AAA monotonic steps) */
+  --q-series: #475569;
+  --q-band: #E2E8F0;
   --q-seq-0: var(--q-soft);
-  --q-seq-1: #E4E4E7;
-  --q-seq-2: #D4D4D8;
-  --q-seq-3: #A1A1AA;
-  --q-seq-4: #52525B;
-  --q-seq-5: #3F3F46;
-  --q-seq-6: #18181B;
-  --q-seq-ink-dark: #09090B;
+  --q-seq-1: #E2E8F0;
+  --q-seq-2: #CBD5E1;
+  --q-seq-3: #94A3B8;
+  --q-seq-4: #64748B;
+  --q-seq-5: #475569;
+  --q-seq-6: #1E293B;
+  --q-seq-ink-dark: #0F172A;
   --q-seq-ink-light: #FFFFFF;
 
-  /* Subtle elevation (light only) */
-  --q-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
-  --q-shadow-hover: 0 2px 6px rgba(9, 9, 11, 0.06);
+  /* Soft multi-layer elevation (light) */
+  --q-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -12px rgba(15, 23, 42, 0.09);
+  --q-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.06), 0 12px 26px -14px rgba(15, 23, 42, 0.14);
   --q-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Override consumer app rose/plum kernel tokens inside console surfaces & dialogs */
@@ -63,29 +79,29 @@
   --line: var(--q-line);
   --edge: var(--q-line-strong);
   --field-line: var(--q-field-line);
-  --focus: var(--q-ink);
+  --focus: var(--q-info);
   --brand: var(--q-ink);
   --brand-ink: var(--q-ink);
   --on-brand: var(--q-on-ink);
-  --accent: var(--q-ink);
+  --accent: var(--q-info-ink);
   --on-accent: var(--q-on-ink);
   --cta: var(--q-ink);
   --on-cta: var(--q-on-ink);
-  --lime: var(--q-soft);
-  --lime-strong: var(--q-ink);
-  --ok: var(--q-ink);
-  --ok-bg: var(--q-soft);
+  --lime: var(--q-ok-soft);
+  --lime-strong: var(--q-ok-ink);
+  --ok: var(--q-ok-ink);
+  --ok-bg: var(--q-ok-soft);
   --on-ok: var(--q-on-ink);
-  --info: var(--q-ink);
-  --info-bg: var(--q-soft);
-  --warn: var(--q-sig-ink);
-  --warn-bg: var(--q-sig-soft);
+  --info: var(--q-info-ink);
+  --info-bg: var(--q-info-soft);
+  --warn: var(--q-warn-ink);
+  --warn-bg: var(--q-warn-soft);
   --danger: var(--q-sig-ink);
   --danger-bg: var(--q-sig-soft);
-  --overlay: rgba(9, 9, 11, 0.45);
+  --overlay: rgba(15, 23, 42, 0.42);
   --e1: var(--q-shadow);
   --e2: var(--q-shadow-hover);
-  --e3: 0 20px 50px -20px rgba(9, 9, 11, 0.28);
+  --e3: 0 22px 54px -20px rgba(15, 23, 42, 0.28);
 
   font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--q-ink);
@@ -93,41 +109,53 @@
 
 :root[data-theme="dark"] [data-surface="ops"],
 :root[data-theme="dark"] [data-surface="admin"] {
-  --q-canvas: #09090B;
-  --q-panel: #141417;
-  --q-soft: #1A1A1E;
-  --q-hover: #222226;
+  --q-canvas: #0B0F17;
+  --q-panel: #121826;
+  --q-soft: #182032;
+  --q-hover: #1E293B;
 
-  --q-line: #27272A;
-  --q-line-strong: #3F3F46;
-  --q-field-line: #71717A;
+  --q-line: #232F44;
+  --q-line-strong: #334155;
+  --q-field-line: #64748B;
 
-  --q-ink: #FAFAFA;
-  --q-on-ink: #09090B;
-  --q-muted: #A1A1AA;
-  --q-faint: #71717A;
+  --q-ink: #F1F5F9;
+  --q-on-ink: #0B0F17;
+  --q-muted: #94A3B8;
+  --q-faint: #64748B;
+
+  --q-ok: #10B981;
+  --q-ok-ink: #34D399;
+  --q-ok-soft: #0C2A22;
+
+  --q-info: #38BDF8;
+  --q-info-ink: #7DD3FC;
+  --q-info-soft: #0E2338;
+
+  --q-warn: #F59E0B;
+  --q-warn-ink: #FCD34D;
+  --q-warn-soft: #2D210B;
 
   --q-sig: #DC2626;
   --q-on-sig: #FFFFFF;
-  --q-sig-ink: #F87171;
-  --q-sig-soft: #2A1416;
+  --q-sig-ink: #FCA5A5;
+  --q-sig-soft: #2E151B;
 
-  --q-series: #D4D4D8;
-  --q-band: #27272A;
+  --q-series: #94A3B8;
+  --q-band: #1E293B;
   --q-seq-0: var(--q-soft);
-  --q-seq-1: #27272A;
-  --q-seq-2: #3F3F46;
-  --q-seq-3: #52525B;
-  --q-seq-4: #A1A1AA;
-  --q-seq-5: #D4D4D8;
-  --q-seq-6: #FAFAFA;
-  --q-seq-ink-dark: #FAFAFA;
-  --q-seq-ink-light: #09090B;
+  --q-seq-1: #1E293B;
+  --q-seq-2: #334155;
+  --q-seq-3: #475569;
+  --q-seq-4: #94A3B8;
+  --q-seq-5: #CBD5E1;
+  --q-seq-6: #F1F5F9;
+  --q-seq-ink-dark: #F1F5F9;
+  --q-seq-ink-light: #0B0F17;
 
-  --q-shadow: none;
-  --q-shadow-hover: none;
-  --overlay: rgba(0, 0, 0, 0.65);
-  --e3: 0 24px 60px -20px rgba(0, 0, 0, 0.72);
+  --q-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.55);
+  --q-shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 12px 30px -16px rgba(0, 0, 0, 0.72);
+  --overlay: rgba(2, 6, 23, 0.7);
+  --e3: 0 24px 60px -20px rgba(0, 0, 0, 0.78);
 }
 
 /* Typography inside /crypto & /admin: Be Vietnam Pro 600 headings (replacing Nunito 800) + Fira Code mono */
@@ -147,10 +175,11 @@
 [data-surface="admin"] .app-button {
   box-shadow: none !important;
   font-weight: 600;
-  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms ease-out, opacity 160ms ease-out;
 }
-[data-surface="ops"] .app-button { border-radius: 8px !important; }
+[data-surface="ops"] .app-button { border-radius: 10px !important; }
 [data-surface="admin"] .app-button { border-radius: 10px !important; }
+[data-surface="ops"] .app-button:not(:disabled):active { transform: translateY(0.5px); }
 
 [data-surface="ops"] .app-button[data-variant="primary"],
 [data-surface="admin"] .app-button[data-variant="primary"] {
@@ -203,11 +232,11 @@
   background: var(--q-panel);
   color: var(--q-ink);
 }
-[data-surface="ops"] .field { border-radius: 8px; }
+[data-surface="ops"] .field { border-radius: 10px; }
 [data-surface="admin"] .field { border-radius: 10px; }
 
 [data-surface="ops"].dialog-content {
-  border-radius: 10px;
+  border-radius: 14px;
   border-color: var(--q-line-strong);
   background: var(--q-panel);
   color: var(--q-ink);

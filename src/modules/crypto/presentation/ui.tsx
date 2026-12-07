@@ -1,6 +1,6 @@
 // Quiet Signal primitives shared by every section of the CryptoTrust SOC console.
 import { useMutation } from "@tanstack/react-query";
-import { ChevronDown, RefreshCw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ChevronDown, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { Children, cloneElement, createContext, isValidElement, useContext, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { ChainVerification, CryptoConsoleApi } from "../domain/CryptoGateway";
 import { t } from "../../../kernel/i18n";
@@ -88,7 +88,7 @@ export function Card({
 
   return (
     <section
-      className={`ops-card min-w-0 rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] p-4 ${className}`}
+      className={`ops-card min-w-0 rounded-[14px] border border-[var(--q-line)] bg-[var(--q-panel)] p-4 ${className}`}
     >
       {(title || action) && (
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -201,25 +201,31 @@ export function Button({
     <button
       type={type}
       data-variant={variant}
-      className={`app-button inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[8px] border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] disabled:pointer-events-none disabled:opacity-50 ${buttonVariants[variant]} ${className}`}
+      className={`app-button inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-info)] disabled:pointer-events-none disabled:opacity-50 ${buttonVariants[variant]} ${className}`}
       {...props}
     />
   );
 }
 
-/** Quiet Signal 4-level semantic tone: normal stays monochrome; red marks anomaly/destructive states only. */
-export type Tone = "critical" | "alert" | "ink" | "quiet";
+/** Refined Quiet SOC semantic tones: calm slate baseline + 4 restrained SOC signals (Emerald, Sky, Amber, Rose). */
+export type Tone = "critical" | "alert" | "warn" | "info" | "ok" | "ink" | "quiet";
 
 export const tones: Record<Tone, string> = {
   critical: "border-[var(--q-sig)] bg-[var(--q-sig)] text-[var(--q-on-sig)]",
-  alert: "border-[color-mix(in_srgb,var(--q-sig-ink)_45%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]",
-  ink: "border-[var(--q-ink)] bg-[var(--q-panel)] text-[var(--q-ink)]",
+  alert: "border-[color-mix(in_srgb,var(--q-sig)_38%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]",
+  warn: "border-[color-mix(in_srgb,var(--q-warn)_42%,transparent)] bg-[var(--q-warn-soft)] text-[var(--q-warn-ink)]",
+  info: "border-[color-mix(in_srgb,var(--q-info)_38%,transparent)] bg-[var(--q-info-soft)] text-[var(--q-info-ink)]",
+  ok: "border-[color-mix(in_srgb,var(--q-ok)_38%,transparent)] bg-[var(--q-ok-soft)] text-[var(--q-ok-ink)]",
+  ink: "border-[var(--q-line-strong)] bg-[var(--q-panel)] text-[var(--q-ink)]",
   quiet: "border-[var(--q-line)] bg-[var(--q-soft)] text-[var(--q-muted)]",
 };
 
 export const TONE_MARK: Record<Tone, string> = {
   critical: "■",
   alert: "▲",
+  warn: "▲",
+  info: "●",
+  ok: "✓",
   ink: "◆",
   quiet: "○",
 };
@@ -227,21 +233,62 @@ export const TONE_MARK: Record<Tone, string> = {
 export function Badge({ children, tone = "quiet", mark }: { children: ReactNode; tone?: Tone; mark?: string | boolean }) {
   const glyph = mark === true ? TONE_MARK[tone] : typeof mark === "string" ? mark : null;
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 py-0.5 text-xs font-semibold tabular-nums ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums ${tones[tone]}`}>
       {glyph && <span aria-hidden="true">{glyph}</span>}
       {children}
     </span>
   );
 }
 
-const PASS_VALUES = new Set(["pass", "allow", "active", "ok", "verified", "closed", "enforced", "resolved", "executed"]);
+export function FeedbackBanner({
+  tone = "ok",
+  message,
+  onDismiss,
+}: {
+  tone?: "ok" | "alert";
+  message: string | null;
+  onDismiss?: () => void;
+}) {
+  if (!message) return null;
+  const isError = tone === "alert";
+  return (
+    <div
+      role={isError ? "alert" : "status"}
+      aria-live={isError ? "assertive" : "polite"}
+      className={`flex items-center justify-between gap-2.5 rounded-[12px] border px-3.5 py-2.5 text-xs font-semibold ${
+        isError
+          ? "border-[color-mix(in_srgb,var(--q-sig)_45%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]"
+          : "border-[color-mix(in_srgb,var(--q-ok)_40%,transparent)] bg-[var(--q-ok-soft)] text-[var(--q-ok-ink)]"
+      }`}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        {isError ? <TriangleAlert size={15} className="shrink-0" aria-hidden="true" /> : <CheckCircle2 size={15} className="shrink-0" aria-hidden="true" />}
+        <span className="break-words">{message}</span>
+      </span>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={t("Đóng thông báo")}
+          className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] opacity-80 transition-opacity hover:opacity-100"
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const PASS_VALUES = new Set(["pass", "allow", "active", "ok", "verified", "enforced", "resolved", "executed"]);
 
 export function toneFor(value: string): Tone {
   const normalized = value.toLowerCase();
-  if (PASS_VALUES.has(normalized)) return "quiet";
+  if (PASS_VALUES.has(normalized)) return "ok";
+  if (normalized === "closed") return "quiet";
   if (["critical", "broken", "tampered"].includes(normalized)) return "critical";
-  if (["fail", "high", "revoked", "suspicious", "overdue", "rejected"].includes(normalized)) return "alert";
-  if (["open", "pending", "medium", "warn", "warning", "off", "acknowledged", "triaged", "investigating", "verify"].includes(normalized)) return "ink";
+  if (["fail", "deny", "revoked", "suspicious", "overdue", "rejected"].includes(normalized)) return "alert";
+  if (["high", "warn", "warning", "pending", "verify", "off"].includes(normalized)) return "warn";
+  if (["open", "medium", "acknowledged", "triaged", "investigating", "contained"].includes(normalized)) return "info";
   return "quiet";
 }
 
@@ -250,7 +297,17 @@ export function isPassValue(value: string): boolean {
 }
 
 export function severityTone(severity: string): Tone {
-  return ({ critical: "critical", high: "alert", medium: "ink", low: "quiet" } as Record<string, Tone>)[severity.toLowerCase()] ?? "quiet";
+  return ({ critical: "critical", high: "warn", medium: "info", low: "quiet" } as Record<string, Tone>)[severity.toLowerCase()] ?? "quiet";
+}
+
+export function severityLabel(severity: string): string {
+  switch (severity.toLowerCase()) {
+    case "critical": return t("Nghiêm trọng");
+    case "high": return t("Cao");
+    case "medium": return t("Trung bình");
+    case "low": return t("Thấp");
+    default: return severity;
+  }
 }
 
 export function severityMark(severity: string): string {
@@ -400,7 +457,7 @@ export function Tabs<Id extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="shell-tabs-scroll flex gap-1 overflow-x-auto overscroll-x-contain rounded-[8px] border border-[var(--q-line)] bg-[var(--q-soft)] p-1"
+      className="shell-tabs-scroll flex gap-1 overflow-x-auto overscroll-x-contain rounded-[12px] border border-[var(--q-line)] bg-[var(--q-soft)] p-1"
     >
       {tabs.map((tab, index) => {
         const active = value === tab.id;
@@ -415,16 +472,18 @@ export function Tabs<Id extends string>({
             aria-controls={resolvedPanelId}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[6px] px-3 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)] ${
+            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[9px] px-3.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-info)] ${
               active
-                ? "bg-[var(--q-ink)] text-[var(--q-on-ink)]"
+                ? "bg-[var(--q-panel)] text-[var(--q-ink)] shadow-xs"
                 : "text-[var(--q-muted)] hover:bg-[var(--q-hover)] hover:text-[var(--q-ink)]"
             }`}
           >
             {tab.label}
             {tab.count ? (
-              <span className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                active ? "bg-white/20 text-inherit" : "border border-[var(--q-line)] bg-[var(--q-panel)] text-[var(--q-ink)]"
+              <span className={`rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                active
+                  ? "bg-[var(--q-soft)] text-[var(--q-ink)] border border-[var(--q-line)]"
+                  : "bg-[var(--q-panel)] text-[var(--q-muted)] border border-[var(--q-line)]"
               }`}>
                 {tab.count}
               </span>
@@ -498,10 +557,10 @@ export function ChainResult({ result, error, pending }: { result?: ChainVerifica
   return (
     <div
       role={result.ok ? "status" : "alert"}
-      className={`rounded-[7px] border p-3 text-xs ${
+      className={`rounded-[12px] border p-3.5 text-xs ${
         result.ok
-          ? "border-[color-mix(in_srgb,var(--q-ink)_45%,transparent)] bg-[var(--q-soft)] text-[var(--q-ink)]"
-          : "border-[color-mix(in_srgb,var(--q-sig-ink)_45%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]"
+          ? "border-[color-mix(in_srgb,var(--q-ok)_40%,transparent)] bg-[var(--q-ok-soft)] text-[var(--q-ok-ink)]"
+          : "border-[color-mix(in_srgb,var(--q-sig)_45%,transparent)] bg-[var(--q-sig-soft)] text-[var(--q-sig-ink)]"
       }`}
     >
       <p className="font-mono text-sm font-bold">

@@ -369,7 +369,7 @@ export function CryptoConsole() {
                   aria-label={t("Tổ chức SOC")}
                   value={activeOrg}
                   onChange={event => setOrg(event.target.value)}
-                  className="min-h-11 max-w-[10rem] cursor-pointer rounded-[8px] border border-[var(--q-line)] bg-[var(--q-panel)] px-2.5 text-xs font-semibold text-[var(--q-ink)] transition-colors hover:border-[var(--q-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-ink)]"
+                  className="min-h-11 max-w-[10.5rem] cursor-pointer rounded-[10px] border border-[var(--q-line)] bg-[var(--q-panel)] px-3 text-xs font-semibold text-[var(--q-ink)] transition-colors hover:border-[var(--q-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--q-info)]"
                 >
                   {orgList.map(item => (
                     <option key={item.slug} value={item.slug}>
@@ -394,7 +394,7 @@ export function CryptoConsole() {
                   </>
                 ) : (
                   <>
-                    <span className="size-2 rounded-full bg-[var(--q-ink)]" aria-hidden="true" />
+                    <span className="soc-live-dot" aria-hidden="true" />
                     <span>{t("Trực tiếp")}</span>
                     <span className="hidden text-[var(--q-muted)] xl:inline">
                       · {overview.dataUpdatedAt ? t("cập nhật {0}", relative(overview.dataUpdatedAt, now)) : t("đang kết nối")}
