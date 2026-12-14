@@ -17,11 +17,11 @@ Plan your day and stay close to the friends you choose.
 <tr><td><img src="docs/screenshots/hero.png" alt="Mode screen" width="180" height="390" /></td><td><img src="docs/screenshots/calendar.png" alt="Calendar screen" width="180" height="390" /></td><td><img src="docs/screenshots/chat.png" alt="Chat screen" width="180" height="390" /></td><td><img src="docs/screenshots/relationships.png" alt="Relationships screen" width="180" height="390" /></td></tr>
 </table>
 
-## Usage snapshot
+## Historical usage snapshot
 
 <img src="docs/usage-metrics.svg" alt="43 users and about 5,408 requests per day, based on 81,068 total requests." width="100%" />
 
-*23 Oct 2026 UTC. Request average is approximate and includes static files and automated traffic.*
+*Latest verified production snapshot: 23 Oct 2026 UTC. The deployed page does not currently expose the aggregate metrics endpoint, so these figures are historical. Request average is approximate and includes static files and automated traffic.*
 
 ## Features
 
@@ -45,8 +45,16 @@ Add the Supabase URL and publishable key to `.env.local`. `VITE_*` values are pu
 
 [Architecture](docs/architecture.md) · [Module guide](docs/module-guide.md) · [Deployment](docs/deployment.md) · [Permissions](docs/permission-matrix.md) · [Backup](docs/backup-restore.md)
 
+## CryptoTrust research
+
+This repository also includes a CryptoTrust security operations console and a local lab for the NT219 cryptographic trust project. Start with the [lab guide](labs/topic09/README.md) and [architecture notes](docs/evidence/crypto-architecture.md). Run experiments only in environments you own or are authorized to assess.
+
 ## Install
 
 On Android, use **Install app** in Chrome. On iPhone or iPad, use **Share → Add to Home Screen** in Safari.
 
 Never run `supabase db reset --linked` or database tests against production.
+
+## License
+
+The first-party software source in `src/`, `worker/`, `supabase/`, `e2e/`, `scripts/`, and `labs/` is licensed under Apache-2.0; see [LICENSE](LICENSE). Documentation, screenshots, and third-party materials remain subject to their own notices and rights.
