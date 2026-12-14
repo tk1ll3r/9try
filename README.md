@@ -17,11 +17,11 @@ Plan your day and stay close to the friends you choose.
 <tr><td><img src="docs/screenshots/hero.png" alt="Mode screen" width="180" height="390" /></td><td><img src="docs/screenshots/calendar.png" alt="Calendar screen" width="180" height="390" /></td><td><img src="docs/screenshots/chat.png" alt="Chat screen" width="180" height="390" /></td><td><img src="docs/screenshots/relationships.png" alt="Relationships screen" width="180" height="390" /></td></tr>
 </table>
 
-## Historical usage snapshot
+## Usage snapshot · through 14 Dec 2026
 
-<img src="docs/usage-metrics.svg" alt="43 users and about 5,408 requests per day, based on 81,068 total requests." width="100%" />
+<img src="docs/usage-metrics.svg" alt="Cloudflare zone data from 25 September through 14 December 2026: 972,935 requests, 705,756 page views, 3,938 unique IP addresses, and 7.40 gigabytes transferred. The app had 43 registered accounts in its last verified snapshot on 23 October 2026." width="100%" />
 
-*Latest verified production snapshot: 23 Oct 2026 UTC. The deployed page does not currently expose the aggregate metrics endpoint, so these figures are historical. Request average is approximate and includes static files and automated traffic.*
+Cloudflare returned 81 daily records from 25 Sep through 14 Dec 2026 after querying a one-year window; the zone was activated on 23 Sep. The period-wide aggregate recorded 972,935 requests, 705,756 page views, 3,938 unique IP addresses, and 7.40 GB transferred. These are zone-wide counts across all hostnames, including automated traffic; a unique IP is only a visitor proxy, not a count of people or app accounts. The 14 Dec bucket was partial when queried. On 12 Oct, a large spike produced 710,369 requests and 680,133 page views; Cloudflare classified 679,426 of those page views under the `Unknown` browser family, which does not by itself identify the traffic as automated. The last verified app database snapshot showed 43 registered accounts on 23 Oct and was not refreshed by this Cloudflare query. [Method and Cloudflare query notes](docs/evidence/cloudflare-usage-2026-12-14.md).
 
 ## Features
 
