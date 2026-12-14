@@ -1,66 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 450" role="img" aria-labelledby="title desc">
-  <title id="title">Gnouht Together traffic and account snapshot</title>
-  <desc id="desc">The last verified app account snapshot showed 43 registered accounts on 23 October 2026. Cloudflare recorded 972,935 requests, 705,756 page views, 3,938 unique IP addresses, and 7.40 gigabytes transferred across the gnouht.space zone from 25 September through a partial day on 14 December 2026. For 14 November to 14 December, the main app hostname had an estimated 143,140 end-user requests and 12,370 visits. Unique IP addresses are a visitor proxy, not a count of people or registered accounts.</desc>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#121a2b"/>
-      <stop offset="1" stop-color="#0b1020"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#9b8cff"/>
-      <stop offset="1" stop-color="#51e1c2"/>
-    </linearGradient>
-  </defs>
-  <rect width="1100" height="450" rx="24" fill="url(#bg)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 326" role="img" aria-labelledby="title desc">
+  <title id="title">Gnouht Together production usage on 14 December 2026</title>
+  <desc id="desc">Supabase reported 4,082 in-app actions over a rolling 50-day window and 64 registered profiles. Cloudflare estimated 143,140 HTTP requests and 12,370 visits on the main app hostname from 14 November to 14 December 2026.</desc>
 
-  <text x="36" y="38" fill="#b5c1d6" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="1.6">GNOUHT TOGETHER · USAGE SNAPSHOT · 14 DEC 2026</text>
-  <text x="36" y="61" fill="#7e8da8" font-family="Inter,Arial,sans-serif" font-size="12">Cloudflare zone data begins 25 Sep · latest daily bucket is partial</text>
+  <rect width="760" height="326" rx="20" fill="#111b29"/>
+  <g font-family="system-ui, Arial, sans-serif">
+    <text x="24" y="35" fill="#8ce2d0" font-size="15" font-weight="700">IN-APP ACTIVITY</text>
+    <text x="736" y="35" fill="#b5c3d5" font-size="15" text-anchor="end">Supabase · 14 Dec 2026</text>
 
-  <g font-family="Inter,Arial,sans-serif">
-    <rect x="26" y="78" width="202" height="126" rx="16" fill="#182238" stroke="#2c3951"/>
-    <rect x="238" y="78" width="202" height="126" rx="16" fill="#182238" stroke="#2c3951"/>
-    <rect x="450" y="78" width="202" height="126" rx="16" fill="#182238" stroke="#2c3951"/>
-    <rect x="662" y="78" width="202" height="126" rx="16" fill="#182238" stroke="#2c3951"/>
-    <rect x="874" y="78" width="202" height="126" rx="16" fill="#182238" stroke="#2c3951"/>
+    <g fill="#1b2a3a" stroke="#34485d">
+      <rect x="24" y="50" width="348" height="104" rx="12"/>
+      <rect x="388" y="50" width="348" height="104" rx="12"/>
+      <rect x="24" y="198" width="348" height="104" rx="12"/>
+      <rect x="388" y="198" width="348" height="104" rx="12"/>
+    </g>
 
-    <text x="44" y="106" fill="#9eabc2" font-size="10" font-weight="700" letter-spacing="1.05">REGISTERED ACCOUNTS</text>
-    <text x="44" y="151" fill="#f4f7ff" font-size="36" font-weight="700">43</text>
-    <text x="44" y="180" fill="#7ee2c4" font-size="11">Last verified · 23 Oct</text>
+    <g fill="#f6f9fd" font-size="39" font-weight="700">
+      <text x="44" y="101">4,082</text>
+      <text x="408" y="101">64</text>
+      <text x="44" y="249">143,140</text>
+      <text x="408" y="249">12,370</text>
+    </g>
 
-    <text x="256" y="106" fill="#9eabc2" font-size="10" font-weight="700" letter-spacing="1.05">ZONE REQUESTS</text>
-    <text x="256" y="151" fill="#f4f7ff" font-size="29" font-weight="700">972,935</text>
-    <text x="256" y="180" fill="#9daac1" font-size="11">25 Sep – 14 Dec</text>
+    <g fill="#cfdae8" font-size="17">
+      <text x="44" y="129">In-app actions · 50 days</text>
+      <text x="408" y="129">Registered profiles</text>
+      <text x="44" y="277">Estimated HTTP requests</text>
+      <text x="408" y="277">Estimated visits</text>
+    </g>
 
-    <text x="468" y="106" fill="#9eabc2" font-size="10" font-weight="700" letter-spacing="1.05">PAGE VIEWS</text>
-    <text x="468" y="151" fill="#f4f7ff" font-size="29" font-weight="700">705,756</text>
-    <text x="468" y="180" fill="#9daac1" font-size="11">Zone-wide · daily data</text>
-
-    <text x="680" y="106" fill="#9eabc2" font-size="10" font-weight="700" letter-spacing="1.05">UNIQUE IP ADDRESSES</text>
-    <text x="680" y="151" fill="#f4f7ff" font-size="32" font-weight="700">3,938</text>
-    <text x="680" y="180" fill="#9daac1" font-size="11">Period-wide visitor proxy</text>
-
-    <text x="892" y="106" fill="#9eabc2" font-size="10" font-weight="700" letter-spacing="1.05">DATA TRANSFERRED</text>
-    <text x="892" y="151" fill="#f4f7ff" font-size="32" font-weight="700">7.40 GB</text>
-    <text x="892" y="180" fill="#9daac1" font-size="11">Decimal units · zone-wide</text>
-
-    <rect x="32" y="222" width="507" height="150" rx="16" fill="#121b2d" stroke="#2c3951"/>
-    <rect x="555" y="222" width="513" height="150" rx="16" fill="#121b2d" stroke="#2c3951"/>
-
-    <text x="54" y="251" fill="#b5c1d6" font-size="11" font-weight="700" letter-spacing="1.2">MAIN APP HOST · LAST 30 DAYS</text>
-    <text x="54" y="295" fill="#f4f7ff" font-size="30" font-weight="700">143,140</text>
-    <text x="54" y="318" fill="#8e9bb3" font-size="12">estimated end-user requests</text>
-    <line x1="287" y1="263" x2="287" y2="344" stroke="#2c3951"/>
-    <text x="315" y="295" fill="#51e1c2" font-size="30" font-weight="700">12,370</text>
-    <text x="315" y="318" fill="#8e9bb3" font-size="12">Cloudflare visits · sample interval 10.72</text>
-    <text x="54" y="350" fill="#667690" font-size="11">9try.gnouht.space · 14 Nov 05:41 – 14 Dec 05:41 UTC</text>
-
-    <text x="578" y="251" fill="#f4bb78" font-size="11" font-weight="700" letter-spacing="1.2">TRAFFIC SPIKE · 12 OCT</text>
-    <text x="578" y="292" fill="#f4f7ff" font-size="24" font-weight="700">710,369 requests</text>
-    <text x="578" y="316" fill="#c5cede" font-size="13">680,133 page views · 679,426 classified “Unknown” browser</text>
-    <text x="578" y="350" fill="#8e9bb3" font-size="11">Browser classification alone cannot confirm whether traffic was automated.</text>
-
-    <rect x="32" y="391" width="1036" height="1" fill="url(#accent)" opacity=".65"/>
-    <text x="36" y="418" fill="#8795ad" font-size="11">Unique IPs are a visitor proxy, not people or accounts. Totals include assets and automated traffic; 14 Dec is partial.</text>
-    <text x="36" y="438" fill="#64738b" font-size="10">See docs/evidence/cloudflare-usage-2026-12-14.md for query window, source notes, and limits.</text>
+    <text x="24" y="183" fill="#b0baff" font-size="15" font-weight="700">APP HOST TRAFFIC</text>
+    <text x="736" y="183" fill="#b5c3d5" font-size="15" text-anchor="end">Cloudflare · 14 Nov – 14 Dec 2026</text>
   </g>
 </svg>
