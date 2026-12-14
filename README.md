@@ -1,37 +1,36 @@
-<div align="center">
-
-<img src="public/icon-512.png" alt="Gnouht Together" width="72" />
-
 # Gnouht Together
 
-Plan your day and stay close to the friends you choose.
+[![Make time for your people. The Mode and Calendar screens in Gnouht Together.](docs/screenshots/readme-cover.webp)](https://9try.gnouht.space)
 
-[Open app](https://9try.gnouht.space) · [Production usage](#production-usage) · [Maintenance](#maintenance) · [Install](#install) · [Guides](#guides)
+A private web app for small groups to share plans, chat, and see when friends are free.
 
-</div>
+**[Open the app](https://9try.gnouht.space)** · [Install](#install) · [Run locally](#run-locally) · [Maintainer](#maintenance)
 
 ## Production usage
 
-<img src="docs/usage-metrics.svg" alt="Production usage as of 14 December 2026. 4,082 in-app actions over a 50-day reporting window, 64 registered profiles, 143,140 estimated HTTP requests and 12,370 estimated visits on the main app hostname over 30 days." width="100%" />
+| In the app | On `9try.gnouht.space` |
+| --- | --- |
+| **4,082** in-app actions over 50 days | **143,140** estimated HTTP requests over 30 days |
+| **64** registered profiles | **12,370** estimated visits over 30 days |
 
-On **14 Dec 2026**, the production app reported **64 registered profiles** and **4,082 in-app actions** over its rolling 50-day window. The activity count covers messages, posts, reactions, meditation sessions and other recorded actions, with known test and simulated accounts filtered out. The registration figure counts all profiles.
-
-Cloudflare estimated **143,140 HTTP requests** and **12,370 visits** on `9try.gnouht.space` from **14 Nov to 14 Dec 2026**, about **4,771 requests per day**. The request estimate includes static assets and any automated traffic reaching the app host. Visit counts can include repeat visits. [Sources and measurement details](docs/evidence/cloudflare-usage-2026-12-14.md).
+*Snapshot on 14 Dec 2026.* In-app actions include messages, posts, and meditation sessions, with known test and simulated accounts filtered out. HTTP requests can include static assets and automated traffic. Visits can repeat. [Sources and how we counted](docs/evidence/cloudflare-usage-2026-12-14.md).
 
 ## Maintenance
 
-**Primary maintainer** · Nguyễn Văn Thương started Gnouht Together in October 2026 and maintains the application, database migrations and production deployments. The deployment log records schema changes and post-release checks. CI runs type checks, application and database tests, browser tests, and a production build. [@tk1ll3r](https://github.com/tk1ll3r) · [Commit history](https://github.com/tk1ll3r/9try/commits/refactor/foundation/?author=tk1ll3r) · [Deployment log](docs/deployment.md) · [CI workflow](.github/workflows/ci.yml).
-
-## Screens
-
-<table>
-<tr><th>Mode</th><th>Calendar</th><th>Chat</th><th>Relationships</th></tr>
-<tr><td><img src="docs/screenshots/hero.png" alt="Mode screen" width="180" height="390" /></td><td><img src="docs/screenshots/calendar.png" alt="Calendar screen" width="180" height="390" /></td><td><img src="docs/screenshots/chat.png" alt="Chat screen" width="180" height="390" /></td><td><img src="docs/screenshots/relationships.png" alt="Relationships screen" width="180" height="390" /></td></tr>
-</table>
+**Nguyễn Văn Thương** is the primary maintainer. He started Gnouht Together in October 2026 and maintains the app, database migrations, and production releases. [@tk1ll3r](https://github.com/tk1ll3r) · [Commit history](https://github.com/tk1ll3r/9try/commits/refactor/foundation/?author=tk1ll3r) · [Deployment log](docs/deployment.md) · [CI workflow](.github/workflows/ci.yml).
 
 ## Features
 
-Modes, moments and a Home feed with music previews, meditation with a live leaderboard, chat, calendar, relationships, shared expenses and privacy controls for small groups.
+- **Make plans.** Share a calendar, find a time that works, and coordinate meetups.
+- **Keep in touch.** Chat, share your current Mode or a Moment, and post music previews in the Home feed.
+- **Keep the group going.** Split expenses, meditate together with a live leaderboard, and choose what friends can see.
+
+[Mode](docs/screenshots/hero.png) · [Calendar](docs/screenshots/calendar.png) · [Chat](docs/screenshots/chat.png) · [Relationships](docs/screenshots/relationships.png)
+
+## Install
+
+- **Android** · Open the app in Chrome and choose **Install app**.
+- **iPhone and iPad** · Open the app in Safari and choose **Share → Add to Home Screen**.
 
 ## Run locally
 
@@ -43,9 +42,9 @@ npm ci
 npm run dev
 ```
 
-Add the Supabase URL and publishable key to `.env.local`. `VITE_*` values are public; never put server secrets there.
+Add the Supabase URL and publishable key to `.env.local`. Use a local Supabase instance for database tests and resets. Keep server secrets out of `VITE_*` variables, which are exposed to the browser.
 
-**Stack:** React · TypeScript · Vite · Supabase
+Built with React, TypeScript, Vite, and Supabase.
 
 ## Guides
 
@@ -55,12 +54,6 @@ Add the Supabase URL and publishable key to `.env.local`. `VITE_*` values are pu
 
 This repository also includes a CryptoTrust security operations console and a local lab for the NT219 cryptographic trust project. Start with the [lab guide](labs/topic09/README.md) and [architecture notes](docs/evidence/crypto-architecture.md). Run experiments only in environments you own or are authorized to assess.
 
-## Install
-
-On Android, use **Install app** in Chrome. On iPhone or iPad, use **Share → Add to Home Screen** in Safari.
-
-Never run `supabase db reset --linked` or database tests against production.
-
 ## License
 
-The first-party software source in `src/`, `worker/`, `supabase/`, `e2e/`, `scripts/`, and `labs/` is licensed under Apache-2.0; see [LICENSE](LICENSE). Documentation, screenshots, and third-party materials remain subject to their own notices and rights.
+The [Apache-2.0 license](LICENSE) covers first-party software in `src/`, `worker/`, `supabase/`, `e2e/`, `scripts/`, and `labs/`. Documentation, screenshots, and third-party materials are subject to their own notices and rights.
